@@ -20,6 +20,9 @@ const [allowedRegion, landRegion] = chileContinental.features as unknown as [
   { geometry: MultiPolygon | Polygon },
 ]
 
+/** Chilean land, for anything that must tell land from sea (the sample terrain). */
+export const chileLand: MultiPolygon | Polygon = landRegion.geometry
+
 /**
  * The boundary is simplified (about 400 m), so an area drawn right on the
  * Andes border may show a sliver outside it. Up to this share is tolerated.

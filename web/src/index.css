@@ -74,6 +74,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Rasters show their pixels as they are, not smoothed when enlarged. */
+.leaflet-image-layer {
+  image-rendering: pixelated;
+}
+
 /* Leaflet renders inline styles that assume its stylesheet loads first;
    z-index is reset here so map controls never sit above the app navbar. */
 .leaflet-pane,

@@ -4,17 +4,22 @@ import {
   QueryRejectedError,
   type AuthApi,
   type CreditsApi,
+  type EventsApi,
   type PaymentsApi,
   type QueriesApi,
   type SimulatedGatewayApi,
+  type StorageApi,
 } from '../contracts'
 import { createMockPayments } from './mockPayments'
+import { createMockProcessing, type ProcessingTiming } from './mockProcessing'
 
 export interface Backend {
   auth: AuthApi
   credits: CreditsApi
   payments: PaymentsApi
   queries: QueriesApi
+  events: EventsApi
+  storage: StorageApi
   /** Present only while payments are simulated. */
   simulatedGateway?: SimulatedGatewayApi
 }
@@ -76,23 +81,25 @@ const SAMPLE_ACCOUNTS: Record<Role, { profile: Omit<Profile, 'creditsThisMonth'>
   },
 }
 
+/** Net of refunds: what was finally spent this month counts against the cap. */
 function creditsSpentThisMonth(movements: CreditMovement[], now: Date): number {
   return movements
     .filter((movement) => {
       const date = new Date(movement.createdAt)
-      return movement.type === 'consumo' && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
+      const spending = movement.type === 'consumo' || movement.type === 'devolucion'
+      return spending && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
     })
     .reduce((sum, movement) => sum - movement.credits, 0)
 }
 
-export function createMockBackend(role: Role, latencyMs = 300): Backend {
+export function createMockBackend(role: Role, latencyMs = 300, timing?: Partial<ProcessingTiming>): Backend {
   const account = SAMPLE_ACCOUNTS[role]
   const { payments, gateway, credits, recordMovement } = createMockPayments({
     accountType: account.profile.accountType,
     latencyMs,
     initialMovements: account.movements,
   })
-  const queries = new Map<string, Query>()
+  const processing = createMockProcessing({ recordMovement, timing })
   let querySequence = 20
 
   const auth: AuthApi = {
@@ -103,15 +110,15 @@ export function createMockBackend(role: Role, latencyMs = 300): Backend {
   }
 
   /**
-   * POST /consultas without availability (CU-17): the mock assumes every
-   * collection has data. It reserves the credits as a `consumo` movement;
-   * settling (refunds for undelivered products) arrives with step 1.4.
+   * POST /consultas without availability (CU-17): the mock assumes the catalog
+   * has data and finds out while processing. It reserves the credits as a
+   * `consumo` movement; settling refunds what was not delivered.
    */
   const queriesApi: QueriesApi = {
     async createQuery({ area, request }) {
       const profile = await auth.getProfile()
       // Loaded on demand so the Chile boundary stays out of the main bundle.
-      const { validateArea } = await import('../../domain/areaValidation')
+      const { validateArea, chileLand } = await import('../../domain/areaValidation')
       const areaCheck = validateArea(area, profile.userType)
       const issues = [...areaCheck.issues, ...validateRequest({ ...request, areaKm2: areaCheck.areaKm2 }, profile.userType)]
       if (issues.length > 0) {
@@ -130,21 +137,31 @@ export function createMockBackend(role: Role, latencyMs = 300): Backend {
         request: { ...request, areaKm2: areaCheck.areaKm2 },
         area,
         status: 'pendiente',
+        quote,
         reservedCredits: quote.totalCredits,
         chargedCredits: null,
+        products: processing.initialProducts(quote.lines.map((line) => line.task)),
         createdAt: new Date().toISOString(),
         finishedAt: null,
       }
-      queries.set(id, query)
+      processing.start(query, chileLand)
       return query
     },
     async getQuery(id) {
-      return queries.get(id) ?? null
+      return processing.getQuery(id)
     },
     async listQueries() {
-      return [...queries.values()]
+      return processing.list()
     },
   }
 
-  return { auth, credits, payments, queries: queriesApi, simulatedGateway: gateway }
+  return {
+    auth,
+    credits,
+    payments,
+    queries: queriesApi,
+    events: processing.events,
+    storage: processing.storage,
+    simulatedGateway: gateway,
+  }
 }

@@ -48,13 +48,16 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | **La portada pública se mantiene y se rehace** según lo que debe tener una landing de GeoClick! (paso 1.9) | Autor |
 | 30-10-2026 | Al confirmar, la consulta reserva sus créditos como movimiento `consumo`; las devoluciones de lo no entregado llegan con el paso 1.4 | Propuesta |
 | 30-10-2026 | Período por defecto: últimos 8 años (precio de catálogo); atajos de 1 y 3 años y fechas libres desde 2015-07-01 | Propuesta |
+| 30-10-2026 | **Entrega parcial: se devuelven los créditos de cada tarea que falla**; bajo el descuento del informe completo, su parte proporcional (`domain/settlement.ts`) | Autor |
+| 30-10-2026 | **Se mantiene el mínimo 0,5 del factor de período** | Autor |
+| 30-10-2026 | Resultados de ejemplo generados en el navegador a partir de un terreno sintético único por área (elevación → pendiente → NDVI → cobertura → eventos), con el mar tomado del límite de Chile; todo rotulado como ejemplo. La imagen en color real de ejemplo es Esri World Imagery | Propuesta |
+| 30-10-2026 | En el mock, la imagen óptica no está disponible al sur de 46° S (nubosidad de Aysén), para mostrar la entrega parcial | Propuesta |
+| 30-10-2026 | Reporte PDF de ejemplo escrito a mano (sin librería) con área, productos, fuentes, fechas, créditos y limitaciones; el real lo genera el worker con ReportLab (objetivo 6) | Propuesta |
+| 30-10-2026 | Contratos nuevos: `EventsApi` (IEventos, Realtime) y `StorageApi` (IAlmacén, URL firmadas) | Propuesta |
 
 ## Preguntas abiertas para el autor
 
-1. **Entrega parcial:** si un servicio entrega una tarea y otra no, ¿se devuelve solo lo de la tarea que
-   falló? (Con el cobro por tarea, eso sale natural.) Se necesita para el paso 1.4.
-2. **Mínimo del factor de período:** con 0,5, Eventos cuesta 25 para cualquier período de hasta 4 años.
-   ¿Está bien o se baja?
+Ninguna por ahora.
 
 ## Pendientes para otros objetivos
 

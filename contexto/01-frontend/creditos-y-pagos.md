@@ -47,6 +47,13 @@ y más con largos (tope de 1,5× por tarea).
 > Esto cambia lo que dice el informe ("Σ créditos de cada producto × factor_area"); el autor lo aprobó
 > y hay que reflejarlo en el informe final o en la defensa.
 
+### Liquidación (entrega parcial)
+
+Aprobado por el autor: al terminar la consulta se cobra solo lo entregado. Cada tarea que falla devuelve
+sus créditos; si la consulta era un informe completo (con descuento), devuelve su parte proporcional del
+total pagado, redondeada hacia abajo. Si nada se entrega, se devuelve todo. La devolución queda como
+movimiento `devolucion` ligado a la consulta, y el tope mensual cuenta el gasto neto de devoluciones.
+
 ### Quién calcula
 
 - El **front** calcula una vista previa al instante (`quoteRequest`), con las escenas estimadas.

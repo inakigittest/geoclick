@@ -11,10 +11,10 @@ import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PendingPage } from './pages/PendingPage'
 import { PoliciesPage } from './pages/PoliciesPage'
-import { ResultsPage } from './pages/ResultsPage'
 
-// Leaflet is the heaviest dependency; only the map screen loads it.
+// Leaflet is the heaviest dependency; only the map screens load it.
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage').then((module) => ({ default: module.ExplorerPage })))
+const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })))
 
 /** Scrolls to an in-page anchor (e.g. `/#como-funciona`) after route changes,
  * since client-side navigation doesn't get the browser's native hash jump. */
@@ -108,7 +108,14 @@ function App() {
                   </Suspense>
                 }
               />
-              <Route path="consultas/:queryId" element={<ResultsPage />} />
+              <Route
+                path="consultas/:queryId"
+                element={
+                  <Suspense fallback={<LoadingState message="Cargando la consulta…" />}>
+                    <ResultsPage />
+                  </Suspense>
+                }
+              />
               <Route
                 path="consultas/:queryId/comparar"
                 element={

@@ -1,7 +1,7 @@
 import type { Polygon } from 'geojson'
 import type { AreaIssue } from '../domain/areaValidation'
 import type { BalanceCheck, RequestIssue } from '../domain/effort'
-import type { CreditMovement, CreditPackage, PaymentOrder, Profile, Query, QueryRequest } from '../domain/types'
+import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile, Query, QueryRequest } from '../domain/types'
 
 /**
  * What the screens depend on. The mock implementations live in `mock/` and the
@@ -43,6 +43,21 @@ export interface QueriesApi {
   createQuery(query: NewQuery): Promise<Query>
   getQuery(id: string): Promise<Query | null>
   listQueries(): Promise<Query[]>
+}
+
+/**
+ * IEventos: Supabase Realtime on `consulta` and `consulta_producto`. The
+ * callback gets the whole query each time something in it changes.
+ */
+export interface EventsApi {
+  subscribeToQuery(id: string, onChange: (query: Query) => void): () => void
+}
+
+/** IAlmacén: signed URLs to files in Supabase Storage (private bucket, 30 days). */
+export interface StorageApi {
+  getReportUrl(queryId: string): Promise<string>
+  /** The product's table as CSV, or null when the product has none. */
+  getTableUrl(queryId: string, product: ProductCode): Promise<{ url: string; fileName: string } | null>
 }
 
 export interface CreditsApi {

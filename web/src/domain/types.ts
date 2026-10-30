@@ -94,6 +94,84 @@ export interface Quote {
 /** `consulta.estado` in the data model. */
 export type QueryStatus = 'pendiente' | 'procesando' | 'completada' | 'parcial' | 'fallida'
 
+/** `consulta_producto.estado` in the data model. */
+export type ProductStatus = 'pendiente' | 'listo' | 'desde_cache' | 'no_disponible'
+
+export type LegendId = 'ndvi' | 'elevacion' | 'pendiente' | 'cobertura' | 'inundaciones' | 'cicatrices' | 'quemas' | 'color_real'
+
+/** A raster as Leaflet shows it: a PNG in EPSG:4326 and its bounds (contexto §3, risk 4). */
+export interface RasterLayer {
+  id: string
+  name: string
+  /** Signed Storage URL; the mock uses data URLs. */
+  url: string
+  /** [[south, west], [north, east]]. */
+  bounds: [[number, number], [number, number]]
+  legend: LegendId
+  /** Data range, for legends whose scale follows the area (elevation). */
+  range?: [number, number]
+  /** Land cover classes present, so the legend lists only those. */
+  classes?: number[]
+}
+
+export interface TerrainData {
+  kind: 'terreno'
+  elevationM: { min: number; median: number; max: number }
+  slopeMedianDeg: number
+  slopeClasses: { label: string; km2: number }[]
+}
+
+export interface CoverData {
+  kind: 'cobertura'
+  classes: { code: number; km2: number }[]
+}
+
+export interface MonthlySeries {
+  kind: 'serie_mensual'
+  unit: 'mm' | '°C'
+  months: { month: string; value: number }[]
+}
+
+export interface ClimateHistoryData {
+  kind: 'clima_historico'
+  normalAnnualMm: number
+  annualTrendMmPerDecade: number
+  trendPValue: number
+  maxDaily: { mm: number; date: IsoDate; returnYears: number }
+  returnPeriods: { years: number; mm: number }[]
+  meanTempC: number
+  tempTrendCPerDecade: number
+  frostDaysPerYear: number
+}
+
+export interface FloodData {
+  kind: 'inundaciones'
+  radarPasses: number
+  events: { date: IsoDate; km2: number; heightAboveRiverM: number }[]
+}
+
+export interface SeasonData {
+  kind: 'temporadas'
+  seasons: { from: number; to: number; ha: number }[]
+}
+
+export type ProductData = TerrainData | CoverData | MonthlySeries | ClimateHistoryData | FloodData | SeasonData
+
+/** `consulta_producto` with its `resultado`. */
+export interface ProductResult {
+  product: ProductCode
+  task: TaskId
+  status: ProductStatus
+  /** `resultado.fecha_dato`: capture date, or the end of the period it covers. */
+  dataDate?: IsoDate
+  source?: string
+  resolutionM?: number
+  layers?: RasterLayer[]
+  data?: ProductData
+  /** Why a product could not be delivered. */
+  message?: string
+}
+
 /** `consulta` in the data model, as the API returns it. */
 export interface Query {
   id: string
@@ -101,10 +179,13 @@ export interface Query {
   /** GeoJSON (RFC 7946) polygon of the area. */
   area: Polygon
   status: QueryStatus
+  /** The price reserved when the query was accepted, task by task. */
+  quote: Quote
   /** Credits reserved when the query was accepted. */
   reservedCredits: number
   /** Credits finally charged, once settled; only delivered products count. */
   chargedCredits: number | null
+  products: ProductResult[]
   createdAt: string
   finishedAt: string | null
 }

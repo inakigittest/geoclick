@@ -3,8 +3,9 @@ import '@geoman-io/leaflet-geoman-free'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import L from 'leaflet'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { LayerGroup, LayersControl, MapContainer, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, useMap } from 'react-leaflet'
 import type { AreaGeometryType, GeographicArea, GeographicCoordinates } from '../../types/geography'
+import { BaseLayers } from './BaseLayers'
 
 const DEFAULT_CENTER: [number, number] = [-33.4489, -70.6693]
 const DEFAULT_ZOOM = 12
@@ -12,10 +13,6 @@ const DEFAULT_ZOOM = 12
 /** Data hue for a valid area, negative hue for one that cannot be queried. */
 const AREA_COLOR = '#1f7d72'
 const AREA_INVALID_COLOR = '#c4242a'
-
-const ESRI_ATTRIBUTION = 'Tiles &copy; Esri'
-const ESRI_IMAGERY_SOURCE =
-  'Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
 
 export type DrawShape = Extract<AreaGeometryType, 'polygon' | 'rectangle'>
 
@@ -175,28 +172,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       scrollWheelZoom
       className="absolute inset-0"
     >
-      <LayersControl position="topright">
-        <LayersControl.BaseLayer checked name="Satélite con nombres">
-          <LayerGroup>
-            <TileLayer
-              attribution={`${ESRI_ATTRIBUTION} &mdash; ${ESRI_IMAGERY_SOURCE}`}
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={19}
-            />
-            <TileLayer
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={19}
-            />
-          </LayerGroup>
-        </LayersControl.BaseLayer>
-        <LayersControl.BaseLayer name="Calles">
-          <TileLayer
-            attribution={`${ESRI_ATTRIBUTION} &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom`}
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
-            maxZoom={19}
-          />
-        </LayersControl.BaseLayer>
-      </LayersControl>
+      <BaseLayers />
       <DrawController shape={drawShape} onDrawn={onAreaDrawn} onCancel={onDrawCancel} />
       <AreaLayer area={selectedArea} invalid={areaInvalid} editable={drawShape === null} onEdited={onAreaEdited} />
     </MapContainer>

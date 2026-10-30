@@ -18,7 +18,8 @@ test('CP-03: a 3 km² query is accepted as pending and reserves its credits', as
   await submit(page).click()
 
   await expect(page).toHaveURL(/\/consultas\/q-\d{4}$/)
-  await expect(page.getByText('Pendiente', { exact: true })).toBeVisible()
+  // `pendiente` reads "En cola"; the mock moves it to processing half a second later.
+  await expect(page.locator('h1 + span')).toHaveText(/En cola|Procesando/)
   await expect(page.locator('aside').first().getByText('30 créditos')).toBeVisible()
 })
 
