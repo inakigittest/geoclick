@@ -1,10 +1,10 @@
 # Para retomar
 
-Última sesión: 30-10-2026. Último commit: `7db951e` (paso 1.5), en `origin/main`.
+Última sesión: 31-10-2026. Último paso cerrado: 1.6, en `origin/main`.
 
 ## Dónde estamos
 
-**Objetivo 1 (frontend), pasos 1.0 a 1.5 terminados.** Sigue el **paso 1.6**.
+**Objetivo 1 (frontend), pasos 1.0 a 1.6 terminados.** Sigue el **paso 1.7**.
 
 | Paso | Estado |
 |---|---|
@@ -14,26 +14,24 @@
 | 1.3 Servicios, período, costo con desglose, reserva de créditos | ✅ |
 | 1.4 Resultado: avance en vivo, capas, leyendas, liquidación, caché, PDF y CSV | ✅ |
 | 1.5 Crear cuenta, pasarela simulada, retorno, ingresar, cerrar sesión | ✅ |
-| **1.6 Historial y créditos (saldo, movimientos, recarga de paquetes y planes)** | **Siguiente** |
-| 1.7 Comparar períodos (CP-09) | Pendiente |
+| 1.6 Historial y créditos (saldo, movimientos, recarga, tipo de usuario) | ✅ |
+| **1.7 Comparar períodos (CP-09)** | **Siguiente** |
 | 1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas | Pendiente |
 | 1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas) | Pendiente |
 | 1.10 Revisión final: accesibilidad, rendimiento (mapa 192 KB), crítica visual | Pendiente |
 
-Pruebas al cierre: 90 unitarias (Vitest) y 22 de interfaz (Playwright) en verde; build sin errores;
+Pruebas al cierre: 95 unitarias (Vitest) y 28 de interfaz (Playwright) en verde; build sin errores;
 4 avisos de oxlint heredados del boceto.
 
-## Paso 1.6, lo que hay que hacer
+## Paso 1.7, lo que hay que hacer
 
-- `/historial` (CU-07): lista de consultas de la cuenta (`backend.queries.listQueries()`), con fecha, área,
-  servicios, estado y créditos cobrados; abrir cada una en `/consultas/:id`. Las cuentas de ejemplo tienen
-  movimientos de consultas antiguas (`q-0003`, `q-0007`, `q-0009`, `q-0011`) que hoy no existen como
-  consultas: crearlas en el mock para que el historial y los movimientos cuadren.
-- `/creditos` (CU-15, CU-16): saldo, movimientos (compra, asignación, consumo, devolución) y recarga con
-  los paquetes x, 10x, 100x y los planes (`CREDIT_PACKAGES`), usando `backend.payments.createOrder` → la
-  misma pasarela simulada → `/pago/retorno` (ya maneja `purpose: 'recarga'`).
-- El aviso de CP-04 ofrece "pasar a usuario avanzado": decidir dónde vive ese cambio (probablemente en
-  `/creditos` o en una vista de cuenta).
+- `/consultas/:id/comparar` (CU-05, HU-07; es lo segundo que se recorta si hay atraso): la misma área en
+  dos períodos, con **la misma escala y leyenda** (CP-09). Las leyendas ya son fijas (`domain/legends.ts`);
+  la elevación usa el rango de los datos, así que al comparar hay que fijar un rango común.
+- Decidir cómo se pide la comparación: el informe tiene `consulta.comparar_desde/comparar_hasta` y el
+  servicio Imágenes incluye "comparación" en su precio (Tabla 10). Probable: en Nueva consulta, una casilla
+  "Comparar con otro período" bajo Imágenes, sin costo extra.
+- Vista: dos mapas sincronizados lado a lado (o cortina) con NDVI e imagen, fecha y fuente de cada uno.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
@@ -43,6 +41,7 @@ Pruebas al cierre: 90 unitarias (Vitest) y 22 de interfaz (Playwright) en verde;
 - Entrega parcial: se devuelven los créditos de cada tarea que falla.
 - Chile continental = tierra + 12 millas de mar, sin islas oceánicas ni países vecinos (Natural Earth).
 - Pagos simulados con el mismo recorrido que Flow/Khipu; la cuenta nueva se activa al confirmar el pago.
+- Cambio a usuario avanzado inmediato y sin costo, desde Créditos.
 - Dirección visual: taste-skill, modo app screens, estilo `framed-sheet` con la paleta turquesa del boceto.
 
 ## Cómo trabajar
@@ -58,6 +57,8 @@ Pruebas al cierre: 90 unitarias (Vitest) y 22 de interfaz (Playwright) en verde;
 
 - Tablas nuevas o campos: `orden_pago` (con `proposito`), estado de la cuenta, RUT único, parámetros de
   precio en la base, límite de Chile en PostGIS (`procesamiento/limites/chile_continental.py`).
+- Bolsa común de la organización (`organizacion.saldo_creditos`): hoy el administrador de organización
+  compra para su propio saldo; la bolsa y la asignación llegan en el paso 1.8.
 - API: cotización con el número real de escenas; buscador de lugares vía Nominatim desde el servidor.
 - Confirmar condiciones de uso de los mapas base de Esri sin clave.
 - La carpeta `primera iteración/` ya está copiada en `web/` y fuera de git; se puede borrar.

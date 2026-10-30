@@ -118,6 +118,26 @@ describe('row-level security', () => {
     })
     await backend.auth.signIn('camila.fuentes@example.cl', SAMPLE_PASSWORD)
     expect(await backend.queries.getQuery(query.id)).toBeNull()
-    expect(await backend.queries.listQueries()).toEqual([])
+    expect((await backend.queries.listQueries()).map((q) => q.id)).toEqual(['q-0011', 'q-0007'])
+  })
+})
+
+describe('history (CU-07)', () => {
+  it('lists each sample query with the credits its movement took', async () => {
+    const backend = server('usuario')
+    const queries = await backend.queries.listQueries()
+    const movements = await backend.credits.listMovements()
+    for (const query of queries) {
+      expect(query.status).toBe('completada')
+      expect(movements.find((m) => m.queryId === query.id)?.credits).toBe(-query.chargedCredits!)
+    }
+  })
+})
+
+describe('user type (CU-12)', () => {
+  it('lets a normal user become advanced', async () => {
+    const backend = server('usuario')
+    expect(await backend.auth.setUserType('avanzado')).toMatchObject({ userType: 'avanzado' })
+    expect(await backend.auth.getProfile()).toMatchObject({ userType: 'avanzado' })
   })
 })

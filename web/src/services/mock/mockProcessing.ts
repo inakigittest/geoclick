@@ -188,6 +188,8 @@ export function createMockProcessing({ timing: timingOverride }: ProcessingOptio
   const grids = new Map<string, SampleGrid>()
   const lands = new Map<string, MultiPolygon | Polygon>()
   const ledgers = new Map<string, Ledger>()
+  /** Restored queries whose results are produced the first time they are opened. */
+  const unopened = new Set<string>()
 
   function update(id: string, change: (query: Query) => Query) {
     const next = change(queries.get(id)!)
@@ -263,6 +265,38 @@ export function createMockProcessing({ timing: timingOverride }: ProcessingOptio
     }
   }
 
+  /** A query that finished before this session: the sample accounts' history. */
+  function restore(query: Query, { ledger }: StartOptions) {
+    queries.set(query.id, query)
+    ledgers.set(query.id, ledger)
+    unopened.add(query.id)
+  }
+
+  /**
+   * Produces a restored query's layers and tables, from the same synthetic
+   * terrain as any other query; it needs a browser for the PNGs.
+   */
+  function materialize(id: string, land?: MultiPolygon | Polygon) {
+    if (!unopened.has(id) || typeof document === 'undefined') return
+    unopened.delete(id)
+    if (land) lands.set(id, land)
+    const query = queries.get(id)!
+    const byTask = new Map<TaskId, ProductResult[] | null>()
+    for (const { task } of query.quote.lines) {
+      const results = runTask(task, gridFor(query), query, todayIso())
+      byTask.set(task, results)
+      if (results) cache.set(cacheKey(query, task), results)
+    }
+    queries.set(id, {
+      ...query,
+      products: query.products.map((product) => {
+        const results = byTask.get(product.task)
+        if (!results) return { ...product, status: 'no_disponible', message: NOT_AVAILABLE[product.task] }
+        return { ...results.find((r) => r.product === product.product)!, status: 'listo' }
+      }),
+    })
+  }
+
   /** The products a query will deliver, all `pendiente` until their task runs. */
   function initialProducts(tasks: TaskId[]): ProductResult[] {
     return tasks.flatMap((task) => TASKS[task].products.map((product) => ({ ...base(product, task), status: 'pendiente' as const })))
@@ -290,7 +324,16 @@ export function createMockProcessing({ timing: timingOverride }: ProcessingOptio
     },
   }
 
-  return { start, initialProducts, getQuery: (id: string) => queries.get(id) ?? null, list: () => [...queries.values()], events, storage }
+  return {
+    start,
+    restore,
+    materialize,
+    initialProducts,
+    getQuery: (id: string) => queries.get(id) ?? null,
+    list: () => [...queries.values()],
+    events,
+    storage,
+  }
 }
 
 const STATUS_WORDS: Record<ProductResult['status'], string> = {

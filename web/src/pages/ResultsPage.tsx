@@ -3,24 +3,17 @@ import { useParams } from 'react-router-dom'
 import { Legend } from '../components/results/Legend'
 import { layerKey } from '../components/results/layers'
 import { ProductList } from '../components/results/ProductList'
+import { QueryStatusPill } from '../components/shared/QueryStatusPill'
 import { ResultMap } from '../components/results/ResultMap'
 import { ClimateSection, EventsSection, TerrainSection } from '../components/results/Sections'
 import { Button, LinkButton } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/LoadingState'
 import { PRODUCTS } from '../domain/products'
-import type { ProductCode, ProductData, ProductResult, Query, QueryStatus } from '../domain/types'
+import type { ProductCode, ProductData, ProductResult, Query } from '../domain/types'
 import { useSession } from '../hooks/useSession'
 import { isMockData } from '../services'
 import { formatDate } from '../utils/dates'
 import { formatCredits, formatKm2 } from '../utils/format'
-
-const STATUS: Record<QueryStatus, { label: string; className: string }> = {
-  pendiente: { label: 'En cola', className: 'bg-pill-warning-bg text-pill-warning-ink' },
-  procesando: { label: 'Procesando', className: 'bg-pill-warning-bg text-pill-warning-ink' },
-  completada: { label: 'Completada', className: 'bg-pill-positive-bg text-pill-positive-ink' },
-  parcial: { label: 'Parcial', className: 'bg-pill-warning-bg text-pill-warning-ink' },
-  fallida: { label: 'Sin resultados', className: 'bg-pill-negative-bg text-pill-negative-ink' },
-}
 
 /** Which layer to show first when several have arrived: the picture of the place, then its data. */
 const LAYER_ORDER: ProductCode[] = ['IMG', 'NDVI', 'COB', 'DEM', 'INUND', 'ALUV', 'INCEN']
@@ -105,7 +98,6 @@ export function ResultsPage() {
     )
   }
 
-  const status = STATUS[query.status]
   const finished = query.chargedCredits !== null
 
   async function handleDownloadReport() {
@@ -139,7 +131,7 @@ export function ResultsPage() {
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[22px] font-semibold text-ink">Consulta {query.id}</h1>
-            <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span>
+            <QueryStatusPill status={query.status} />
           </div>
           <p className="num text-sm text-muted">
             {formatKm2(query.request.areaKm2)} · del {formatDate(query.request.dateFrom)} al {formatDate(query.request.dateTo)} · creada el{' '}

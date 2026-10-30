@@ -1,8 +1,10 @@
+import { spentInMonth } from '../../domain/credits'
 import { checkBalance, quoteRequest, validateRequest } from '../../domain/effort'
 import { CREDIT_PACKAGES, SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
 import { validateSignUp } from '../../domain/signup'
-import type { CreditMovement, Profile, Query, QueryRequest, Role } from '../../domain/types'
+import type { CreditMovement, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId } from '../../domain/types'
+import { calculateAreaKm2, squareAround, toGeoJsonPolygon } from '../../utils/area'
 import {
   AuthError,
   QueryRejectedError,
@@ -46,21 +48,35 @@ export interface Backend {
   mail?: { sent(): SentEmail[] }
 }
 
-/** A consumption movement priced by the same function the app uses, never typed by hand. */
-function consumption(id: string, queryId: string, request: QueryRequest, createdAt: string): CreditMovement {
-  return { id, type: 'consumo', credits: -quoteRequest(request).totalCredits, queryId, createdAt }
-}
-
 /** The notebook test period (ES2 report, section 8). */
-const PICHIQUILLAIPE = { dateFrom: '2019-01-01', dateTo: '2026-10-15' }
+const PICHIQUILLAIPE_PERIOD = { dateFrom: '2019-01-01', dateTo: '2026-10-15' }
+const PICHIQUILLAIPE = { lat: -41.540799, lng: -72.762291 }
 
 /** Shared by the sample accounts, and shown on the sign-in page while data is mock. */
 export const SAMPLE_PASSWORD = 'geoclick2026'
 
 type StoredProfile = Omit<Profile, 'creditsThisMonth'>
 
+/** A query a sample account made before; its area, price and movement all derive from it. */
+interface PastQuery {
+  id: string
+  center: { lat: number; lng: number }
+  halfSideKm: number
+  services: ServiceCode[]
+  period: { dateFrom: string; dateTo: string }
+  createdAt: string
+}
+
+interface SampleAccountSeed {
+  description: string
+  profile: StoredProfile
+  /** Purchases and assignments; consumption comes from the history. */
+  credits: CreditMovement[]
+  history: PastQuery[]
+}
+
 /** One sample account per role, so every screen can be reviewed without a backend. */
-const SAMPLE_ACCOUNTS: Record<Role, { profile: StoredProfile; movements: CreditMovement[]; description: string }> = {
+const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
   usuario: {
     description: 'Persona, usuario normal',
     profile: {
@@ -71,10 +87,24 @@ const SAMPLE_ACCOUNTS: Record<Role, { profile: StoredProfile; movements: CreditM
       userType: 'normal',
       role: 'usuario',
     },
-    movements: [
-      { id: 'mov-c1', type: 'compra', credits: 100, packageId: 'x', paymentReference: 'ord-sim-0001', createdAt: '2026-09-21T15:02:00-03:00' },
-      consumption('mov-c2', 'q-0007', { areaKm2: 9.6, dateFrom: '2026-09-01', dateTo: '2026-09-30', services: ['IMAGENES'] }, '2026-10-02T10:41:00-03:00'),
-      consumption('mov-c3', 'q-0011', { areaKm2: 12.3, dateFrom: '2026-10-01', dateTo: '2026-10-13', services: ['TERRENO'] }, '2026-10-14T17:20:00-03:00'),
+    credits: [{ id: 'mov-c1', type: 'compra', credits: 100, packageId: 'x', paymentReference: 'ord-sim-0001', createdAt: '2026-09-21T15:02:00-03:00' }],
+    history: [
+      {
+        id: 'q-0007',
+        center: { lat: -35.4264, lng: -71.6554 },
+        halfSideKm: 1.55,
+        services: ['IMAGENES'],
+        period: { dateFrom: '2026-09-01', dateTo: '2026-09-30' },
+        createdAt: '2026-10-02T10:41:00-03:00',
+      },
+      {
+        id: 'q-0011',
+        center: { lat: -40.5739, lng: -73.1335 },
+        halfSideKm: 1.75,
+        services: ['TERRENO'],
+        period: { dateFrom: '2026-10-01', dateTo: '2026-10-13' },
+        createdAt: '2026-10-14T17:20:00-03:00',
+      },
     ],
   },
   admin_org: {
@@ -89,9 +119,16 @@ const SAMPLE_ACCOUNTS: Record<Role, { profile: StoredProfile; movements: CreditM
       organizationName: 'Consultora Maullín SpA',
       monthlyCap: 200,
     },
-    movements: [
-      { id: 'mov-r1', type: 'asignacion', credits: 300, createdAt: '2026-10-01T09:00:00-03:00' },
-      consumption('mov-r2', 'q-0009', { areaKm2: 81, ...PICHIQUILLAIPE, services: ['INFORME'] }, '2026-10-08T11:15:00-03:00'),
+    credits: [{ id: 'mov-r1', type: 'asignacion', credits: 300, createdAt: '2026-10-01T09:00:00-03:00' }],
+    history: [
+      {
+        id: 'q-0009',
+        center: PICHIQUILLAIPE,
+        halfSideKm: 4.47,
+        services: ['INFORME'],
+        period: PICHIQUILLAIPE_PERIOD,
+        createdAt: '2026-10-08T11:15:00-03:00',
+      },
     ],
   },
   admin: {
@@ -104,22 +141,40 @@ const SAMPLE_ACCOUNTS: Record<Role, { profile: StoredProfile; movements: CreditM
       userType: 'avanzado',
       role: 'admin',
     },
-    movements: [
-      { id: 'mov-i1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0002', createdAt: '2026-09-15T12:00:00-03:00' },
-      consumption('mov-i2', 'q-0003', { areaKm2: 25, ...PICHIQUILLAIPE, services: ['EVENTOS'] }, '2026-10-20T16:30:00-03:00'),
+    credits: [{ id: 'mov-i1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0002', createdAt: '2026-09-15T12:00:00-03:00' }],
+    history: [
+      {
+        id: 'q-0003',
+        center: PICHIQUILLAIPE,
+        halfSideKm: 2.49,
+        services: ['EVENTOS'],
+        period: PICHIQUILLAIPE_PERIOD,
+        createdAt: '2026-10-20T16:30:00-03:00',
+      },
     ],
   },
 }
 
-/** Net of refunds: what was finally spent this month counts against the cap. */
-function creditsSpentThisMonth(movements: CreditMovement[], now: Date): number {
-  return movements
-    .filter((movement) => {
-      const date = new Date(movement.createdAt)
-      const spending = movement.type === 'consumo' || movement.type === 'devolucion'
-      return spending && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
-    })
-    .reduce((sum, movement) => sum - movement.credits, 0)
+/** A past query as the API would return it, finished and charged, with its `consumo` movement. */
+function pastQuery(past: PastQuery, products: (tasks: TaskId[]) => ProductResult[]): { query: Query; movement: CreditMovement } {
+  const vertices = squareAround(past.center, past.halfSideKm)
+  const request: QueryRequest = { areaKm2: calculateAreaKm2(vertices), ...past.period, services: past.services }
+  const quote = quoteRequest(request)
+  return {
+    query: {
+      id: past.id,
+      request,
+      area: toGeoJsonPolygon(vertices),
+      status: 'completada',
+      quote,
+      reservedCredits: quote.totalCredits,
+      chargedCredits: quote.totalCredits,
+      products: products(quote.lines.map((line) => line.task)).map((product) => ({ ...product, status: 'listo' as const })),
+      createdAt: past.createdAt,
+      finishedAt: new Date(Date.parse(past.createdAt) + 6 * 60_000).toISOString(),
+    },
+    movement: { id: `mov-${past.id}`, type: 'consumo', credits: -quote.totalCredits, queryId: past.id, createdAt: past.createdAt },
+  }
 }
 
 interface Account {
@@ -167,18 +222,20 @@ interface MockServerOptions {
 export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockServerOptions = {}): Backend {
   const wait = () => new Promise<void>((resolve) => setTimeout(resolve, latencyMs))
   const accounts = new Map<string, Account>()
-  for (const sample of Object.values(SAMPLE_ACCOUNTS)) {
-    accounts.set(sample.profile.email, {
-      profile: sample.profile,
-      password: SAMPLE_PASSWORD,
-      status: 'activa',
-      ledger: createLedger(sample.movements),
-    })
-  }
 
   const outbox: SentEmail[] = []
   const queryOwners = new Map<string, string>()
   const processing = createMockProcessing({ timing })
+  for (const seed of Object.values(SAMPLE_ACCOUNTS)) {
+    const past = seed.history.map((item) => pastQuery(item, processing.initialProducts))
+    const movements = [...seed.credits, ...past.map((item) => item.movement)].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    const ledger = createLedger(movements)
+    accounts.set(seed.profile.email, { profile: seed.profile, password: SAMPLE_PASSWORD, status: 'activa', ledger })
+    for (const { query } of past) {
+      queryOwners.set(query.id, seed.profile.id)
+      processing.restore(query, { ledger })
+    }
+  }
   let querySequence = 20
   let accountSequence = 0
 
@@ -198,7 +255,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   }
 
   function profileOf(account: Account): Profile {
-    return { ...account.profile, creditsThisMonth: creditsSpentThisMonth(account.ledger.list(), new Date()) }
+    return { ...account.profile, creditsThisMonth: spentInMonth(account.ledger.list(), new Date()) }
   }
 
   const gateway = createMockGateway({
@@ -279,6 +336,13 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     async getProfile() {
       await wait()
       return profileOf(requireSession())
+    },
+
+    async setUserType(userType) {
+      await wait()
+      const account = requireSession()
+      account.profile = { ...account.profile, userType }
+      return profileOf(account)
     },
   }
 
@@ -363,12 +427,19 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     },
     async getQuery(id) {
       await wait()
+      if (!ownQuery(id)) return null
+      // A past query gets its layers the first time it is opened.
+      const { chileLand } = await import('../../domain/areaValidation')
+      processing.materialize(id, chileLand)
       return ownQuery(id)
     },
     async listQueries() {
       await wait()
       const account = requireSession()
-      return processing.list().filter((query) => queryOwners.get(query.id) === account.profile.id)
+      return processing
+        .list()
+        .filter((query) => queryOwners.get(query.id) === account.profile.id)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     },
   }
 

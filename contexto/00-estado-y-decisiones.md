@@ -58,6 +58,9 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | Quien crea una cuenta de organización queda como su `admin_org` | Propuesta |
 | 30-10-2026 | Contraseña de al menos 8 caracteres; "correo o contraseña incorrectos" igual para correo desconocido y clave errada | Propuesta |
 | 30-10-2026 | La pasarela simulada se presenta como simulador, sin marca de Flow ni de Khipu | Propuesta |
+| 31-10-2026 | **Cambio de tipo de usuario** (normal ↔ avanzado) inmediato y sin costo, desde Créditos; el aviso de CP-04 enlaza ahí | Propuesta |
+| 31-10-2026 | Los planes mensuales se compran un mes a la vez mientras el pago sea simulado; la renovación automática queda para la pasarela real | Propuesta |
+| 31-10-2026 | Historial de las cuentas de ejemplo: cada consulta antigua define área, servicios y fecha, y de ahí salen su precio y su movimiento de consumo | Propuesta |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

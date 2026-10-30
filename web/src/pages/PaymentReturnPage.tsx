@@ -66,7 +66,7 @@ export function PaymentReturnPage() {
   } else if (order.status === 'pagada') {
     title = 'Pago recibido'
     body = `Cargamos ${formatCredits(order.credits)}.${balance !== null ? ` Tu saldo es de ${formatCredits(balance)}.` : ''}`
-    action = <LinkButton to="/consultar">Nueva consulta</LinkButton>
+    action = <LinkButton to="/creditos">Ver mis créditos</LinkButton>
   } else if (order.status === 'pendiente') {
     title = 'Esperando la confirmación del pago'
     body = (

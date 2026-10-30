@@ -2,7 +2,7 @@ import type { Polygon } from 'geojson'
 import type { AreaIssue } from '../domain/areaValidation'
 import type { BalanceCheck, RequestIssue } from '../domain/effort'
 import type { SignUpInput, SignUpIssue } from '../domain/signup'
-import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile, Query, QueryRequest } from '../domain/types'
+import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile, Query, QueryRequest, UserType } from '../domain/types'
 
 /**
  * What the screens depend on. The mock implementations live in `mock/` and the
@@ -43,6 +43,8 @@ export interface AuthApi {
   signOut(): Promise<void>
   /** The signed-in profile; fails without a session. */
   getProfile(): Promise<Profile>
+  /** Normal (25 km²) or advanced (81 km², double price over 25 km²); CU-12, offered by CP-04. */
+  setUserType(userType: UserType): Promise<Profile>
 }
 
 export interface NewQuery {

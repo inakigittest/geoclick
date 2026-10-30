@@ -6,7 +6,9 @@ import { SelectedAreaProvider } from './hooks/useSelectedArea'
 import { SessionProvider } from './hooks/useSession'
 import { AppLayout } from './layouts/AppLayout'
 import { MainLayout } from './layouts/MainLayout'
+import { CreditsPage } from './pages/CreditsPage'
 import { FaqPage } from './pages/FaqPage'
+import { HistoryPage } from './pages/HistoryPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PaymentReturnPage } from './pages/PaymentReturnPage'
@@ -85,30 +87,8 @@ function App() {
                   />
                 }
               />
-              <Route
-                path="historial"
-                element={
-                  <PendingPage
-                    title="Historial"
-                    summary="Las consultas hechas, su estado y los créditos que costaron."
-                    contents={['Lista con fecha, área, servicios, estado y créditos', 'Abrir resultados y descargar el PDF de nuevo mientras no venza (30 días)']}
-                    useCases="CU-07"
-                    step="paso 1.6"
-                  />
-                }
-              />
-              <Route
-                path="creditos"
-                element={
-                  <PendingPage
-                    title="Créditos"
-                    summary="Saldo, movimientos y recarga."
-                    contents={['Saldo y movimientos: compras, asignaciones, consumos y devoluciones', 'Paquetes x, 10x y 100x y planes mensuales', 'Recarga con la pasarela simulada']}
-                    useCases="CU-15, CU-16"
-                    step="paso 1.6"
-                  />
-                }
-              />
+              <Route path="historial" element={<HistoryPage />} />
+              <Route path="creditos" element={<CreditsPage />} />
               <Route
                 path="organizacion"
                 element={
