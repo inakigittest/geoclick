@@ -4,24 +4,37 @@ interface BrandMarkProps {
 }
 
 /**
- * The GeoClick! mark: an area outline with its vertices, the one thing every
- * query starts from. Drawn in the data hue so it matches the area on the map.
+ * The GeoClick! mark, proposal 02 «Clic sobre el terreno»: a cursor clicking
+ * on contour lines, the one action every query starts with. The orange is the
+ * brand's own and lives only here; data keeps the teal.
  */
 export function BrandMark({ compact = false }: BrandMarkProps) {
   return (
     <span className="inline-flex items-center gap-2">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0 text-accent">
-        <path d="M5 7 L17 3.5 L20.5 15 L9 20.5 Z" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        {[
-          [5, 7],
-          [17, 3.5],
-          [20.5, 15],
-          [9, 20.5],
-        ].map(([cx, cy]) => (
-          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2" fill="#ffffff" stroke="currentColor" strokeWidth="1.4" />
-        ))}
-      </svg>
-      {!compact && <span className="text-base font-semibold tracking-tight text-ink">GeoClick!</span>}
+      <BrandSymbol className="h-7 w-7 shrink-0" />
+      {!compact && (
+        <span className="font-brand text-[1.0625rem] font-bold leading-none tracking-[-0.02em] text-ink">
+          Geo<span className="text-brand-click">Click!</span>
+        </span>
+      )}
     </span>
+  )
+}
+
+export function BrandSymbol({ className }: { className?: string }) {
+  return (
+    <svg viewBox="1.5 13.5 82 82" aria-hidden="true" className={className}>
+      <g fill="none" stroke="currentColor" strokeWidth="5" className="text-ink">
+        <ellipse cx="42" cy="44" rx="38" ry="28" />
+        <ellipse cx="42" cy="44" rx="24" ry="17.5" opacity="0.7" />
+      </g>
+      <path
+        d="M42 44 L42 88 L52.5 77.5 L60 93 L67.5 89.5 L60 74.5 L75 74.5 Z"
+        fill="var(--color-brand-click)"
+        stroke="#ffffff"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }

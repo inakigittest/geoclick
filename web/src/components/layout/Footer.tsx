@@ -27,9 +27,9 @@ export function Footer() {
         </div>
         <p
           aria-hidden="true"
-          className="-mb-[0.18em] select-none text-[clamp(4.5rem,21vw,19rem)] font-semibold leading-[0.8] tracking-[-0.05em] text-ink"
+          className="-mb-[0.16em] select-none font-brand text-[clamp(4rem,18.5vw,15.25rem)] font-bold leading-[0.8] tracking-[-0.045em] text-ink"
         >
-          GeoClick!
+          Geo<span className="text-brand-click">Click!</span>
         </p>
       </div>
     </footer>

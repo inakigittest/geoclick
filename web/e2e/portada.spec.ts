@@ -19,11 +19,11 @@ test('the hero fragment measures the area and the prices follow it', async ({ pa
   await expect(total).toContainText('$13.000 con el paquete x')
 })
 
-test('shows the real Pichiquillaipe outputs with their sources', async ({ page }) => {
-  await expect(page.getByRole('img', { name: /Sentinel-2 en color real de la costa de Pichiquillaipe/ })).toBeVisible()
+test('shows the real San José de Maipo outputs with their sources', async ({ page }) => {
+  await expect(page.getByRole('img', { name: /Sentinel-2 en color real de San José de Maipo/ })).toBeVisible()
   const caseStudy = page.getByRole('region', { name: 'Caso real' })
-  await expect(caseStudy.getByText('18,5 ha')).toBeVisible()
-  await expect(caseStudy.getByText('316, sin inundaciones')).toBeVisible()
+  await expect(caseStudy.getByText('173,3 ha')).toBeVisible()
+  await expect(caseStudy.getByText('347, sin inundaciones')).toBeVisible()
   await expect(page.getByText(/Imágenes: procesamiento de GeoClick! sobre datos Copernicus Sentinel-2/)).toBeVisible()
 })
 

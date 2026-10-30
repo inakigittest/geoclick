@@ -69,6 +69,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Cambio de tipo de usuario** (normal ↔ avanzado) inmediato y sin costo, desde Créditos; el aviso de CP-04 enlaza ahí | Propuesta |
 | 31-10-2026 | Los planes mensuales se compran un mes a la vez mientras el pago sea simulado; la renovación automática queda para la pasarela real | Propuesta |
 | 31-10-2026 | Historial de las cuentas de ejemplo: cada consulta antigua define área, servicios y fecha, y de ahí salen su precio y su movimiento de consumo | Propuesta |
+| 31-10-2026 | **Portada con San José de Maipo:** las imágenes y cifras del caso real pasan del reporte de Pichiquillaipe al de San José de Maipo (264 km², presentado como prueba del método más allá del tope de 81 km²). Los ejemplos de la app siguen en Pichiquillaipe | Autor |
+| 31-10-2026 | **Logo: propuesta 02 «Clic sobre el terreno»**, con curvas en la tinta de la app, cursor y «Click!» en naranja #D2552E (solo marca), palabra en Sora 700; el nombre conserva el «!» (`01-frontend/logo.md`) | Autor (pidió elegir) |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

@@ -28,14 +28,14 @@ const h2 = 'text-[clamp(2rem,3.6vw,3.25rem)] font-semibold leading-[1.02] tracki
 const lead = 'max-w-[34rem] text-lg leading-relaxed text-ink'
 const link = 'font-medium text-ink underline decoration-control underline-offset-4 hover:decoration-ink'
 
-/** Real outputs of the Pichiquillaipe test, 25 km², 2019-01-01 to 2026-10-15 (contexto §8). */
+/** Real outputs of the San José de Maipo report, 264 km², 2019-01-01 to 2026-10-15. */
 const CASE_FIGURES: { label: string; value: string }[] = [
-  { label: 'Elevación', value: '0 a 184 m' },
-  { label: 'Pasadas de radar revisadas', value: '316, sin inundaciones' },
-  { label: 'Cicatrices de aluvión o remoción', value: '18,5 ha' },
-  { label: 'Áreas quemadas', value: '6,5 ha' },
-  { label: 'Lluvia normal 1991–2020', value: '3.277 mm al año' },
-  { label: 'Temperatura media', value: '10,7 °C, +0,12 °C por década' },
+  { label: 'Elevación', value: '802 a 2.838 m' },
+  { label: 'Pendiente mediana', value: '26,7°' },
+  { label: 'Pasadas de radar revisadas', value: '347, sin inundaciones' },
+  { label: 'Cicatrices de aluvión o remoción', value: '173,3 ha' },
+  { label: 'Áreas quemadas', value: '99,4 ha' },
+  { label: 'Lluvia normal 1991–2020', value: '686 mm al año, −67 mm por década' },
 ]
 
 const LIMITS = [
@@ -117,10 +117,10 @@ export function LandingPage() {
           <div className="grid items-start gap-6 md:grid-cols-[7fr_5fr]">
             <figure data-reveal className="flex flex-col gap-2">
               <img
-                src="/portada/pichiquillaipe-cobertura.jpg"
-                alt="Mapa de cobertura de suelo de Pichiquillaipe: bosque, pastizal, zona urbana y agua."
+                src="/portada/sanjose-cobertura.jpg"
+                alt="Mapa de cobertura de suelo de San José de Maipo: pastizal y matorral en las laderas, bosque a lo largo del río Maipo y el pueblo en el fondo del valle."
                 className="aspect-square w-full object-cover"
-                width={770}
+                width={769}
                 height={766}
                 loading="lazy"
               />
@@ -129,22 +129,22 @@ export function LandingPage() {
             <div className="flex flex-col gap-6 md:pt-24">
               <figure data-reveal className="flex flex-col gap-2">
                 <img
-                  src="/portada/pichiquillaipe-ndvi-2019.jpg"
-                  alt="NDVI de Pichiquillaipe en la temporada seca 2019: verde intenso en el bosque, claro en el mar."
+                  src="/portada/sanjose-ndvi-2019.jpg"
+                  alt="NDVI de San José de Maipo en la temporada 2019: verde intenso en las quebradas y el valle, claro en las laderas secas."
                   className="aspect-square w-full object-cover"
-                  width={750}
+                  width={752}
                   height={749}
                   loading="lazy"
                 />
-                <figcaption className="text-sm text-muted">NDVI · Sentinel-2 L2A · temporada seca 2019</figcaption>
+                <figcaption className="text-sm text-muted">NDVI · Sentinel-2 L2A · temporada 2019</figcaption>
               </figure>
               <figure data-reveal className="flex flex-col gap-2">
                 <img
-                  src="/portada/pichiquillaipe-elevacion.jpg"
-                  alt="Elevación de Pichiquillaipe, de 0 a 184 metros sobre el mar."
+                  src="/portada/sanjose-elevacion.jpg"
+                  alt="Elevación de San José de Maipo, de 802 metros en el río Maipo a 2.838 metros en las cumbres."
                   className="aspect-[16/9] w-full object-cover"
-                  width={765}
-                  height={762}
+                  width={761}
+                  height={759}
                   loading="lazy"
                 />
                 <figcaption className="text-sm text-muted">Elevación · Copernicus DEM GLO-30 · 30 m</figcaption>
@@ -158,8 +158,8 @@ export function LandingPage() {
         <div className="grid items-start gap-10 lg:grid-cols-[7fr_5fr] lg:gap-14">
           <figure data-reveal className="flex flex-col gap-2 lg:order-2">
             <img
-              src="/portada/pichiquillaipe-cicatrices.jpg"
-              alt="Cicatrices de aluvión y remoción detectadas en Pichiquillaipe por temporada, de 2020 a 2026, sobre la imagen satelital."
+              src="/portada/sanjose-cicatrices.jpg"
+              alt="Cicatrices de aluvión y remoción detectadas en San José de Maipo por temporada, de 2020 a 2026, sobre la imagen satelital: la mayoría en las laderas al este del valle."
               className="aspect-square w-full object-cover"
               width={834}
               height={831}
@@ -169,10 +169,10 @@ export function LandingPage() {
           </figure>
           <div className="flex flex-col gap-8 lg:order-1">
             <h2 data-reveal className={h2}>
-              Un caso real: Pichiquillaipe
+              Un caso real: San José de Maipo
             </h2>
             <p data-reveal className={lead}>
-              Costa de la Región de Los Lagos, 25 km², de 2019 a 2026. Esto entregó el procesamiento, en un reporte de 17 páginas:
+              Cajón del Maipo, Región Metropolitana, de 2019 a 2026. Son 264 km², más de tres veces el tope de una cuenta, para probar el método en la cordillera. Esto entregó, en un reporte de 17 páginas:
             </p>
             <dl data-reveal className="grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2">
               {CASE_FIGURES.map((figure) => (
@@ -249,7 +249,7 @@ export function LandingPage() {
         </div>
         <p className="text-xs text-muted">
           Imágenes: procesamiento de GeoClick! sobre datos Copernicus Sentinel-2 (ESA, 2019–2026), Copernicus DEM GLO-30 y ESA WorldCover
-          2021, para Pichiquillaipe.
+          2021, para San José de Maipo.
         </p>
       </Section>
     </div>

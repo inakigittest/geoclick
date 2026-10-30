@@ -3,6 +3,7 @@
 @import "@fontsource/ibm-plex-sans/latin-400.css";
 @import "@fontsource/ibm-plex-sans/latin-500.css";
 @import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/sora/latin-700.css";
 
 /*
  * GeoClick tokens: the "framed-sheet" app style from taste-skill with the
@@ -13,6 +14,8 @@
  */
 @theme {
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  /* The wordmark's face, used only for the name (contexto/01-frontend/logo.md). */
+  --font-brand: "Sora", "IBM Plex Sans", system-ui, sans-serif;
 
   --color-ground: #f6f9f9;
   --color-surface: #ffffff;
@@ -30,6 +33,9 @@
   --color-accent: #1f7d72;
   --color-accent-strong: #17625a;
   --color-accent-soft: #e8f3f1;
+
+  /* The logo's cursor and "Click!": brand only, never on data or controls. */
+  --color-brand-click: #d2552e;
 
   --color-positive: #1e7b4f;
   --color-negative: #c4242a;

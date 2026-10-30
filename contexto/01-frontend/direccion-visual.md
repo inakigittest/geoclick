@@ -1,6 +1,6 @@
 # Dirección visual del frontend
 
-Estado: **propuesta**, pendiente de que el autor confirme o entregue una identidad propia (Figma, logo).
+Estado: **propuesta**, con el logo ya elegido entre las propuestas del autor (ver `logo.md`).
 
 ## Por qué este estilo
 

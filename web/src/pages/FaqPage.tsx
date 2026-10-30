@@ -51,7 +51,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: '¿Esta versión usa datos reales?',
     answer:
-      'Esta es la versión prototipo del Proyecto de Título. Mientras el procesamiento no esté conectado, los resultados de la aplicación son datos de ejemplo y los pagos son simulados, y cada pantalla lo indica. Las imágenes de la portada sí son resultados reales del procesamiento para Pichiquillaipe.',
+      'Esta es la versión prototipo del Proyecto de Título. Mientras el procesamiento no esté conectado, los resultados de la aplicación son datos de ejemplo y los pagos son simulados, y cada pantalla lo indica. Las imágenes de la portada sí son resultados reales del procesamiento para San José de Maipo.',
   },
 ]
 

@@ -1,6 +1,7 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Último paso cerrado: 1.9, en `origin/main`.
+Última sesión: 31-10-2026. Último paso cerrado: 1.9, en `origin/main`, más el cambio de la portada a
+San José de Maipo y el logo nuevo.
 
 ## Dónde estamos
 
@@ -46,7 +47,9 @@ Pruebas al cierre: 123 unitarias (Vitest) y 42 de interfaz (Playwright) en verde
 - Cambio a usuario avanzado inmediato y sin costo, desde Créditos.
 - Comparar períodos: casilla junto a Imágenes, sin costo extra; una sola leyenda para ambos mapas.
 - Organizaciones: compras a la bolsa común; el administrador asigna y fija topes; los integrantes no compran.
-- Portada: *El producto en acción*, con imágenes reales del reporte de Pichiquillaipe (`01-frontend/portada.md`).
+- Portada: *El producto en acción*, con imágenes reales del reporte de San José de Maipo (`01-frontend/portada.md`).
+- Logo: propuesta 02 «Clic sobre el terreno», cursor naranja sobre curvas en tinta, Sora solo en el nombre
+  (`01-frontend/logo.md`).
 - Dirección visual: taste-skill, modo app screens, estilo `framed-sheet` con la paleta turquesa del boceto.
 
 ## Cómo trabajar

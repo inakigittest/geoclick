@@ -3,8 +3,8 @@ import { AREA_LIMIT_KM2 } from '../../domain/pricing'
 import { formatKm2 } from '../../utils/format'
 import { AreaMeter } from '../map/AreaMeter'
 
-/** The scene is the 81 km² report's: 9.27 km across, centred on Pichiquillaipe. */
-const SCENE_KM = 9.27
+/** The scene is the San José de Maipo report's: 264 km², 16.25 km across. */
+const SCENE_KM = 16.25
 
 interface AreaDemoProps {
   areaKm2: number
@@ -28,10 +28,10 @@ export function AreaDemo({ areaKm2, onAreaChange }: AreaDemoProps) {
       <div className="relative aspect-square overflow-hidden bg-ink sm:aspect-[4/3]">
         <div className="portada-deriva absolute inset-0">
           <img
-            src="/portada/pichiquillaipe-sentinel2-2026.jpg"
-            alt="Imagen Sentinel-2 en color real de la costa de Pichiquillaipe, Región de Los Lagos, temporada seca 2026."
+            src="/portada/sanjose-sentinel2-2026.jpg"
+            alt="Imagen Sentinel-2 en color real de San José de Maipo y el valle del río Maipo, Región Metropolitana, temporada 2026."
             className="h-full w-full object-cover"
-            width={750}
+            width={751}
             height={749}
           />
           <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
@@ -54,7 +54,7 @@ export function AreaDemo({ areaKm2, onAreaChange }: AreaDemoProps) {
           </svg>
         </div>
         <p className="absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-[11px] text-white">
-          Sentinel-2 L2A · temporada seca 2026 · 10 m
+          Sentinel-2 L2A · temporada 2026 · 10 m
         </p>
       </div>
 
