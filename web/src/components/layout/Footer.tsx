@@ -5,7 +5,7 @@ export function Footer() {
     <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <Link to="/explorer" className="text-slate-600 hover:text-brand-dark">
+          <Link to="/consultar" className="text-slate-600 hover:text-brand-dark">
             Explorar mapa
           </Link>
           <Link to="/#como-funciona" className="text-slate-600 hover:text-brand-dark">

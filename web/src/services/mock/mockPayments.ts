@@ -19,6 +19,8 @@ interface MockPaymentsOptions {
   now?: () => Date
   /** Simulated network latency in ms. */
   latencyMs?: number
+  /** History the account starts with; the balance is always their sum. */
+  initialMovements?: CreditMovement[]
 }
 
 /**
@@ -27,9 +29,14 @@ interface MockPaymentsOptions {
  * credits load only on confirmation, a repeated confirmation is ignored (real
  * webhooks retry), and an order unpaid after 15 minutes is cancelled.
  */
-export function createMockPayments({ accountType, now = () => new Date(), latencyMs = 0 }: MockPaymentsOptions) {
+export function createMockPayments({
+  accountType,
+  now = () => new Date(),
+  latencyMs = 0,
+  initialMovements = [],
+}: MockPaymentsOptions) {
   const orders = new Map<string, PaymentOrder>()
-  const movements: CreditMovement[] = []
+  const movements: CreditMovement[] = [...initialMovements]
   let sequence = 0
 
   const wait = () => new Promise<void>((resolve) => setTimeout(resolve, latencyMs))

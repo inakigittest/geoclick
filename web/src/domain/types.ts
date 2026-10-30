@@ -6,6 +6,21 @@
 
 export type UserType = 'normal' | 'avanzado'
 export type AccountType = 'persona' | 'organizacion'
+export type Role = 'usuario' | 'admin_org' | 'admin'
+
+/** `perfil` in the data model. */
+export interface Profile {
+  id: string
+  name: string
+  email: string
+  accountType: AccountType
+  userType: UserType
+  role: Role
+  organizationName?: string
+  /** Set by the organisation admin; absent for people. */
+  monthlyCap?: number
+  creditsThisMonth: number
+}
 
 /** `producto.codigo` in the data model. */
 export type ProductCode =

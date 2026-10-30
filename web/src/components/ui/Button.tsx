@@ -5,10 +5,10 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 export type ButtonSize = 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-dark disabled:bg-slate-300',
+  primary: 'bg-ink text-white hover:bg-ink-strong disabled:bg-active disabled:text-muted',
   secondary:
-    'bg-white text-ink border border-slate-300 hover:border-brand hover:text-brand disabled:text-slate-400 disabled:border-slate-200',
-  ghost: 'text-ink hover:bg-slate-100 disabled:text-slate-400',
+    'bg-surface text-ink border border-control hover:border-ink disabled:text-muted disabled:border-line',
+  ghost: 'text-ink hover:bg-raised disabled:text-muted',
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

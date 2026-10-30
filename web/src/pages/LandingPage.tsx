@@ -66,7 +66,7 @@ export function LandingPage() {
             investigación, negocios y otros usos.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <LinkButton to="/explorer" size="lg">
+            <LinkButton to="/consultar" size="lg">
               Explorar mapa
             </LinkButton>
             <a href="#como-funciona" className={buttonClassName('secondary', 'lg')}>
@@ -120,7 +120,7 @@ export function LandingPage() {
             Explora el mapa y dibuja tu primera área de análisis. Por ahora, los resultados usan
             datos simulados mientras se conecta el backend de análisis real.
           </p>
-          <LinkButton to="/explorer" size="lg">
+          <LinkButton to="/consultar" size="lg">
             Explorar mapa
           </LinkButton>
         </div>

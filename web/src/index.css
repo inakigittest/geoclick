@@ -1,19 +1,53 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
 
 /*
- * GeoClick palette (coolors.co "Classic" palette), used instead of a
- * generic default Tailwind scheme so the product reads as a distinct,
- * data-oriented brand rather than a stock UI kit.
+ * GeoClick tokens: the "framed-sheet" app style from taste-skill with the
+ * sketch's teal as the one data hue (contexto/01-frontend/direccion-visual.md).
+ * Colour goes on data (the drawn area, the area meter, the active layer), not
+ * on chrome; the primary button is the dark ink. Every text colour reaches
+ * 4.5:1 on the surface it sits on.
  */
 @theme {
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+
+  --color-ground: #f6f9f9;
+  --color-surface: #ffffff;
+  --color-raised: #f2f5f5;
+  --color-active: #e7ecec;
+  --color-line: #e3e8e8;
+  --color-rule: #eef1f1;
+  --color-control: #c9d0d0;
+
   --color-ink: #264653;
-  --color-brand: #2a9d8f;
-  --color-brand-dark: #1f7d72;
-  --color-brand-light: #e6f4f2;
+  --color-ink-strong: #1b3540;
+  --color-muted: #55636a;
+  --color-faint: #66727a;
+
+  --color-accent: #1f7d72;
+  --color-accent-strong: #17625a;
+  --color-accent-soft: #e8f3f1;
+
+  --color-positive: #1e7b4f;
+  --color-negative: #c4242a;
+  --color-pill-positive-bg: #dcfae5;
+  --color-pill-positive-ink: #04250e;
+  --color-pill-negative-bg: #ffedea;
+  --color-pill-negative-ink: #831c1e;
+  --color-pill-warning-bg: #fffbeb;
+  --color-pill-warning-line: #fde68a;
+  --color-pill-warning-ink: #92400e;
+
+  /* Sketch names, kept until each page is redone in its own step. */
+  --color-brand: var(--color-accent);
+  --color-brand-dark: var(--color-accent-strong);
+  --color-brand-light: var(--color-accent-soft);
   --color-saffron: #e9c46a;
   --color-sandy: #f4a261;
-  --color-sienna: #e76f51;
+  --color-sienna: #b5492f;
 }
 
 html,
@@ -24,8 +58,20 @@ body,
 
 body {
   margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Leaflet renders inline styles that assume its stylesheet loads first;

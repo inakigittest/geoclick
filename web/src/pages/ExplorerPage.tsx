@@ -42,12 +42,14 @@ export function ExplorerPage() {
 
   function handleAnalyze() {
     if (!selectedArea) return
-    navigate('/results')
+    navigate('/consultas/vista-previa')
   }
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-3 border-b border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <title>Nueva consulta · GeoClick!</title>
+      <h1 className="px-4 pt-4 text-[22px] font-semibold text-ink">Nueva consulta</h1>
+      <div className="flex flex-col gap-3 border-b border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <LocationSearch onSelect={handleLocationSelect} />
         <MapControls
           drawMode={drawMode}

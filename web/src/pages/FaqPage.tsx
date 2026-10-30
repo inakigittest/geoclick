@@ -68,7 +68,7 @@ export function FaqPage() {
 
       <div className="mt-10 flex flex-col items-start gap-3 rounded-md border border-slate-200 bg-brand-light p-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-ink">¿Listo para probar GeoClick con tu propia área?</p>
-        <LinkButton to="/explorer">Explorar mapa</LinkButton>
+        <LinkButton to="/consultar">Explorar mapa</LinkButton>
       </div>
     </div>
   )

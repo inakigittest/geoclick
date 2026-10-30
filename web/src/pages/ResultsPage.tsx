@@ -40,7 +40,7 @@ export function ResultsPage() {
           icon={<MapPin width={24} height={24} className="text-slate-400" />}
           title="No hay un área seleccionada"
           description="Vuelve al mapa y dibuja un área para generar un análisis."
-          action={<LinkButton to="/explorer">Ir al mapa</LinkButton>}
+          action={<LinkButton to="/consultar">Ir al mapa</LinkButton>}
         />
       </div>
     )
@@ -55,7 +55,7 @@ export function ResultsPage() {
             Resumen preliminar del área seleccionada en el mapa.
           </p>
         </div>
-        <LinkButton to="/explorer" variant="secondary">
+        <LinkButton to="/consultar" variant="secondary">
           Volver al mapa
         </LinkButton>
       </div>

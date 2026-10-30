@@ -38,6 +38,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | **Pago simulado** con el mismo recorrido que Flow/Khipu (orden → página de pago → confirmación → retorno), para cambiar a pasarela real sin tocar el front | Autor |
 | 30-10-2026 | Dibujo del área con Geoman, polígono y rectángulo | Propuesta |
 | 30-10-2026 | Dirección visual: modo app screens de taste-skill, estilo `framed-sheet` con la paleta turquesa del boceto | Propuesta |
+| 30-10-2026 | Tres cuentas de ejemplo (usuario, admin de organización, admin) con un selector "ver como", visible solo con datos de ejemplo, para revisar todas las pantallas sin backend | Propuesta |
+| 30-10-2026 | Botón principal en tinta oscura (`#264653`); el turquesa queda para los datos | Propuesta (taste-skill) |
 
 ## Preguntas abiertas para el autor
 

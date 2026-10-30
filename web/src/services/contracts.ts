@@ -1,4 +1,4 @@
-import type { CreditMovement, CreditPackage, PaymentOrder } from '../domain/types'
+import type { CreditMovement, CreditPackage, PaymentOrder, Profile } from '../domain/types'
 
 /**
  * What the screens depend on. The mock implementations live in `mock/` and the
@@ -7,6 +7,11 @@ import type { CreditMovement, CreditPackage, PaymentOrder } from '../domain/type
  * IAuth, IEventos, IAlmacén); payments and credits are split out of
  * IConsultaAPI so the gateway can change on its own.
  */
+
+/** IAuth. Sign-up and sign-in arrive in step 1.5. */
+export interface AuthApi {
+  getProfile(): Promise<Profile>
+}
 
 export interface CreditsApi {
   getBalance(): Promise<number>
