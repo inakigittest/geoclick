@@ -52,9 +52,9 @@ export function ExploreMenu() {
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark"
+        className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-ink transition-colors hover:bg-raised"
       >
-        Explorar mapa
+        Información
         <NavArrowDown
           width={16}
           height={16}

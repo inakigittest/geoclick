@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { enterBounds, SANTIAGO_3KM2, type Bounds } from './helpers'
+import { enterBounds, SANTIAGO_3KM2, startSignedIn, type Bounds } from './helpers'
 
 /** Cochrane, Aysén: south of 46° S the mock finds no clear optical scene. */
 const COCHRANE: Bounds = { north: -47.24, south: -47.258, east: -72.555, west: -72.582 }
@@ -15,6 +15,7 @@ async function createQuery(page: Page, bounds: Bounds, services: string[]) {
 const queryStatus = (page: Page) => page.locator('h1 + span')
 
 test.beforeEach(async ({ page }) => {
+  await startSignedIn(page)
   await page.goto('/consultar')
   await expect(page.getByRole('heading', { name: 'Nueva consulta', level: 1 })).toBeVisible()
 })

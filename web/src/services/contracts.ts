@@ -1,6 +1,7 @@
 import type { Polygon } from 'geojson'
 import type { AreaIssue } from '../domain/areaValidation'
 import type { BalanceCheck, RequestIssue } from '../domain/effort'
+import type { SignUpInput, SignUpIssue } from '../domain/signup'
 import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile, Query, QueryRequest } from '../domain/types'
 
 /**
@@ -11,8 +12,36 @@ import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile,
  * IConsultaAPI so the gateway can change on its own.
  */
 
-/** IAuth. Sign-up and sign-in arrive in step 1.5. */
+export type AuthFailure = 'credenciales_invalidas' | 'cuenta_pendiente' | 'sin_sesion'
+
+export class AuthError extends Error {
+  readonly reason: AuthFailure
+  constructor(reason: AuthFailure) {
+    super(`Autenticación: ${reason}`)
+    this.reason = reason
+  }
+}
+
+export class SignUpRejectedError extends Error {
+  readonly issues: SignUpIssue[]
+  constructor(issues: SignUpIssue[]) {
+    super('Registro rechazado')
+    this.issues = issues
+  }
+}
+
+/**
+ * IAuth: Supabase Auth plus the `perfil` row. P1: `signUp` creates the
+ * account pending payment and opens the order for package x; the account
+ * is activated, and the session opened, only when the gateway confirms.
+ */
 export interface AuthApi {
+  /** The signed-in profile, or null. */
+  getSession(): Promise<Profile | null>
+  signIn(email: string, password: string): Promise<Profile>
+  signUp(input: SignUpInput): Promise<{ order: PaymentOrder }>
+  signOut(): Promise<void>
+  /** The signed-in profile; fails without a session. */
   getProfile(): Promise<Profile>
 }
 

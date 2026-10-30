@@ -1,8 +1,10 @@
 import { Menu, Xmark } from 'iconoir-react'
 import { useRef } from 'react'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AppSidebar } from '../components/layout/AppSidebar'
 import { BrandMark } from '../components/layout/BrandMark'
+import { LoadingState } from '../components/ui/LoadingState'
+import { useSession } from '../hooks/useSession'
 
 /**
  * Shell of the signed-in app ("framed-sheet"): the sidebar sits on the tinted
@@ -12,6 +14,14 @@ import { BrandMark } from '../components/layout/BrandMark'
 export function AppLayout() {
   const menuRef = useRef<HTMLDialogElement>(null)
   const closeMenu = () => menuRef.current?.close()
+  const { status } = useSession()
+  const location = useLocation()
+
+  if (status === 'cargando') return <LoadingState message="Abriendo tu sesión…" />
+  // The app needs a session; after signing in the person comes back here.
+  if (status === 'sin_sesion') {
+    return <Navigate to={`/ingresar?volver=${encodeURIComponent(location.pathname)}`} replace />
+  }
 
   return (
     <div className="flex h-dvh flex-col bg-ground lg:flex-row">

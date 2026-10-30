@@ -2,7 +2,7 @@ import { PRODUCTS } from '../../domain/products'
 import { TASKS } from '../../domain/pricing'
 import { settle } from '../../domain/settlement'
 import type { MultiPolygon, Polygon } from 'geojson'
-import type { CreditMovement, IsoDate, ProductCode, ProductResult, Query, TaskId } from '../../domain/types'
+import type { IsoDate, ProductCode, ProductResult, Query, TaskId } from '../../domain/types'
 import { formatDate, todayIso } from '../../utils/dates'
 import { formatCredits, formatKm2 } from '../../utils/format'
 import type { EventsApi, StorageApi } from '../contracts'
@@ -17,6 +17,7 @@ import {
   type SampleGrid,
 } from './sampleData'
 import { classMaskLayer, coverLayer, elevationLayer, ndviLayer, rasterizeLand, slopeLayer, trueColorLayer } from './sampleLayers'
+import type { Ledger } from './mockPayments'
 import { buildPdf, type PdfLine } from './samplePdf'
 
 /** South of here the mock finds no clear Sentinel-2 scene, as Aysén's clouds often do. */
@@ -164,22 +165,29 @@ function tableFor(result: ProductResult): { fileName: string; rows: (string | nu
 }
 
 interface ProcessingOptions {
-  recordMovement: (movement: Omit<CreditMovement, 'id' | 'createdAt'>) => CreditMovement
   timing?: Partial<ProcessingTiming>
+}
+
+interface StartOptions {
+  /** The owner's movements, where the settlement records any refund. */
+  ledger: Ledger
+  /** Chilean land, so the sample terrain puts the sea where the coast really is. */
+  land?: MultiPolygon | Polygon
 }
 
 /**
  * Stand-in for the queue, the workers and Realtime (P2, steps 7–9). Each task
  * finishes on its own timer and every change is pushed to subscribers; an
- * area already processed comes back from the cache at once.
+ * area already processed comes back from the cache at once, whoever asks.
  */
-export function createMockProcessing({ recordMovement, timing: timingOverride }: ProcessingOptions) {
+export function createMockProcessing({ timing: timingOverride }: ProcessingOptions = {}) {
   const timing = { ...DEFAULT_TIMING, ...timingOverride }
   const queries = new Map<string, Query>()
   const listeners = new Map<string, Set<(query: Query) => void>>()
   const cache = new Map<string, ProductResult[] | null>()
   const grids = new Map<string, SampleGrid>()
   const lands = new Map<string, MultiPolygon | Polygon>()
+  const ledgers = new Map<string, Ledger>()
 
   function update(id: string, change: (query: Query) => Query) {
     const next = change(queries.get(id)!)
@@ -227,7 +235,7 @@ export function createMockProcessing({ recordMovement, timing: timingOverride }:
     const query = queries.get(id)!
     const failedTasks = [...new Set(query.products.filter((p) => p.status === 'no_disponible').map((p) => p.task))]
     const { chargedCredits, refundedCredits } = settle(query.quote, failedTasks)
-    if (refundedCredits > 0) recordMovement({ type: 'devolucion', credits: refundedCredits, queryId: id })
+    if (refundedCredits > 0) ledgers.get(id)!.record({ type: 'devolucion', credits: refundedCredits, queryId: id })
     const delivered = query.products.some((p) => p.status !== 'no_disponible')
     update(id, (current) => ({
       ...current,
@@ -237,9 +245,9 @@ export function createMockProcessing({ recordMovement, timing: timingOverride }:
     }))
   }
 
-  /** `land` lets the sample terrain put the sea where the coast really is. */
-  function start(query: Query, land?: MultiPolygon | Polygon) {
+  function start(query: Query, { ledger, land }: StartOptions) {
     queries.set(query.id, query)
+    ledgers.set(query.id, ledger)
     if (land) lands.set(query.id, land)
     setTimeout(() => update(query.id, (current) => ({ ...current, status: 'procesando' })), timing.start)
     const tasks = query.quote.lines.map((line) => line.task)

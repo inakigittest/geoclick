@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterBounds, SANTIAGO_30KM2, SANTIAGO_3KM2 } from './helpers'
+import { enterBounds, SANTIAGO_30KM2, SANTIAGO_3KM2, startSignedIn } from './helpers'
 
 const meter = (page: Page) => page.getByRole('meter', { name: 'Superficie del área' })
 
 test.beforeEach(async ({ page }) => {
+  await startSignedIn(page)
   await page.goto('/consultar')
   await expect(page.getByRole('heading', { name: 'Nueva consulta', level: 1 })).toBeVisible()
 })

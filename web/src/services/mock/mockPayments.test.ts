@@ -1,55 +1,58 @@
 import { describe, expect, it } from 'vitest'
-import { createMockPayments, gatewayFor } from './mockPayments'
+import type { PaymentOrder } from '../../domain/types'
+import { createLedger, createMockGateway, gatewayFor } from './mockPayments'
 
-function setup(accountType: 'persona' | 'organizacion' = 'persona') {
+function setup() {
   let clock = new Date('2026-10-30T12:00:00Z')
-  const api = createMockPayments({ accountType, now: () => clock })
+  const paid: PaymentOrder[] = []
+  const gateway = createMockGateway({ now: () => clock, onPaid: (order) => paid.push(order) })
+  const order = (packageId = 'x') => gateway.createOrder({ packageId, accountType: 'persona', ownerId: 'perfil-1', purpose: 'recarga' })
   const advanceMinutes = (minutes: number) => {
     clock = new Date(clock.getTime() + minutes * 60_000)
   }
-  return { ...api, advanceMinutes }
+  return { gateway, paid, order, advanceMinutes }
 }
 
-describe('mock payments', () => {
-  it('loads the 100 signup credits only after the gateway confirms', async () => {
-    const { payments, gateway, credits } = setup()
-    const order = await payments.createOrder('x')
-
-    expect(order).toMatchObject({ status: 'pendiente', amountClp: 13_000, credits: 100, mode: 'simulado' })
-    expect(order.paymentUrl).toBe(`/pago/simulado/${order.id}`)
-    expect(await credits.getBalance()).toBe(0)
-
-    await gateway.resolve(order.id, 'aprobar')
-
-    expect((await payments.getOrder(order.id)).status).toBe('pagada')
-    expect(await credits.getBalance()).toBe(100)
-    expect(await credits.listMovements()).toEqual([
-      expect.objectContaining({ type: 'compra', credits: 100, packageId: 'x', paymentReference: order.id }),
-    ])
+describe('mock gateway', () => {
+  it('opens a pending order for the package with its payment page', () => {
+    const { order } = setup()
+    const created = order()
+    expect(created).toMatchObject({ status: 'pendiente', amountClp: 13_000, credits: 100, mode: 'simulado', gateway: 'flow' })
+    expect(created.paymentUrl).toBe(`/pago/simulado/${created.id}`)
   })
 
-  it('ignores a repeated confirmation, as real webhooks retry', async () => {
-    const { payments, gateway, credits } = setup()
-    const order = await payments.createOrder('10x')
-    await gateway.resolve(order.id, 'aprobar')
-    await gateway.resolve(order.id, 'aprobar')
-    expect(await credits.getBalance()).toBe(1_000)
+  it('confirms a payment once, as real webhooks retry', () => {
+    const { gateway, paid, order } = setup()
+    const created = order('10x')
+    gateway.resolve(created.id, 'aprobar')
+    gateway.resolve(created.id, 'aprobar')
+    expect(gateway.getOrder(created.id).status).toBe('pagada')
+    expect(paid).toHaveLength(1)
   })
 
-  it('loads nothing when the payment is rejected', async () => {
-    const { payments, gateway, credits } = setup()
-    const order = await payments.createOrder('x')
-    expect((await gateway.resolve(order.id, 'rechazar')).status).toBe('rechazada')
-    expect(await credits.getBalance()).toBe(0)
+  it('confirms nothing when the payment is rejected', () => {
+    const { gateway, paid, order } = setup()
+    expect(gateway.resolve(order().id, 'rechazar').status).toBe('rechazada')
+    expect(paid).toHaveLength(0)
   })
 
-  it('cancels an order left unpaid for 15 minutes', async () => {
-    const { payments, gateway, credits, advanceMinutes } = setup()
-    const order = await payments.createOrder('x')
+  it('cancels an order left unpaid for 15 minutes', () => {
+    const { gateway, paid, order, advanceMinutes } = setup()
+    const created = order()
     advanceMinutes(16)
-    expect((await payments.getOrder(order.id)).status).toBe('anulada')
-    expect((await gateway.resolve(order.id, 'aprobar')).status).toBe('anulada')
-    expect(await credits.getBalance()).toBe(0)
+    expect(gateway.getOrder(created.id).status).toBe('anulada')
+    expect(gateway.resolve(created.id, 'aprobar').status).toBe('anulada')
+    expect(paid).toHaveLength(0)
+  })
+})
+
+describe('ledger', () => {
+  it('keeps the balance as the sum of its movements', () => {
+    const ledger = createLedger()
+    ledger.record({ type: 'compra', credits: 100 })
+    ledger.record({ type: 'consumo', credits: -30 })
+    expect(ledger.balance()).toBe(70)
+    expect(ledger.list()).toHaveLength(2)
   })
 })
 

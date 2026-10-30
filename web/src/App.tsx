@@ -9,8 +9,12 @@ import { MainLayout } from './layouts/MainLayout'
 import { FaqPage } from './pages/FaqPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PaymentReturnPage } from './pages/PaymentReturnPage'
 import { PendingPage } from './pages/PendingPage'
 import { PoliciesPage } from './pages/PoliciesPage'
+import { SignInPage } from './pages/SignInPage'
+import { SignUpPage } from './pages/SignUpPage'
+import { SimulatedGatewayPage } from './pages/SimulatedGatewayPage'
 
 // Leaflet is the heaviest dependency; only the map screens load it.
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage').then((module) => ({ default: module.ExplorerPage })))
@@ -37,63 +41,16 @@ function App() {
         <SelectedAreaProvider>
           <ScrollToHash />
           <Routes>
+            {/* The simulated gateway stands for another site, so it has no GeoClick! layout. */}
+            <Route path="pago/simulado/:orderId" element={<SimulatedGatewayPage />} />
+
             <Route element={<MainLayout />}>
               <Route index element={<LandingPage />} />
               <Route path="politicas-de-uso" element={<PoliciesPage />} />
               <Route path="faq" element={<FaqPage />} />
-              <Route
-                path="ingresar"
-                element={
-                  <PendingPage
-                    title="Ingresar"
-                    summary="Acceso con correo y contraseña."
-                    contents={['Correo y contraseña', 'Error claro sin entregar sesión si la contraseña no coincide (CP-02)', 'Enlace a crear cuenta']}
-                    useCases="CU-02"
-                    step="paso 1.5"
-                  />
-                }
-              />
-              <Route
-                path="crear-cuenta"
-                element={
-                  <PendingPage
-                    title="Crear cuenta"
-                    summary="Cuenta nueva con la compra del paquete x, que carga 100 créditos."
-                    contents={[
-                      'Tipo de cuenta (persona u organización) y tipo de usuario (normal hasta 25 km², avanzado hasta 81 km²)',
-                      'Nombre, correo y contraseña; RUT solo para organizaciones',
-                      'Pago del paquete x ($13.000) en la pasarela simulada',
-                      'Cuenta activa y 100 créditos al confirmarse el pago (CP-01)',
-                    ]}
-                    useCases="CU-01, CU-12, CU-13, CU-14"
-                    step="paso 1.5"
-                  />
-                }
-              />
-              <Route
-                path="pago/simulado/:orderId"
-                element={
-                  <PendingPage
-                    title="Pasarela de pago simulada"
-                    summary="Hace el papel de Flow o Khipu mientras los pagos sean simulados."
-                    contents={['Detalle de la orden y su vencimiento de 15 minutos', 'Aprobar o rechazar el pago', 'Vuelta a GeoClick! con el resultado']}
-                    useCases="CU-13, CU-15"
-                    step="paso 1.5"
-                  />
-                }
-              />
-              <Route
-                path="pago/retorno"
-                element={
-                  <PendingPage
-                    title="Resultado del pago"
-                    summary="Estado de la orden al volver de la pasarela."
-                    contents={['Pagada: créditos cargados y saldo nuevo', 'Rechazada o anulada: sin cargo y opción de reintentar']}
-                    useCases="CU-13, CU-15"
-                    step="paso 1.5"
-                  />
-                }
-              />
+              <Route path="ingresar" element={<SignInPage />} />
+              <Route path="crear-cuenta" element={<SignUpPage />} />
+              <Route path="pago/retorno" element={<PaymentReturnPage />} />
               <Route path="explorer" element={<Navigate to="/consultar" replace />} />
               <Route path="results" element={<Navigate to="/consultas/vista-previa" replace />} />
               <Route path="*" element={<NotFoundPage />} />

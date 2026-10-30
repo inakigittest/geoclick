@@ -217,6 +217,8 @@ export type PaymentOrderStatus = 'pendiente' | 'pagada' | 'rechazada' | 'anulada
 
 export interface PaymentOrder {
   id: string
+  /** `alta`: the package x that activates a new account (P1); `recarga`: a top-up (CU-15). */
+  purpose: 'alta' | 'recarga'
   packageId: string
   credits: number
   amountClp: number

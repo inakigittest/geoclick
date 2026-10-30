@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterBounds, PICHIQUILLAIPE_60KM2, SANTIAGO_3KM2, viewAs } from './helpers'
+import { enterBounds, PICHIQUILLAIPE_60KM2, SANTIAGO_3KM2, startSignedIn, viewAs } from './helpers'
 
 const service = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(`^${name}`) })
 const submit = (page: Page) => page.getByRole('button', { name: /^Consultar/ })
 
 test.beforeEach(async ({ page }) => {
+  await startSignedIn(page)
   await page.goto('/consultar')
   await expect(page.getByRole('heading', { name: 'Nueva consulta', level: 1 })).toBeVisible()
 })

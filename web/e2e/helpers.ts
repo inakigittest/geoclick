@@ -17,9 +17,28 @@ export async function enterBounds(page: Page, bounds: Bounds) {
   await page.getByRole('button', { name: 'Crear área' }).click()
 }
 
-/** Switches the sample account shown (mock data only), from the desktop sidebar. */
-export async function viewAs(page: Page, role: 'usuario' | 'admin_org' | 'admin') {
-  await page.locator('aside').first().getByLabel('Datos de ejemplo · ver como').selectOption(role)
+type SampleRole = 'usuario' | 'admin_org' | 'admin'
+
+const SAMPLE_EMAILS: Record<SampleRole, string> = {
+  usuario: 'camila.fuentes@example.cl',
+  admin_org: 'rvera@consultoramaullin.example.cl',
+  admin: 'inaki.azua@example.cl',
+}
+
+const SAMPLE_LABELS: Record<SampleRole, string> = {
+  usuario: 'Usuario',
+  admin_org: 'Admin. de organización',
+  admin: 'Admin. de GeoClick!',
+}
+
+/** Starts the page signed in as a sample account (mock data keeps it in sessionStorage). */
+export async function startSignedIn(page: Page, role: SampleRole = 'usuario') {
+  await page.addInitScript((email) => sessionStorage.setItem('geoclick:sesion-ejemplo', email), SAMPLE_EMAILS[role])
+}
+
+/** Switches to another sample account from the desktop sidebar (mock data only). */
+export async function viewAs(page: Page, role: SampleRole) {
+  await page.locator('aside').first().getByLabel('Datos de ejemplo · ver como').selectOption({ label: SAMPLE_LABELS[role] })
 }
 
 /** 3.4 km² in central Santiago. */

@@ -54,6 +54,11 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | En el mock, la imagen óptica no está disponible al sur de 46° S (nubosidad de Aysén), para mostrar la entrega parcial | Propuesta |
 | 30-10-2026 | Reporte PDF de ejemplo escrito a mano (sin librería) con área, productos, fuentes, fechas, créditos y limitaciones; el real lo genera el worker con ReportLab (objetivo 6) | Propuesta |
 | 30-10-2026 | Contratos nuevos: `EventsApi` (IEventos, Realtime) y `StorageApi` (IAlmacén, URL firmadas) | Propuesta |
+| 30-10-2026 | Alta de cuenta: se crea **pendiente de pago**; al confirmarse el paquete x se cargan 100 créditos, se activa, se envía la bienvenida y se abre la sesión. Si el pago se rechaza o vence, la cuenta no se activa | Informe (P1), implementado |
+| 30-10-2026 | Quien crea una cuenta de organización queda como su `admin_org` | Propuesta |
+| 30-10-2026 | Contraseña de al menos 8 caracteres; "correo o contraseña incorrectos" igual para correo desconocido y clave errada | Propuesta |
+| 30-10-2026 | La pasarela simulada se presenta como simulador, sin marca de Flow ni de Khipu | Propuesta |
+| 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor
 
@@ -61,7 +66,9 @@ Ninguna por ahora.
 
 ## Pendientes para otros objetivos
 
-- **Objetivo 2:** tabla `orden_pago` (no está en el modelo del informe); parámetros de precio en la base
+- **Objetivo 2:** tabla `orden_pago` (no está en el modelo del informe) con `proposito` (`alta`/`recarga`);
+  estado de la cuenta (`perfil.estado`: `pendiente_pago`/`activa`, o crear el `perfil` recién al confirmar
+  el pago); RUT único en `organizacion` validado también en la base; parámetros de precio en la base
   (tabla `producto` o nueva tabla `tarea`) para que la API y el front usen los mismos.
 - **Objetivo 3:** endpoint de cotización con el número real de escenas del catálogo STAC.
 

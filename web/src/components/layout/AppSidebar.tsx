@@ -1,6 +1,6 @@
 import { ChatBubbleQuestion, Clock, Coins, Database, Group, LogOut, Map as MapIcon, StatsReport } from 'iconoir-react'
 import { useId, type ComponentType, type SVGProps } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { AREA_LIMIT_KM2 } from '../../domain/pricing'
 import type { Profile, Role } from '../../domain/types'
 import { useSession } from '../../hooks/useSession'
@@ -100,9 +100,19 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ onNavigate }: AppSidebarProps) {
-  const { profile, balance, mockRole, setMockRole } = useSession()
+  const { backend, profile, balance, signIn, signOut } = useSession()
+  const navigate = useNavigate()
   // The sidebar renders twice (desktop column and phone menu), so ids must be unique.
   const mockRoleId = useId()
+  const samples = backend.samples
+  const currentSample = samples?.accounts.find((account) => account.email === profile?.email)
+
+  async function handleSignOut() {
+    onNavigate?.()
+    // Leave the app first; signed out inside it, the guard would send the person to sign in again.
+    navigate('/')
+    await signOut()
+  }
   const visibleGroups = NAV_GROUPS.filter((group) => !group.roles || (profile && group.roles.includes(profile.role)))
 
   return (
@@ -135,20 +145,21 @@ export function AppSidebar({ onNavigate }: AppSidebarProps) {
           Soporte
         </NavLink>
 
-        {isMockData && (
+        {isMockData && samples && (
           <div className="flex flex-col gap-1.5 rounded-md border border-pill-warning-line bg-pill-warning-bg p-2.5">
             <label htmlFor={mockRoleId} className="text-xs text-pill-warning-ink">
               Datos de ejemplo · ver como
             </label>
             <select
               id={mockRoleId}
-              value={mockRole}
-              onChange={(event) => setMockRole(event.target.value as Role)}
+              value={currentSample?.email ?? ''}
+              onChange={(event) => void signIn(event.target.value, samples.password)}
               className="h-8 rounded-md border border-control bg-surface px-2 text-sm text-ink"
             >
-              {(Object.keys(ROLE_LABELS) as Role[]).map((role) => (
-                <option key={role} value={role}>
-                  {ROLE_LABELS[role]}
+              {!currentSample && <option value="">Cuenta nueva</option>}
+              {samples.accounts.map((account) => (
+                <option key={account.email} value={account.email}>
+                  {ROLE_LABELS[account.role]}
                 </option>
               ))}
             </select>
@@ -163,9 +174,14 @@ export function AppSidebar({ onNavigate }: AppSidebarProps) {
             <p className="truncate text-sm text-ink">{profile?.name ?? 'Cargando…'}</p>
             <p className="truncate text-xs text-muted">{profile ? ROLE_LABELS[profile.role] : ''}</p>
           </div>
-          <Link to="/" onClick={onNavigate} className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label="Cerrar sesión">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-ink"
+            aria-label="Cerrar sesión"
+          >
             <LogOut width={16} height={16} strokeWidth={1.6} aria-hidden="true" />
-          </Link>
+          </button>
         </div>
       </div>
     </div>
