@@ -33,11 +33,11 @@ beforeAll(async () => {
     insert into organizacion (id, nombre, rut, saldo_creditos) values ('${ORG}', 'Consultora Maullín SpA', '76354912-7', 550);
     insert into auth.users (id, email) values ('${A}', 'a@example.cl'), ('${B}', 'b@example.cl'), ('${R}', 'r@example.cl'), ('${D}', 'd@example.cl'), ('${I}', 'i@example.cl');
     insert into perfil (id, nombre, correo, tipo_cuenta, tipo_usuario_id, organizacion_id, rol, estado, saldo_creditos) values
-      ('${A}', 'Persona A', 'a@example.cl', 'persona', 1, null, 'usuario', 'activa', 50),
-      ('${B}', 'Persona B', 'b@example.cl', 'persona', 1, null, 'usuario', 'activa', 70),
-      ('${R}', 'Rodrigo', 'r@example.cl', 'organizacion', 2, '${ORG}', 'admin_org', 'activa', 141),
-      ('${D}', 'Daniela', 'd@example.cl', 'organizacion', 1, '${ORG}', 'usuario', 'activa', 140),
-      ('${I}', 'Iñaki', 'i@example.cl', 'persona', 2, null, 'admin', 'activa', 950);
+      ('${A}', 'Usuario A', 'a@example.cl', 'persona', 1, null, 'usuario', 'activa', 50),
+      ('${B}', 'Usuario B', 'b@example.cl', 'persona', 1, null, 'usuario', 'activa', 70),
+      ('${R}', 'Admin. de organización', 'r@example.cl', 'organizacion', 2, '${ORG}', 'admin_org', 'activa', 141),
+      ('${D}', 'Integrante 1', 'd@example.cl', 'organizacion', 1, '${ORG}', 'usuario', 'activa', 140),
+      ('${I}', 'Admin. de GeoClick!', 'i@example.cl', 'persona', 2, null, 'admin', 'activa', 950);
 
     insert into movimiento_credito (perfil_id, organizacion_id, tipo, creditos, asignado_a) values
       ('${A}', null, 'compra', 100, null),
@@ -128,14 +128,14 @@ describe('accounts', () => {
 
   it('a person changes their name and nothing else', async () => {
     const a = as(A)
-    await a(`update perfil set nombre = 'Ana' where id = '${A}'`)
+    await a(`update perfil set nombre = 'Usuario A renombrado' where id = '${A}'`)
     expect(await errorOf(() => a(`update perfil set saldo_creditos = 9999 where id = '${A}'`))).toMatch(/permission denied/)
     expect(await errorOf(() => a(`update perfil set rol = 'admin' where id = '${A}'`))).toMatch(/permission denied/)
     await a(`update perfil set nombre = 'Intrusa' where id = '${B}'`)
     const { rows } = await db.query<{ id: string; nombre: string; saldo_creditos: number }>(`select id, nombre, saldo_creditos from perfil where id in ('${A}', '${B}') order by nombre`)
     expect(rows).toEqual([
-      { id: A, nombre: 'Ana', saldo_creditos: 50 },
-      { id: B, nombre: 'Persona B', saldo_creditos: 70 },
+      { id: A, nombre: 'Usuario A renombrado', saldo_creditos: 50 },
+      { id: B, nombre: 'Usuario B', saldo_creditos: 70 },
     ])
   })
 

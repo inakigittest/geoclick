@@ -94,9 +94,9 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
   usuario: {
     description: 'Persona, usuario normal',
     profile: {
-      id: 'perfil-camila',
-      name: 'Camila Fuentes',
-      email: 'camila.fuentes@example.cl',
+      id: 'perfil-usuario',
+      name: 'Usuario',
+      email: 'usuario@example.cl',
       accountType: 'persona',
       userType: 'normal',
       role: 'usuario',
@@ -124,9 +124,9 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
   admin_org: {
     description: 'Administrador de una organización',
     profile: {
-      id: 'perfil-rodrigo',
-      name: 'Rodrigo Vera',
-      email: 'rvera@consultoramaullin.example.cl',
+      id: 'perfil-admin-org',
+      name: 'Admin. de organización',
+      email: 'admin.org@consultoramaullin.example.cl',
       accountType: 'organizacion',
       userType: 'avanzado',
       role: 'admin_org',
@@ -149,9 +149,9 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
   admin: {
     description: 'Administrador de GeoClick!',
     profile: {
-      id: 'perfil-inaki',
-      name: 'Iñaki Azúa',
-      email: 'inaki.azua@example.cl',
+      id: 'perfil-admin',
+      name: 'Admin. de GeoClick!',
+      email: 'admin@example.cl',
       accountType: 'persona',
       userType: 'avanzado',
       role: 'admin',
@@ -172,14 +172,14 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
 
 const MAULLIN = { id: 'org-maullin', name: 'Consultora Maullín SpA', rut: '76.354.912-7' }
 
-/** The rest of Rodrigo's organisation: people he assigns credits to. They sign in with the sample password. */
+/** The rest of the sample organisation: the people its admin assigns credits to. They sign in with the sample password. */
 const ORGANIZATION_MEMBERS: SampleAccountSeed[] = [
   {
     description: 'Integrante de una organización, usuario normal',
     profile: {
-      id: 'perfil-daniela',
-      name: 'Daniela Paredes',
-      email: 'daniela.paredes@consultoramaullin.example.cl',
+      id: 'perfil-integrante-1',
+      name: 'Integrante 1',
+      email: 'integrante1@consultoramaullin.example.cl',
       accountType: 'organizacion',
       userType: 'normal',
       role: 'usuario',
@@ -202,9 +202,9 @@ const ORGANIZATION_MEMBERS: SampleAccountSeed[] = [
   {
     description: 'Integrante de una organización, usuario avanzado',
     profile: {
-      id: 'perfil-tomas',
-      name: 'Tomás Ilabaca',
-      email: 'tomas.ilabaca@consultoramaullin.example.cl',
+      id: 'perfil-integrante-2',
+      name: 'Integrante 2',
+      email: 'integrante2@consultoramaullin.example.cl',
       accountType: 'organizacion',
       userType: 'avanzado',
       role: 'usuario',
@@ -219,8 +219,8 @@ const ORGANIZATION_MEMBERS: SampleAccountSeed[] = [
 /** The pool: a 10x package bought for the organisation, then assigned to two people. */
 const MAULLIN_POOL: CreditMovement[] = [
   { id: 'mov-o1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0003', createdAt: '2026-09-30T16:00:00-03:00' },
-  { id: 'mov-o2', type: 'asignacion', credits: -300, profileId: 'perfil-rodrigo', createdAt: '2026-10-01T09:00:00-03:00' },
-  { id: 'mov-o3', type: 'asignacion', credits: -150, profileId: 'perfil-daniela', createdAt: '2026-10-01T09:05:00-03:00' },
+  { id: 'mov-o2', type: 'asignacion', credits: -300, profileId: 'perfil-admin-org', createdAt: '2026-10-01T09:00:00-03:00' },
+  { id: 'mov-o3', type: 'asignacion', credits: -150, profileId: 'perfil-integrante-1', createdAt: '2026-10-01T09:05:00-03:00' },
 ]
 
 /** A past query as the API would return it, finished and charged, with its `consumo` movement. */

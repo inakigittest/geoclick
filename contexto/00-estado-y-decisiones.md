@@ -78,6 +78,7 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | Esquema: `producto.creditos` se reemplaza por tareas con esfuerzo base y una fila de parámetros de precio; agregados `orden_pago`, `perfil.estado`, `perfil.correo`, `consulta.cotizacion`; `area_km2` generada con PostGIS; RLS activado sin políticas hasta 2.1 | Propuesta (sigue la decisión del 30-10 sobre créditos por esfuerzo) |
 | 31-10-2026 | **RLS (paso 2.1):** catálogo público; cada persona lee lo suyo; `admin_org` su equipo y la bolsa; `admin` todo; ninguna escritura de saldo por la API; el integrante de una organización no ve la bolsa ni al resto del equipo; proveedores solo para `admin` (`02-supabase/objetivo.md`) | Propuesta (informe, Anexo A) |
 | 31-10-2026 | Las migraciones se suben al proyecto `rnaoiwxdrccsqdhhplqb` con `supabase db push` al cerrar cada paso; el asesor de Supabase debe quedar sin hallazgos | Propuesta |
+| 31-10-2026 | **Cuentas de ejemplo con nombre de rol**, sin nombres de personas: Usuario, Admin. de organización, Admin. de GeoClick!, Integrante 1 y 2 (`usuario@example.cl`, `admin.org@…`, `admin@example.cl`, `integrante1@…`, `integrante2@consultoramaullin.example.cl`); la barra lateral no repite el rol cuando es el nombre | Autor |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

@@ -41,14 +41,14 @@ describe('sign in (CU-02)', () => {
   it('opens a session with the right password', async () => {
     const backend = server()
     expect(await backend.auth.getSession()).toBeNull()
-    const profile = await backend.auth.signIn('camila.fuentes@example.cl', SAMPLE_PASSWORD)
-    expect(profile.name).toBe('Camila Fuentes')
-    expect(await backend.auth.getSession()).toMatchObject({ email: 'camila.fuentes@example.cl' })
+    const profile = await backend.auth.signIn('usuario@example.cl', SAMPLE_PASSWORD)
+    expect(profile.name).toBe('Usuario')
+    expect(await backend.auth.getSession()).toMatchObject({ email: 'usuario@example.cl' })
   })
 
   it('CP-02: a wrong password gives an error and no session', async () => {
     const backend = server()
-    await expect(backend.auth.signIn('camila.fuentes@example.cl', 'otra')).rejects.toEqual(new AuthError('credenciales_invalidas'))
+    await expect(backend.auth.signIn('usuario@example.cl', 'otra')).rejects.toEqual(new AuthError('credenciales_invalidas'))
     expect(await backend.auth.getSession()).toBeNull()
     await expect(backend.credits.getBalance()).rejects.toBeInstanceOf(AuthError)
   })
@@ -103,7 +103,7 @@ describe('sign up (CU-01, CU-13, CU-14)', () => {
   })
 
   it('rejects an e-mail that already has an account', async () => {
-    const attempt = server().auth.signUp({ ...PERSON, email: 'camila.fuentes@example.cl' })
+    const attempt = server().auth.signUp({ ...PERSON, email: 'usuario@example.cl' })
     await expect(attempt).rejects.toMatchObject({ issues: [expect.objectContaining({ field: 'email' })] })
   })
 })
@@ -116,7 +116,7 @@ describe('row-level security', () => {
       area,
       request: { areaKm2: 4, dateFrom: '2025-10-31', dateTo: '2026-10-30', services: ['CLIMA'] },
     })
-    await backend.auth.signIn('camila.fuentes@example.cl', SAMPLE_PASSWORD)
+    await backend.auth.signIn('usuario@example.cl', SAMPLE_PASSWORD)
     expect(await backend.queries.getQuery(query.id)).toBeNull()
     expect((await backend.queries.listQueries()).map((q) => q.id)).toEqual(['q-0011', 'q-0007'])
   })
@@ -146,15 +146,15 @@ describe('organisation (CU-19)', () => {
   it('CP-16: assigning 300 with a cap of 200 moves the credits and blocks at the cap', async () => {
     const backend = server('admin_org')
     const before = await backend.organization.get()
-    const tomas = before.members.find((m) => m.name === 'Tomás Ilabaca')!
+    const member = before.members.find((m) => m.name === 'Integrante 2')!
 
-    await backend.organization.setMonthlyCap(tomas.id, 200)
-    const after = await backend.organization.assign(tomas.id, 300)
+    await backend.organization.setMonthlyCap(member.id, 200)
+    const after = await backend.organization.assign(member.id, 300)
     expect(after.poolCredits).toBe(before.poolCredits - 300)
-    expect(after.members.find((m) => m.id === tomas.id)).toMatchObject({ balance: 300, monthlyCap: 200 })
+    expect(after.members.find((m) => m.id === member.id)).toMatchObject({ balance: 300, monthlyCap: 200 })
 
     // Tomás spends 160, then a 60-credit query would pass the cap of 200.
-    await backend.auth.signIn('tomas.ilabaca@consultoramaullin.example.cl', SAMPLE_PASSWORD)
+    await backend.auth.signIn('integrante2@consultoramaullin.example.cl', SAMPLE_PASSWORD)
     const area = toGeoJsonPolygon(squareAround({ lat: -33.44, lng: -70.63 }, 3.9))
     const period = { dateFrom: '2018-10-31', dateTo: '2026-10-30' }
     await backend.queries.createQuery({ area, request: { areaKm2: 60, ...period, services: ['INFORME'] } })

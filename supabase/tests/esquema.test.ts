@@ -17,9 +17,9 @@ beforeAll(async () => {
   // The minimum to hang rows on; the reference data itself arrives with step 2.4.
   await db.exec(`
     insert into tipo_usuario values (1, 'normal', 25, 'Hasta 25 km²'), (2, 'avanzado', 81, 'Hasta 81 km²');
-    insert into auth.users (id, email) values ('${PERSONA}', 'camila@example.cl');
+    insert into auth.users (id, email) values ('${PERSONA}', 'usuario@example.cl');
     insert into perfil (id, nombre, correo, tipo_cuenta, tipo_usuario_id)
-      values ('${PERSONA}', 'Camila Fuentes', 'camila@example.cl', 'persona', 1);
+      values ('${PERSONA}', 'Usuario', 'usuario@example.cl', 'persona', 1);
   `)
 })
 

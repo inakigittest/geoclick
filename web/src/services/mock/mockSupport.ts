@@ -5,7 +5,7 @@ import { RequestRejectedError, type SupportApi } from '../contracts'
 /** Incidents before this session: one for a sample person, one raised by monitoring. */
 const SAMPLE_INCIDENTS: { ownerId: string | null; incident: Incident }[] = [
   {
-    ownerId: 'perfil-camila',
+    ownerId: 'perfil-usuario',
     incident: {
       id: 'inc-0004',
       queryId: 'q-0007',

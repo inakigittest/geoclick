@@ -20,9 +20,9 @@ export async function enterBounds(page: Page, bounds: Bounds) {
 type SampleRole = 'usuario' | 'admin_org' | 'admin'
 
 const SAMPLE_EMAILS: Record<SampleRole, string> = {
-  usuario: 'camila.fuentes@example.cl',
-  admin_org: 'rvera@consultoramaullin.example.cl',
-  admin: 'inaki.azua@example.cl',
+  usuario: 'usuario@example.cl',
+  admin_org: 'admin.org@consultoramaullin.example.cl',
+  admin: 'admin@example.cl',
 }
 
 const SAMPLE_LABELS: Record<SampleRole, string> = {

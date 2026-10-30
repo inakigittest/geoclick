@@ -13,17 +13,17 @@ test('the app asks to sign in and comes back afterwards', async ({ page }) => {
   await page.goto('/historial')
   await expect(page).toHaveURL(/\/ingresar\?volver=%2Fhistorial$/)
 
-  await page.getByLabel('Correo').fill('camila.fuentes@example.cl')
+  await page.getByLabel('Correo').fill('usuario@example.cl')
   await page.getByLabel('Contraseña').fill('geoclick2026')
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
 
   await expect(page).toHaveURL(/\/historial$/)
-  await expect(SIDEBAR(page).getByText('Camila Fuentes')).toBeVisible()
+  await expect(SIDEBAR(page).locator('p').getByText('Usuario', { exact: true })).toBeVisible()
 })
 
 test('CP-02: a wrong password gives an error and no session', async ({ page }) => {
   await page.goto('/ingresar')
-  await page.getByLabel('Correo').fill('camila.fuentes@example.cl')
+  await page.getByLabel('Correo').fill('usuario@example.cl')
   await page.getByLabel('Contraseña').fill('equivocada')
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
 

@@ -64,7 +64,8 @@ con las mismas reglas que el mock (`web/src/services/mock/mockPayments.ts`, `moc
 - Capturas: build + `npx vite preview --port 4173` y un script de Playwright con `channel: 'chrome'`
   fuera del repo (carpeta temporal de la sesión).
 - Para entrar a la app con datos de ejemplo: botones "Entrar como…" en `/ingresar` (clave `geoclick2026`).
-  Integrantes de la organización de Rodrigo: `daniela.paredes@…` y `tomas.ilabaca@consultoramaullin.example.cl`.
+  Cuentas de ejemplo con nombre de rol: `usuario@example.cl`, `admin.org@consultoramaullin.example.cl`,
+  `admin@example.cl`; integrantes `integrante1@…` e `integrante2@consultoramaullin.example.cl`.
 
 ## Pendientes anotados
 

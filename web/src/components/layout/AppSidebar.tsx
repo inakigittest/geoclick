@@ -172,7 +172,8 @@ export function AppSidebar({ onNavigate }: AppSidebarProps) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm text-ink">{profile?.name ?? 'Cargando…'}</p>
-            <p className="truncate text-xs text-muted">{profile ? ROLE_LABELS[profile.role] : ''}</p>
+            {/* Sample accounts are named after their role; the role then goes unsaid. */}
+            {profile && profile.name !== ROLE_LABELS[profile.role] && <p className="truncate text-xs text-muted">{ROLE_LABELS[profile.role]}</p>}
           </div>
           <button
             type="button"
