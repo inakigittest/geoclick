@@ -76,6 +76,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Objetivo 2:** pasos 2.0 a 2.6 confirmados por el autor (`02-supabase/objetivo.md`) | Autor |
 | 31-10-2026 | Migraciones probadas sin Docker en PGlite (Postgres + PostGIS en WebAssembly) con un esquema `auth` imitado; la prueba en el Postgres 17 real es al subirlas al proyecto | Propuesta |
 | 31-10-2026 | Esquema: `producto.creditos` se reemplaza por tareas con esfuerzo base y una fila de parámetros de precio; agregados `orden_pago`, `perfil.estado`, `perfil.correo`, `consulta.cotizacion`; `area_km2` generada con PostGIS; RLS activado sin políticas hasta 2.1 | Propuesta (sigue la decisión del 30-10 sobre créditos por esfuerzo) |
+| 31-10-2026 | **RLS (paso 2.1):** catálogo público; cada persona lee lo suyo; `admin_org` su equipo y la bolsa; `admin` todo; ninguna escritura de saldo por la API; el integrante de una organización no ve la bolsa ni al resto del equipo; proveedores solo para `admin` (`02-supabase/objetivo.md`) | Propuesta (informe, Anexo A) |
+| 31-10-2026 | Las migraciones se suben al proyecto `rnaoiwxdrccsqdhhplqb` con `supabase db push` al cerrar cada paso; el asesor de Supabase debe quedar sin hallazgos | Propuesta |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

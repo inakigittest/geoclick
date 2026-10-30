@@ -56,16 +56,17 @@ describe('migrations', () => {
     expect(rows).toEqual([])
   })
 
-  it('without policies, the API roles see and write nothing', async () => {
-    const seen = await asRole(db, 'authenticated', PERSONA, 'select * from perfil')
-    expect(seen.rows).toEqual([])
-    const anon = await asRole(db, 'anon', null, 'select * from tipo_usuario')
-    expect(anon.rows).toEqual([])
+  it('give every table a policy, so none is left open or forgotten', async () => {
+    const { rows } = await db.query<{ relname: string }>(`
+      select relname from pg_class c
+      where relnamespace = 'public'::regnamespace and relkind = 'r' and relname <> 'spatial_ref_sys'
+        and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)`)
+    expect(rows).toEqual([])
+  })
+
+  it('a signed-in person cannot write their own balance', async () => {
     const write = await errorOf(() => asRole(db, 'authenticated', PERSONA, `update perfil set saldo_creditos = 1000`))
-    // RLS filters the rows out: no error, nothing changed.
-    expect(write).toBeNull()
-    const { rows } = await db.query<{ saldo_creditos: number }>(`select saldo_creditos from perfil where id = '${PERSONA}'`)
-    expect(rows[0].saldo_creditos).toBe(0)
+    expect(write).toMatch(/permission denied/)
   })
 
   it('the service role, which the API and workers use, bypasses RLS', async () => {

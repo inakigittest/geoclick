@@ -1,36 +1,42 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): paso 2.0 listo**, en
-`origin/main`. Pasos y diferencias del esquema con el Anexo A en `02-supabase/objetivo.md`.
+Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 y 2.1
+listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
+(Postgres 17.6, PostGIS 3.3.7). Detalle en `02-supabase/objetivo.md`.
 
 ## Dónde estamos
 
 | Paso | Estado |
 |---|---|
-| 2.0 CLI de Supabase, migración base (12 tablas + agregados), RLS sin políticas, pruebas en PGlite | ✅ |
-| **2.1 Políticas RLS por rol** | **Siguiente** |
-| 2.2 Funciones SQL de saldo | |
+| 2.0 CLI de Supabase, migración base (12 tablas + agregados), pruebas en PGlite | ✅ |
+| 2.1 Políticas RLS por rol | ✅ |
+| **2.2 Funciones SQL de saldo** | **Siguiente** |
 | 2.3 Límite de Chile continental en PostGIS | |
 | 2.4 Datos de referencia y cuentas de ejemplo | |
 | 2.5 Frontend conectado con supabase-js | |
 | 2.6 Vercel | |
 
-Pruebas al cierre: 13 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
+Pruebas al cierre: 29 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
+Asesor de Supabase (`npx supabase db advisors --linked`) sin hallazgos.
 
-**Falta subir las migraciones al proyecto de Supabase** para probarlas en el Postgres 17 real. Lo hace el
-autor (credenciales): `npx supabase login`, `npx supabase link --project-ref <ref>` y `npx supabase db push`
-desde la raíz del repo.
+La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
+nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar).
 
-## Paso 2.1, lo que hay que hacer
+## Paso 2.2, lo que hay que hacer
 
-- Políticas por tabla y rol: cada usuario lee lo suyo (perfil, consultas, productos, reportes, movimientos,
-  órdenes, incidencias); `admin_org` lee su organización, sus integrantes y la bolsa; `admin` lee todo y
-  modifica el catálogo; `anon` y `authenticated` leen el catálogo público (tipos de usuario, servicios,
-  tareas, productos activos, paquetes activos, parámetros de precio).
-- Las escrituras de saldo no van por políticas sino por las funciones del paso 2.2.
-- Funciones auxiliares `security definer` para leer el rol y la organización de quien consulta sin
-  recursión de RLS.
-- Pruebas: CP-13 y una matriz tabla × rol en `supabase/tests/`.
+Funciones `security definer` (RPC) en las que el saldo y su movimiento cambian en la misma transacción,
+con las mismas reglas que el mock (`web/src/services/mock/mockPayments.ts`, `mockBackend.ts`,
+`domain/settlement.ts`, `domain/credits.ts`):
+
+- Perfil al registrarse (disparador en `auth.users`, cuenta `pendiente_pago`) y organización con su RUT.
+- Orden de pago (alta o recarga, para la cuenta o la bolsa), confirmación idempotente que carga los créditos
+  y activa la cuenta; anulación al vencer (15 min).
+- Cotización en SQL con la misma fórmula de `domain/effort.ts` (tareas, factor de área y de período,
+  descuento del informe completo), y reserva al aceptar una consulta, respetando saldo y tope mensual.
+- Liquidación: cobra lo entregado y devuelve por tarea lo que falló.
+- Asignar desde la bolsa (bolsa −N y persona +N), fijar el tope mensual, cambiar normal ↔ avanzado.
+- Confirmar el cierre de una incidencia resuelta (la persona).
+- Pruebas: los mismos casos que las pruebas del mock, y que nada deje saldo y movimiento descuadrados.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 

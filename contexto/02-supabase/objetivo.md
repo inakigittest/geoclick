@@ -17,12 +17,39 @@ workers y Storage con resultados reales (objetivos 4 y 5), pgmq (colas, con la A
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
 | 2.0 ✅ | CLI de Supabase en el repo (`supabase/config.toml`), migración base: las 12 tablas del Anexo A con PostGIS, más orden de pago, estado de la cuenta y el catálogo de tareas y servicios; RLS activado en todas las tablas sin políticas; pruebas en PGlite | 13 pruebas de base en verde (`npm run db:test`) |
-| 2.1 | Políticas RLS por rol (usuario, `admin_org`, `admin`; `anon` lee el catálogo) | CP-13 (A no ve lo de B) y una prueba por tabla y rol |
+| 2.1 ✅ | Políticas RLS por rol (usuario, `admin_org`, `admin`; `anon` lee el catálogo) | 29 pruebas de base (CP-13 y matriz tabla × rol); aplicado en Supabase y asesor de seguridad y rendimiento sin hallazgos |
 | 2.2 | Funciones SQL de saldo (RPC transaccionales): alta y compra, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual, cotización en SQL con la fórmula de `domain/effort.ts` | Mismos casos que las pruebas del mock; saldo y movimiento siempre juntos |
 | 2.3 | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | CP-03, CP-04 y CP-05 en SQL |
 | 2.4 | Datos de referencia (tipos de usuario, servicios, tareas, productos, proveedores, paquetes, parámetros) en una migración; cuentas de ejemplo en `seed.sql` | La cotización en SQL calza con la Tabla 10 |
 | 2.5 | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js; el mock sigue para las pruebas | Pruebas de interfaz en verde con datos de ejemplo; recorrido manual contra Supabase |
 | 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Sitio publicado con la portada y la app contra Supabase |
+
+## Paso 2.1: quién ve qué
+
+| Datos | `anon` | usuario | `admin_org` | `admin` |
+|---|---|---|---|---|
+| Catálogo: tipos de usuario, servicios, tareas, productos, parámetros de precio | lee | lee | lee | lee y edita |
+| Paquetes | activos | activos | activos | todos, edita |
+| Proveedores (estado del interruptor) | — | — | — | lee y edita |
+| Perfil | — | el propio; cambia solo su nombre | el propio y los de su organización | todos |
+| Organización | — | la propia (nombre) | la propia | todas |
+| Órdenes de pago | — | las propias | las propias | todas |
+| Movimientos de créditos | — | los propios | los propios y los de la bolsa | todos |
+| Consultas, sus productos, resultados y reportes | — | los de sus consultas | los de sus consultas | todos |
+| Incidencias | — | las propias; reporta (sin prioridad) | igual | todas; clasifica, responde, resuelve |
+
+- **Ninguna escritura de saldo** pasa por políticas: perfil, organización, órdenes y movimientos no se
+  escriben desde la API. Lo hacen las funciones del paso 2.2.
+- **Funciones auxiliares** en el esquema `privado` (no expuesto por la API): `rol_actual()`,
+  `organizacion_actual()`, `es_admin()`, `administra(org)`. Son `security definer` para leer `perfil` sin
+  que sus propias políticas se llamen en bucle, y siempre leen al usuario de la sesión.
+- **Permisos por columna:** un usuario solo actualiza `perfil.nombre`, e inserta incidencias sin prioridad,
+  estado ni respuesta. La confirmación del cierre de una incidencia va por función (2.2): una política de
+  actualización también le habría dejado escribir la respuesta.
+- `TRUNCATE` revocado a `anon` y `authenticated` (RLS no lo detiene).
+- El caché de resultados es compartido entre cuentas, pero cada persona ve solo los resultados ligados a
+  sus consultas.
+- El integrante de una organización ve el nombre de su organización, no la bolsa ni el resto del equipo.
 
 ## Paso 2.0: lo que quedó
 
