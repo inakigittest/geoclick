@@ -28,10 +28,11 @@ export function AreaDemo({ areaKm2, onAreaChange }: AreaDemoProps) {
       <div className="relative aspect-square overflow-hidden bg-ink sm:aspect-[4/3]">
         <div className="absolute inset-0">
           <img
-            src="/portada/sanjose-sentinel2-2026.jpg"
+            src="/portada/sanjose-sentinel2-2026.webp"
             alt="Imagen Sentinel-2 en color real de San José de Maipo y el valle del río Maipo, Región Metropolitana, temporada 2026."
             className="h-full w-full object-cover"
             width={751}
+            fetchPriority="high"
             height={749}
           />
           <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">

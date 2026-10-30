@@ -6,22 +6,23 @@ import { SelectedAreaProvider } from './hooks/useSelectedArea'
 import { SessionProvider } from './hooks/useSession'
 import { AppLayout } from './layouts/AppLayout'
 import { MainLayout } from './layouts/MainLayout'
-import { CatalogPage } from './pages/CatalogPage'
-import { CreditsPage } from './pages/CreditsPage'
 import { FaqPage } from './pages/FaqPage'
-import { HistoryPage } from './pages/HistoryPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { OrganizationPage } from './pages/OrganizationPage'
 import { PaymentReturnPage } from './pages/PaymentReturnPage'
 import { PoliciesPage } from './pages/PoliciesPage'
 import { SignInPage } from './pages/SignInPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SimulatedGatewayPage } from './pages/SimulatedGatewayPage'
-import { StatsPage } from './pages/StatsPage'
-import { SupportPage } from './pages/SupportPage'
 
 // Leaflet is the heaviest dependency; only the map screens load it.
+// The other app screens load on entering the app, so the public pages stay light.
+const HistoryPage = lazy(() => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })))
+const CreditsPage = lazy(() => import('./pages/CreditsPage').then((module) => ({ default: module.CreditsPage })))
+const OrganizationPage = lazy(() => import('./pages/OrganizationPage').then((module) => ({ default: module.OrganizationPage })))
+const SupportPage = lazy(() => import('./pages/SupportPage').then((module) => ({ default: module.SupportPage })))
+const CatalogPage = lazy(() => import('./pages/CatalogPage').then((module) => ({ default: module.CatalogPage })))
+const StatsPage = lazy(() => import('./pages/StatsPage').then((module) => ({ default: module.StatsPage })))
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage').then((module) => ({ default: module.ExplorerPage })))
 const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })))
 const ComparePage = lazy(() => import('./pages/ComparePage').then((module) => ({ default: module.ComparePage })))

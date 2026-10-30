@@ -1,5 +1,5 @@
 import { Menu, Xmark } from 'iconoir-react'
-import { useRef } from 'react'
+import { Suspense, useRef } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AppSidebar } from '../components/layout/AppSidebar'
 import { BrandMark } from '../components/layout/BrandMark'
@@ -32,7 +32,7 @@ export function AppLayout() {
         Saltar al contenido
       </a>
 
-      <aside className="hidden w-[228px] shrink-0 overflow-y-auto lg:block">
+      <aside aria-label="Menú y cuenta" className="hidden w-[228px] shrink-0 overflow-y-auto lg:block">
         <AppSidebar />
       </aside>
 
@@ -68,11 +68,17 @@ export function AppLayout() {
 
       <main
         id="contenido"
+        // The sheet scrolls on its own: focusable so the keyboard can scroll it
+        // even on a screen with no links (WCAG 2.1.1), and the skip link lands here.
+        tabIndex={0}
         // `relative` keeps absolutely placed descendants (sr-only text) inside the
         // sheet's scroll; without it they stretch the document on a phone.
         className="relative mx-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-line bg-surface lg:ml-0 lg:mt-2"
       >
-        <Outlet />
+        {/* Each screen loads on first visit; the sidebar stays in place meanwhile. */}
+        <Suspense fallback={<LoadingState message="Cargando…" />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

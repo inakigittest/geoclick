@@ -36,7 +36,7 @@ export function MapSidebar({ selectedArea, check, userType, drawing, choices, su
   const ready = selectedArea !== null && check !== null && check.issues.length === 0
 
   return (
-    <aside className="flex w-full flex-col border-t border-line bg-surface md:min-h-0 md:w-[400px] md:border-l md:border-t-0">
+    <aside aria-label="Datos de la consulta" className="flex w-full flex-col border-t border-line bg-surface md:min-h-0 md:w-[400px] md:border-l md:border-t-0">
       <div className="relative flex flex-1 flex-col gap-7 p-5 md:min-h-0 md:overflow-y-auto">
         <section aria-labelledby="area-titulo" className="flex flex-col gap-4">
           <h2 id="area-titulo" className="text-base font-medium text-ink">

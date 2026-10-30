@@ -124,7 +124,7 @@ export function CreditsPage() {
               <tbody>
                 {rows.map((movement) => (
                   <tr key={movement.id} className="border-t border-rule align-top">
-                    <td className="num py-2.5 pr-4 text-muted">{formatDate(movement.createdAt)}</td>
+                    <td className="num whitespace-nowrap py-2.5 pr-4 text-muted">{formatDate(movement.createdAt)}</td>
                     <td className="py-2.5 pr-4 text-ink">
                       {MOVEMENT_LABELS[movement.type]}
                       <span className="block text-[13px] text-muted">

@@ -92,6 +92,19 @@ interface AreaLayerProps {
  * on imagery and on streets alike. Its vertices can be dragged; Geoman owns
  * the layer while editing, so it is managed here rather than as JSX.
  */
+/**
+ * Geoman's vertex handles are unnamed buttons that only a pointer can drag.
+ * The keyboard edits the area through the coordinates form (WCAG 2.5.7), so
+ * the handles leave the tab order and the accessibility tree.
+ */
+function hideHandlesFromKeyboard(map: L.Map) {
+  map.getContainer().querySelectorAll<HTMLElement>('.marker-icon').forEach((handle) => {
+    handle.tabIndex = -1
+    handle.removeAttribute('role')
+    handle.setAttribute('aria-hidden', 'true')
+  })
+}
+
 function AreaLayer({ area, invalid, editable, onEdited }: AreaLayerProps) {
   const map = useMap()
   const onEditedRef = useLatest(onEdited)
@@ -109,6 +122,10 @@ function AreaLayer({ area, invalid, editable, onEdited }: AreaLayerProps) {
       outline.pm.enable({ allowSelfIntersection: false, snappable: false })
       outline.on('pm:markerdrag', () => halo.setLatLngs(outline.getLatLngs()))
       outline.on('pm:edit', () => onEditedRef.current(verticesOf(outline)))
+      // Geoman rebuilds its handles on every edit.
+      const hide = () => hideHandlesFromKeyboard(map)
+      hide()
+      outline.on('pm:edit pm:vertexadded pm:vertexremoved', hide)
     }
 
     return () => {

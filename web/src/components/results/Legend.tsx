@@ -59,7 +59,7 @@ export function Legend({ layer, product, showMeta = true }: LegendProps) {
   return (
     <section aria-label={`Leyenda: ${layer.name}`} className="flex flex-col gap-2">
       <div>
-        <h3 className="text-sm font-medium text-ink">{layer.name}</h3>
+        <h2 className="text-sm font-medium text-ink">{layer.name}</h2>
         {showMeta && <p className="text-xs text-muted">{meta.join(' · ')}</p>}
       </div>
 

@@ -34,8 +34,9 @@
   --color-accent-strong: #17625a;
   --color-accent-soft: #e8f3f1;
 
-  /* The logo's cursor and "Click!": brand only, never on data or controls. */
-  --color-brand-click: #d2552e;
+  /* The logo's cursor and "Click!": brand only, never on data or controls.
+     The proposal's #d2552e, darkened to 4.6:1 on the app ground. */
+  --color-brand-click: #c04b26;
 
   --color-positive: #1e7b4f;
   --color-negative: #c4242a;

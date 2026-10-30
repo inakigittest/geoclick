@@ -117,7 +117,7 @@ export function LandingPage() {
           <div className="grid items-start gap-6 md:grid-cols-[7fr_5fr]">
             <figure data-reveal className="flex flex-col gap-2">
               <img
-                src="/portada/sanjose-cobertura.jpg"
+                src="/portada/sanjose-cobertura.webp"
                 alt="Mapa de cobertura de suelo de San José de Maipo: pastizal y matorral en las laderas, bosque a lo largo del río Maipo y el pueblo en el fondo del valle."
                 className="aspect-square w-full object-cover"
                 width={769}
@@ -129,7 +129,7 @@ export function LandingPage() {
             <div className="flex flex-col gap-6 md:pt-24">
               <figure data-reveal className="flex flex-col gap-2">
                 <img
-                  src="/portada/sanjose-ndvi-2019.jpg"
+                  src="/portada/sanjose-ndvi-2019.webp"
                   alt="NDVI de San José de Maipo en la temporada 2019: verde intenso en las quebradas y el valle, claro en las laderas secas."
                   className="aspect-square w-full object-cover"
                   width={752}
@@ -140,7 +140,7 @@ export function LandingPage() {
               </figure>
               <figure data-reveal className="flex flex-col gap-2">
                 <img
-                  src="/portada/sanjose-elevacion.jpg"
+                  src="/portada/sanjose-elevacion.webp"
                   alt="Elevación de San José de Maipo, de 802 metros en el río Maipo a 2.838 metros en las cumbres."
                   className="aspect-[16/9] w-full object-cover"
                   width={761}
@@ -158,7 +158,7 @@ export function LandingPage() {
         <div className="grid items-start gap-10 lg:grid-cols-[7fr_5fr] lg:gap-14">
           <figure data-reveal className="flex flex-col gap-2 lg:order-2">
             <img
-              src="/portada/sanjose-cicatrices.jpg"
+              src="/portada/sanjose-cicatrices.webp"
               alt="Cicatrices de aluvión y remoción detectadas en San José de Maipo por temporada, de 2020 a 2026, sobre la imagen satelital: la mayoría en las laderas al este del valle."
               className="aspect-square w-full object-cover"
               width={834}

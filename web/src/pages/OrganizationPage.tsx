@@ -131,10 +131,13 @@ export function OrganizationPage() {
               <tbody>
                 {org.members.map((member) => (
                   <tr key={member.id} className="border-t border-rule align-top">
-                    <td className="py-2.5 pr-4">
+                    {/* max-w-0 + w-full: the column takes the free width and long e-mails end in "…". */}
+                    <td className="w-full max-w-0 py-2.5 pr-4">
                       <span className="text-ink">{member.name}</span>
                       {member.role === 'admin_org' && <span className="text-muted"> · administra</span>}
-                      <span className="block break-all text-[13px] text-muted">{member.email}</span>
+                      <span className="block truncate text-[13px] text-muted" title={member.email}>
+                        {member.email}
+                      </span>
                       {/* On a phone the month's use travels here as a line of its own. */}
                       <span className="mt-1 block sm:hidden">
                         <CapUse member={member} align="start" />
@@ -166,7 +169,7 @@ export function OrganizationPage() {
               <tbody>
                 {[...org.movements].reverse().map((movement) => (
                   <tr key={movement.id} className="border-t border-rule">
-                    <td className="num py-2.5 pr-4 text-muted">{formatDate(movement.createdAt)}</td>
+                    <td className="num whitespace-nowrap py-2.5 pr-4 text-muted">{formatDate(movement.createdAt)}</td>
                     <td className="py-2.5 pr-4 text-ink">
                       {movement.type === 'compra'
                         ? `Compra · ${CREDIT_PACKAGES.find((pkg) => pkg.id === movement.packageId)?.name ?? movement.packageId}`

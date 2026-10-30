@@ -17,7 +17,8 @@ del repositorio. Se eligió la **02 · Clic sobre el terreno**: un cursor que ha
 
 - `web/src/components/layout/BrandMark.tsx` (símbolo + palabra) y `web/public/favicon.svg`.
 - **Colores:** las curvas en la tinta de la app (`ink`, #264653, casi igual al #0F4C5C de la propuesta) y el
-  cursor y «Click!» en el naranja de la propuesta (`--color-brand-click`, #D2552E). El naranja es solo de la
+  cursor y «Click!» en el naranja de la propuesta, un poco más oscuro (`--color-brand-click`, #C04B26 en vez de
+  #D2552E) para llegar a 4,6:1 sobre el fondo de la app (paso 1.10). El naranja es solo de la
   marca: los datos siguen en turquesa y los botones en tinta. Viene de la misma familia que el siena del boceto.
 - **Palabra:** Sora 700 (la de la propuesta), solo para el nombre; el resto de la interfaz sigue en IBM Plex
   Sans. Se carga un único peso latino (`@fontsource/sora/latin-700.css`).

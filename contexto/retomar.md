@@ -1,40 +1,27 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Último paso cerrado: 1.9, en `origin/main`, más el cambio de la portada a
-San José de Maipo y el logo nuevo.
+Última sesión: 31-10-2026. **Objetivo 1 (frontend) terminado**, pasos 1.0 a 1.10, en `origin/main`.
 
 ## Dónde estamos
 
-**Objetivo 1 (frontend), pasos 1.0 a 1.9 terminados.** Sigue el **paso 1.10**, el último del objetivo.
+El frontend completo funciona con datos de ejemplo detrás de las interfaces del informe (`web/src/services/contracts.ts`).
+Pruebas al cierre: 123 unitarias (Vitest) y 79 de interfaz (Playwright), de ellas 35 de accesibilidad con axe
+y la primera consulta solo con teclado en 4 pasos (K5). Build sin errores; 4 avisos de oxlint heredados del boceto.
+Revisión final en `01-frontend/revision-final.md`.
 
-| Paso | Estado |
+**Sigue: confirmar con el autor el orden y los pasos del objetivo 2 (Supabase)** antes de empezar.
+
+## Objetivo 2, propuesta de pasos (por confirmar)
+
+| Paso | Contenido |
 |---|---|
-| 1.0 Repo, créditos por esfuerzo, pagos simulados | ✅ |
-| 1.1 Tokens, barra lateral, rutas, cuentas de ejemplo | ✅ |
-| 1.2 Mapa: dibujo, medidor de área, validación de Chile continental | ✅ |
-| 1.3 Servicios, período, costo con desglose, reserva de créditos | ✅ |
-| 1.4 Resultado: avance en vivo, capas, leyendas, liquidación, caché, PDF y CSV | ✅ |
-| 1.5 Crear cuenta, pasarela simulada, retorno, ingresar, cerrar sesión | ✅ |
-| 1.6 Historial y créditos (saldo, movimientos, recarga, tipo de usuario) | ✅ |
-| 1.7 Comparar períodos (CP-09) | ✅ |
-| 1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas | ✅ |
-| 1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas) | ✅ |
-| **1.10 Revisión final: accesibilidad, rendimiento, crítica visual** | **Siguiente** |
-
-Pruebas al cierre: 123 unitarias (Vitest) y 42 de interfaz (Playwright) en verde; build sin errores;
-4 avisos de oxlint heredados del boceto.
-
-## Paso 1.10, lo que hay que hacer
-
-- Revisión con **web-design-guidelines** (trae sus reglas desde GitHub con WebFetch) sobre `web/src`.
-- Accesibilidad WCAG 2.2 AA: teclado en todo el flujo (incluido dibujar con coordenadas), foco visible,
-  contraste, `aria-live` de estados, nombres accesibles. Idealmente con axe vía Playwright.
-- Rendimiento: el mapa pesa ~84 KB y el límite de Chile ~68 KB comprimidos, aparte del paquete principal
-  (~107 KB); revisar si conviene más división de código.
-- Correr `inspect.mjs --app` y `lint.mjs` de design-taste-frontend sobre la app y la portada si el autor
-  agrega la regla de permiso (ver `01-frontend/portada.md`).
-- Contar los pasos de la primera consulta (K5: ≤ 4) y cerrar el objetivo 1: actualizar `objetivo.md`,
-  `README.md` y proponer el orden del objetivo 2 (Supabase).
+| 2.0 | Supabase CLI en el repo (`supabase/`), enlace al proyecto, migración base: las 12 tablas del Anexo A con PostGIS, más `orden_pago` y el estado de la cuenta |
+| 2.1 | RLS por rol (usuario, `admin_org`, `admin`); pruebas de CP-13 (A no ve lo de B) |
+| 2.2 | Funciones SQL de saldo (RPC transaccionales): comprar, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual; los precios desde tablas, con la misma fórmula de `domain/effort.ts` |
+| 2.3 | PostGIS: límite de Chile continental cargado una vez, área en `geography`, validación del área en la base |
+| 2.4 | Datos semilla: tipos de usuario, paquetes, productos, proveedores y las cuentas de ejemplo |
+| 2.5 | Conectar el frontend (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js detrás de los mismos contratos; el mock sigue para pruebas |
+| 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` |
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
