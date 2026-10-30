@@ -5,6 +5,8 @@ import { LocationSearch } from '../components/map/LocationSearch'
 import { MapControls } from '../components/map/MapControls'
 import { MapSidebar } from '../components/map/MapSidebar'
 import { MapView, type DrawShape, type MapViewHandle } from '../components/map/MapView'
+import { compareWindow, type CompareChoice } from '../components/query/compare'
+import { ComparePicker } from '../components/query/ComparePicker'
 import { PeriodPicker, type Period } from '../components/query/PeriodPicker'
 import { QuoteSummary } from '../components/query/QuoteSummary'
 import { ServicePicker } from '../components/query/ServicePicker'
@@ -16,7 +18,7 @@ import { useSession } from '../hooks/useSession'
 import { QueryRejectedError } from '../services/contracts'
 import type { GeographicArea, GeographicCoordinates, NamedLocation } from '../types/geography'
 import { buildArea, toGeoJsonPolygon } from '../utils/area'
-import { lastYears, todayIso } from '../utils/dates'
+import { lastYears, todayIso, yearsBefore } from '../utils/dates'
 
 const DEFAULT_PERIOD_YEARS = 8
 
@@ -29,6 +31,7 @@ export function ExplorerPage() {
   const [services, setServices] = useState<ServiceCode[]>([])
   const [today] = useState(todayIso)
   const [period, setPeriod] = useState<Period>(() => ({ preset: '8', ...lastYears(DEFAULT_PERIOD_YEARS, today) }))
+  const [compare, setCompare] = useState<CompareChoice>(() => ({ enabled: false, preset: '3', date: yearsBefore(today, 3) }))
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const mapRef = useRef<MapViewHandle>(null)
@@ -39,8 +42,16 @@ export function ExplorerPage() {
     [selectedArea, userType],
   )
 
+  // The comparison rides on the images; without them the choice is kept but not sent.
+  const withImages = services.includes('IMAGENES') || services.includes('INFORME')
   const request: QueryRequest | null = check
-    ? { areaKm2: check.areaKm2, dateFrom: period.dateFrom, dateTo: period.dateTo, services }
+    ? {
+        areaKm2: check.areaKm2,
+        dateFrom: period.dateFrom,
+        dateTo: period.dateTo,
+        services,
+        ...(withImages && compare.enabled && { compare: compareWindow(compare, period.dateTo) }),
+      }
     : null
   const quote = request && services.length > 0 ? quoteRequest(request) : null
   const requestIssues = request && services.length > 0 ? validateRequest(request, userType) : []
@@ -144,12 +155,14 @@ export function ExplorerPage() {
               <>
                 <ServicePicker selected={services} onChange={setServices} pricing={request} />
                 <PeriodPicker period={period} today={today} onChange={setPeriod} />
+                {withImages && <ComparePicker choice={compare} mainDateTo={period.dateTo} onChange={setCompare} />}
               </>
             )
           }
           summary={
             <QuoteSummary
               quote={quote}
+              comparison={request?.compare}
               requestIssues={requestIssues}
               balanceCheck={balanceCheck}
               submitting={submitting}

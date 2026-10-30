@@ -10,6 +10,8 @@ import {
   buildSampleGrid,
   climateHistory,
   coverData,
+  earlierNdvi,
+  ndviChange,
   floodData,
   monthlySeries,
   seasonData,
@@ -81,9 +83,22 @@ function runTask(task: TaskId, grid: SampleGrid, query: Query, today: IsoDate): 
       if (grid.centerLat < CLOUDY_SOUTH_OF_LAT) return null
       // The most recent clear scene, a few days before the end of the period.
       const sceneDate = daysBefore(dateTo, 2 + Math.floor((grid.seed % 97) / 10))
+      const image: ProductResult = { ...base('IMG', task), status: 'listo', dataDate: sceneDate, layers: [trueColorLayer(grid)] }
+      const ndvi: ProductResult = { ...base('NDVI', task), status: 'listo', dataDate: sceneDate, layers: [ndviLayer(grid)] }
+      const compare = query.request.compare
+      if (!compare) return [image, ndvi]
+
+      // CU-05: the most recent clear scene of the earlier window, on the same scales.
+      const earlierDate = daysBefore(compare.dateTo, 1 + Math.floor((grid.seed % 89) / 12))
+      const before = earlierNdvi(grid)
       return [
-        { ...base('IMG', task), status: 'listo', dataDate: sceneDate, layers: [trueColorLayer(grid)] },
-        { ...base('NDVI', task), status: 'listo', dataDate: sceneDate, layers: [ndviLayer(grid)] },
+        // The sample image has no dates, so both periods show the same Esri picture.
+        { ...image, comparison: { dataDate: earlierDate, layers: [trueColorLayer(grid)] } },
+        {
+          ...ndvi,
+          data: ndviChange(grid, before, earlierDate, sceneDate),
+          comparison: { dataDate: earlierDate, layers: [ndviLayer(grid, before, 'ndvi_anterior')] },
+        },
       ]
     }
     case 'radarHistory': {
@@ -156,6 +171,19 @@ function tableFor(result: ProductResult): { fileName: string; rows: (string | nu
         fileName: 'eventos_inundacion.csv',
         rows: [['fecha', 'km2', 'altura_sobre_rio_m'], ...data.events.map((e) => [e.date, e.km2, e.heightAboveRiverM])],
       }
+    case 'comparacion_ndvi':
+      return {
+        fileName: 'comparacion_ndvi.csv',
+        rows: [
+          ['escena', 'fecha', 'ndvi_medio'],
+          ['anterior', data.before.date, data.before.mean],
+          ['posterior', data.after.date, data.after.mean],
+          [],
+          ['cambio', 'km2', ''],
+          ['perdida_ndvi_mayor_0_1', data.lossKm2, ''],
+          ['ganancia_ndvi_mayor_0_1', data.gainKm2, ''],
+        ],
+      }
     case 'temporadas':
       return {
         fileName: result.product === 'ALUV' ? 'cicatrices_por_temporada.csv' : 'quemas_por_temporada.csv',
@@ -210,7 +238,8 @@ export function createMockProcessing({ timing: timingOverride }: ProcessingOptio
   function cacheKey(query: Query, task: TaskId): string {
     const area = JSON.stringify(query.area.coordinates[0].map(([lng, lat]) => [lng.toFixed(5), lat.toFixed(5)]))
     const timeless = task === 'terrain' || task === 'climateHistory'
-    return `${task}|${area}|${timeless ? '' : `${query.request.dateFrom}|${query.request.dateTo}`}`
+    const compare = task === 'opticalRecent' && query.request.compare ? `|${query.request.compare.dateFrom}|${query.request.compare.dateTo}` : ''
+    return `${task}|${area}|${timeless ? '' : `${query.request.dateFrom}|${query.request.dateTo}`}${compare}`
   }
 
   function finishTask(id: string, task: TaskId) {
@@ -353,6 +382,9 @@ function reportLines(query: Query): PdfLine[] {
     { text: `Consulta ${query.id} · emitido el ${formatDate(todayIso())}`, gap: 14 },
     { text: `Área: ${formatKm2(query.request.areaKm2)} · centro ${center[1].toFixed(5)}, ${center[0].toFixed(5)}` },
     { text: `Período: del ${formatDate(query.request.dateFrom)} al ${formatDate(query.request.dateTo)}` },
+    ...(query.request.compare
+      ? [{ text: `Comparado con: del ${formatDate(query.request.compare.dateFrom)} al ${formatDate(query.request.compare.dateTo)}` }]
+      : []),
     { text: 'Productos', size: 12, bold: true, gap: 14 },
   ]
   for (const product of query.products) {

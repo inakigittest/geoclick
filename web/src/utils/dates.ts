@@ -18,3 +18,19 @@ export function formatDate(date: IsoDate): string {
   const [year, month, day] = date.slice(0, 10).split('-')
   return `${day}-${month}-${year}`
 }
+
+/** The same calendar date `years` earlier (29 February falls back to the 28th). */
+export function yearsBefore(date: IsoDate, years: number): IsoDate {
+  const d = new Date(`${date}T00:00:00Z`)
+  const month = d.getUTCMonth()
+  d.setUTCFullYear(d.getUTCFullYear() - years)
+  if (d.getUTCMonth() !== month) d.setUTCDate(0)
+  return d.toISOString().slice(0, 10)
+}
+
+/** A window of `days` days, both ends included, that ends on `date`. */
+export function windowEnding(date: IsoDate, days: number): { dateFrom: IsoDate; dateTo: IsoDate } {
+  const start = new Date(`${date}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - (days - 1))
+  return { dateFrom: start.toISOString().slice(0, 10), dateTo: date }
+}

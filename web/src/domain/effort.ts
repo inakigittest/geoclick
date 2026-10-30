@@ -62,6 +62,8 @@ export type RequestIssue =
   | { code: 'fechas_invalidas' }
   | AreaLimitIssue
   | { code: 'periodo_corto'; minYears: number }
+  | { code: 'comparacion_sin_imagenes' }
+  | { code: 'comparacion_invalida' }
 
 /**
  * Checks what the client can know before asking the API (CU-11). Whether the
@@ -84,6 +86,17 @@ export function validateRequest(request: QueryRequest, userType: UserType): Requ
     const years = Math.round(periodYears(request.dateFrom, request.dateTo) * 100) / 100
     if (needsHistory && years < MIN_HISTORICAL_YEARS) {
       issues.push({ code: 'periodo_corto', minYears: MIN_HISTORICAL_YEARS })
+    }
+  }
+
+  if (request.compare) {
+    const compareTasks = tasksFor(request.services)
+    if (!compareTasks.includes('opticalRecent')) issues.push({ code: 'comparacion_sin_imagenes' })
+    const cFrom = Date.parse(request.compare.dateFrom)
+    const cTo = Date.parse(request.compare.dateTo)
+    // The comparison looks back: its window must end before the main period does.
+    if (Number.isNaN(cFrom) || Number.isNaN(cTo) || cTo < cFrom || request.compare.dateTo >= request.dateTo) {
+      issues.push({ code: 'comparacion_invalida' })
     }
   }
 

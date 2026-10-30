@@ -1,5 +1,6 @@
 import type { BalanceCheck, RequestIssue } from '../../domain/effort'
-import type { Quote } from '../../domain/types'
+import type { IsoDate, Quote } from '../../domain/types'
+import { formatDate } from '../../utils/dates'
 import { formatCredits, formatInteger } from '../../utils/format'
 import { Button, LinkButton } from '../ui/Button'
 
@@ -12,6 +13,10 @@ function requestMessage(issue: RequestIssue): string | null {
       return `Inundaciones, aluviones e incendios necesitan al menos ${issue.minYears} año de período.`
     case 'fechas_invalidas':
       return 'La fecha de inicio debe ser anterior a la de término.'
+    case 'comparacion_invalida':
+      return 'La fecha de comparación debe ser anterior al final del período.'
+    case 'comparacion_sin_imagenes':
+      return 'La comparación necesita el servicio de imágenes.'
     default:
       // Area and empty-selection issues are shown where they arise.
       return null
@@ -29,6 +34,8 @@ function factors(line: Quote['lines'][number], years: number): string[] {
 
 interface QuoteSummaryProps {
   quote: Quote | null
+  /** The earlier window, when the query compares periods. */
+  comparison?: { dateFrom: IsoDate; dateTo: IsoDate }
   requestIssues: RequestIssue[]
   balanceCheck: BalanceCheck | null
   submitting: boolean
@@ -37,7 +44,7 @@ interface QuoteSummaryProps {
 }
 
 /** Step 4 of the first query: the price with its reasons, the balance after, and the one action. */
-export function QuoteSummary({ quote, requestIssues, balanceCheck, submitting, submitError, onSubmit }: QuoteSummaryProps) {
+export function QuoteSummary({ quote, comparison, requestIssues, balanceCheck, submitting, submitError, onSubmit }: QuoteSummaryProps) {
   const messages = requestIssues.map(requestMessage).filter((text): text is string => text !== null)
   const canSubmit = quote !== null && messages.length === 0 && balanceCheck?.ok === true && !submitting
 
@@ -78,6 +85,15 @@ export function QuoteSummary({ quote, requestIssues, balanceCheck, submitting, s
                   <span className="num shrink-0 text-ink">{formatInteger(line.credits)}</span>
                 </li>
               ))}
+              {comparison && (
+                <li className="flex justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="text-ink">Comparación con otro período</span>
+                    <span className="block text-[13px] text-muted">Incluida en Imágenes; escena hasta el {formatDate(comparison.dateTo)}</span>
+                  </span>
+                  <span className="num shrink-0 text-ink">0</span>
+                </li>
+              )}
               {quote.bundleDiscountCredits > 0 && (
                 <li className="flex justify-between gap-3">
                   <span className="text-ink">Descuento del informe completo</span>

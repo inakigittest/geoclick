@@ -59,6 +59,12 @@ export interface QueryRequest {
   dateFrom: IsoDate
   dateTo: IsoDate
   services: ServiceCode[]
+  /**
+   * `consulta.comparar_desde/comparar_hasta` (CU-05): an earlier window whose
+   * most recent clear scene is set against the main one. Included in the
+   * Imágenes price (Tabla 10).
+   */
+  compare?: { dateFrom: IsoDate; dateTo: IsoDate }
 }
 
 export interface QuoteLine {
@@ -155,7 +161,19 @@ export interface SeasonData {
   seasons: { from: number; to: number; ha: number }[]
 }
 
-export type ProductData = TerrainData | CoverData | MonthlySeries | ClimateHistoryData | FloodData | SeasonData
+/** NDVI of the two compared scenes, over the area (CU-05). */
+export interface NdviChangeData {
+  kind: 'comparacion_ndvi'
+  before: { date: IsoDate; mean: number }
+  after: { date: IsoDate; mean: number }
+  /** Land whose NDVI fell or rose by more than 0.1. */
+  lossKm2: number
+  gainKm2: number
+  /** Land in the area; water is left out of the comparison. */
+  areaKm2: number
+}
+
+export type ProductData = TerrainData | CoverData | MonthlySeries | ClimateHistoryData | FloodData | SeasonData | NdviChangeData
 
 /** `consulta_producto` with its `resultado`. */
 export interface ProductResult {
@@ -170,6 +188,8 @@ export interface ProductResult {
   data?: ProductData
   /** Why a product could not be delivered. */
   message?: string
+  /** The earlier scene, when the query asked for a comparison. */
+  comparison?: { dataDate: IsoDate; layers: RasterLayer[] }
 }
 
 /** `consulta` in the data model, as the API returns it. */

@@ -121,3 +121,31 @@ describe('checkBalance', () => {
     })
   })
 })
+
+describe('comparison (CU-05)', () => {
+  const base: QueryRequest = { areaKm2: 10, ...EIGHT_YEARS, services: ['IMAGENES'] }
+
+  it('is included in the Imágenes price', () => {
+    const compared = quoteRequest({ ...base, compare: { dateFrom: '2023-09-01', dateTo: '2023-10-30' } })
+    expect(compared.totalCredits).toBe(quoteRequest(base).totalCredits)
+  })
+
+  it('accepts an earlier window with images', () => {
+    expect(validateRequest({ ...base, compare: { dateFrom: '2023-09-01', dateTo: '2023-10-30' } }, 'normal')).toEqual([])
+  })
+
+  it('needs the images service', () => {
+    const request: QueryRequest = { ...base, services: ['TERRENO'], compare: { dateFrom: '2023-09-01', dateTo: '2023-10-30' } }
+    expect(validateRequest(request, 'normal').map((i) => i.code)).toEqual(['comparacion_sin_imagenes'])
+  })
+
+  it('works with the full report too', () => {
+    const request: QueryRequest = { ...base, services: ['INFORME'], compare: { dateFrom: '2023-09-01', dateTo: '2023-10-30' } }
+    expect(validateRequest(request, 'normal')).toEqual([])
+  })
+
+  it('must look back from the main period', () => {
+    const request: QueryRequest = { ...base, compare: { dateFrom: '2026-10-01', dateTo: '2026-10-30' } }
+    expect(validateRequest(request, 'normal').map((i) => i.code)).toEqual(['comparacion_invalida'])
+  })
+})

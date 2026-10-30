@@ -21,14 +21,16 @@ interface ResultMapProps {
   area: Polygon
   layer: RasterLayer | null
   opacity: number
+  /** Hands over the Leaflet map, e.g. to keep two maps moving together. */
+  onReady?: (map: L.Map) => void
 }
 
 /** The query's area with the chosen layer laid over it (PNG in EPSG:4326 and its bounds). */
-export function ResultMap({ area, layer, opacity }: ResultMapProps) {
+export function ResultMap({ area, layer, opacity, onReady }: ResultMapProps) {
   const positions = area.coordinates[0].map(([lng, lat]) => [lat, lng] as [number, number])
 
   return (
-    <MapContainer center={positions[0]} zoom={12} scrollWheelZoom className="absolute inset-0">
+    <MapContainer ref={onReady} center={positions[0]} zoom={12} scrollWheelZoom className="absolute inset-0">
       <BaseLayers />
       <FitToArea positions={positions} />
       {layer && <ImageOverlay key={layer.url} url={layer.url} bounds={layer.bounds} opacity={opacity} />}

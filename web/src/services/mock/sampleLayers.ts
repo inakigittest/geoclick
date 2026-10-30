@@ -25,9 +25,10 @@ function layer(grid: SampleGrid, id: string, name: string, legend: LegendId, url
   return { id, name, url, legend, bounds: [[grid.south, grid.west], [grid.north, grid.east]], ...extra }
 }
 
-export function ndviLayer(grid: SampleGrid): RasterLayer {
+/** NDVI on the fixed −1…1 scale; `values` lets the earlier scene of a comparison use the same function. */
+export function ndviLayer(grid: SampleGrid, values: Float32Array = grid.ndvi, id = 'ndvi'): RasterLayer {
   const legend = LEGENDS.ndvi as ContinuousLegend
-  return layer(grid, 'ndvi', 'NDVI', 'ndvi', paint(grid, (k) => rampColor(legend.stops, (grid.ndvi[k] + 1) / 2)))
+  return layer(grid, id, 'NDVI', 'ndvi', paint(grid, (k) => rampColor(legend.stops, (values[k] + 1) / 2)))
 }
 
 export function elevationLayer(grid: SampleGrid, min: number, max: number): RasterLayer {

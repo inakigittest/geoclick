@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareAround, toGeoJsonPolygon, calculateAreaKm2 } from '../../utils/area'
-import { buildSampleGrid, climateHistory, coverData, floodData, monthlySeries, seasonData, terrainData } from './sampleData'
+import { buildSampleGrid, climateHistory, coverData, earlierNdvi, floodData, monthlySeries, ndviChange, seasonData, terrainData } from './sampleData'
 
 const vertices = squareAround({ lat: -41.540799, lng: -72.762291 }, 2.5)
 const area = toGeoJsonPolygon(vertices)
@@ -53,5 +53,25 @@ describe('sample data', () => {
   it('orders return periods', () => {
     const mm = climateHistory(grid).returnPeriods.map((r) => r.mm)
     expect([...mm].sort((a, b) => a - b)).toEqual(mm)
+  })
+})
+
+describe('comparison of two scenes', () => {
+  const before = earlierNdvi(grid)
+  const change = ndviChange(grid, before, '2023-10-20', '2026-10-25')
+
+  it('keeps both scenes on the −1 to 1 scale', () => {
+    for (const value of before) expect(Math.abs(value)).toBeLessThanOrEqual(1)
+  })
+
+  it('finds vegetation lost where the later scene shows burns or scars', () => {
+    expect(change.lossKm2).toBeGreaterThan(0)
+    expect(change.after.mean).toBeLessThan(change.before.mean)
+  })
+
+  it('never reports more change than the area itself', () => {
+    expect(change.lossKm2 + change.gainKm2).toBeLessThanOrEqual(change.areaKm2)
+    // Water is left out, so the land compared is at most the whole area.
+    expect(change.areaKm2).toBeLessThanOrEqual(areaKm2 + 0.01)
   })
 })

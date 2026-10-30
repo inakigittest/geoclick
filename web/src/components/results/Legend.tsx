@@ -40,13 +40,15 @@ function Ramp({ legend, domain, unit }: { legend: ContinuousLegend; domain: [num
 interface LegendProps {
   layer: RasterLayer
   product: ProductResult
+  /** Off when one legend serves two scenes, each captioned with its own date. */
+  showMeta?: boolean
 }
 
 /**
  * The legend of the layer on the map, headed by what CP-06 and CP-07 ask
  * every layer to state: its date, its source and its resolution.
  */
-export function Legend({ layer, product }: LegendProps) {
+export function Legend({ layer, product, showMeta = true }: LegendProps) {
   const legend = LEGENDS[layer.legend]
   const meta = [
     product.source ?? PRODUCTS[product.product].source,
@@ -58,7 +60,7 @@ export function Legend({ layer, product }: LegendProps) {
     <section aria-label={`Leyenda: ${layer.name}`} className="flex flex-col gap-2">
       <div>
         <h3 className="text-sm font-medium text-ink">{layer.name}</h3>
-        <p className="text-xs text-muted">{meta.join(' · ')}</p>
+        {showMeta && <p className="text-xs text-muted">{meta.join(' · ')}</p>}
       </div>
 
       {legend.kind === 'continuous' && (

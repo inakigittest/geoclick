@@ -1,6 +1,6 @@
 import type { Polygon } from 'geojson'
 import { SLOPE_BREAKS_DEG } from '../../domain/legends'
-import type { ClimateHistoryData, CoverData, FloodData, IsoDate, MonthlySeries, SeasonData, TerrainData } from '../../domain/types'
+import type { ClimateHistoryData, CoverData, FloodData, IsoDate, MonthlySeries, NdviChangeData, SeasonData, TerrainData } from '../../domain/types'
 
 /**
  * Sample results for any area, generated in the browser so every screen can be
@@ -381,5 +381,52 @@ export function climateHistory(grid: SampleGrid): ClimateHistoryData {
     meanTempC,
     tempTrendCPerDecade: 0.12,
     frostDaysPerYear: round1(Math.max(0, (-grid.centerLat - 30) * 0.3)),
+  }
+}
+
+// --- Comparison of two scenes ----------------------------------------------
+
+/**
+ * NDVI of the earlier scene: greener where the later one shows a scar or a
+ * burn, and in a few patches cleared since (as a forest harvest would be),
+ * plus a slight seasonal drift, so the comparison shows changes that agree
+ * with the event layers.
+ */
+export function earlierNdvi(grid: SampleGrid): Float32Array {
+  const before = new Float32Array(grid.ndvi.length)
+  for (let k = 0; k < before.length; k++) {
+    const i = k % grid.width
+    const j = Math.floor(k / grid.width)
+    const drift = (fbm(i / 18, j / 18, grid.seed + 53) - 0.5) * 0.12
+    const cleared = grid.cover[k] !== 50 && grid.ndvi[k] > 0.15 && fbm(i / 12, j / 12, grid.seed + 59) > 0.7 ? 0.3 : 0
+    const lost = Math.max(cleared, 0.38 * grid.burns[k] + 0.28 * grid.scars[k])
+    before[k] = grid.cover[k] === 80 ? grid.ndvi[k] : Math.max(-1, Math.min(1, grid.ndvi[k] + lost + drift))
+  }
+  return before
+}
+
+/** Mean NDVI of both scenes on land (water would dilute it) and the area that lost or gained more than 0.1. */
+export function ndviChange(grid: SampleGrid, before: Float32Array, beforeDate: IsoDate, afterDate: IsoDate): NdviChangeData {
+  let sumBefore = 0
+  let sumAfter = 0
+  let count = 0
+  let loss = 0
+  let gain = 0
+  for (let k = 0; k < before.length; k++) {
+    if (!grid.inside[k] || grid.cover[k] === 80) continue
+    sumBefore += before[k]
+    sumAfter += grid.ndvi[k]
+    count++
+    const delta = grid.ndvi[k] - before[k]
+    if (delta < -0.1) loss++
+    else if (delta > 0.1) gain++
+  }
+  return {
+    kind: 'comparacion_ndvi',
+    before: { date: beforeDate, mean: round2(sumBefore / count) },
+    after: { date: afterDate, mean: round2(sumAfter / count) },
+    lossKm2: round2(loss * grid.pixelKm2),
+    gainKm2: round2(gain * grid.pixelKm2),
+    areaKm2: round2(count * grid.pixelKm2),
   }
 }

@@ -58,6 +58,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | Quien crea una cuenta de organización queda como su `admin_org` | Propuesta |
 | 30-10-2026 | Contraseña de al menos 8 caracteres; "correo o contraseña incorrectos" igual para correo desconocido y clave errada | Propuesta |
 | 30-10-2026 | La pasarela simulada se presenta como simulador, sin marca de Flow ni de Khipu | Propuesta |
+| 31-10-2026 | **Comparar períodos** se pide en Nueva consulta junto a Imágenes (o el informe completo), sin costo extra (Tabla 10); la escena anterior es la despejada más reciente de una ventana de 60 días que termina 1, 3 o 5 años antes, u otra fecha | Autor (recomendación aceptada) |
+| 31-10-2026 | La comparación muestra NDVI y color real lado a lado, con mapas sincronizados y una sola leyenda (CP-09); el NDVI medio y la pérdida o ganancia de vegetación se calculan solo en tierra | Propuesta |
 | 31-10-2026 | **Cambio de tipo de usuario** (normal ↔ avanzado) inmediato y sin costo, desde Créditos; el aviso de CP-04 enlaza ahí | Propuesta |
 | 31-10-2026 | Los planes mensuales se compran un mes a la vez mientras el pago sea simulado; la renovación automática queda para la pasarela real | Propuesta |
 | 31-10-2026 | Historial de las cuentas de ejemplo: cada consulta antigua define área, servicios y fecha, y de ahí salen su precio y su movimiento de consumo | Propuesta |

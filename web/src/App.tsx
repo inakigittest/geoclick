@@ -21,6 +21,7 @@ import { SimulatedGatewayPage } from './pages/SimulatedGatewayPage'
 // Leaflet is the heaviest dependency; only the map screens load it.
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage').then((module) => ({ default: module.ExplorerPage })))
 const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })))
+const ComparePage = lazy(() => import('./pages/ComparePage').then((module) => ({ default: module.ComparePage })))
 
 /** Scrolls to an in-page anchor (e.g. `/#como-funciona`) after route changes,
  * since client-side navigation doesn't get the browser's native hash jump. */
@@ -78,13 +79,9 @@ function App() {
               <Route
                 path="consultas/:queryId/comparar"
                 element={
-                  <PendingPage
-                    title="Comparar períodos"
-                    summary="La misma área en dos períodos, con la misma escala y leyenda."
-                    contents={['Dos capas lado a lado o con cortina', 'Escala y leyenda idénticas (CP-09)', 'Fecha y fuente de cada imagen']}
-                    useCases="CU-05"
-                    step="paso 1.7"
-                  />
+                  <Suspense fallback={<LoadingState message="Cargando la comparación…" />}>
+                    <ComparePage />
+                  </Suspense>
                 }
               />
               <Route path="historial" element={<HistoryPage />} />

@@ -1,10 +1,10 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Último paso cerrado: 1.6, en `origin/main`.
+Última sesión: 31-10-2026. Último paso cerrado: 1.7, en `origin/main`.
 
 ## Dónde estamos
 
-**Objetivo 1 (frontend), pasos 1.0 a 1.6 terminados.** Sigue el **paso 1.7**.
+**Objetivo 1 (frontend), pasos 1.0 a 1.7 terminados.** Sigue el **paso 1.8**.
 
 | Paso | Estado |
 |---|---|
@@ -15,23 +15,28 @@
 | 1.4 Resultado: avance en vivo, capas, leyendas, liquidación, caché, PDF y CSV | ✅ |
 | 1.5 Crear cuenta, pasarela simulada, retorno, ingresar, cerrar sesión | ✅ |
 | 1.6 Historial y créditos (saldo, movimientos, recarga, tipo de usuario) | ✅ |
-| **1.7 Comparar períodos (CP-09)** | **Siguiente** |
-| 1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas | Pendiente |
+| 1.7 Comparar períodos (CP-09) | ✅ |
+| **1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas** | **Siguiente** |
 | 1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas) | Pendiente |
 | 1.10 Revisión final: accesibilidad, rendimiento (mapa 192 KB), crítica visual | Pendiente |
 
-Pruebas al cierre: 95 unitarias (Vitest) y 28 de interfaz (Playwright) en verde; build sin errores;
+Pruebas al cierre: 105 unitarias (Vitest) y 31 de interfaz (Playwright) en verde; build sin errores;
 4 avisos de oxlint heredados del boceto.
 
-## Paso 1.7, lo que hay que hacer
+## Paso 1.8, lo que hay que hacer
 
-- `/consultas/:id/comparar` (CU-05, HU-07; es lo segundo que se recorta si hay atraso): la misma área en
-  dos períodos, con **la misma escala y leyenda** (CP-09). Las leyendas ya son fijas (`domain/legends.ts`);
-  la elevación usa el rango de los datos, así que al comparar hay que fijar un rango común.
-- Decidir cómo se pide la comparación: el informe tiene `consulta.comparar_desde/comparar_hasta` y el
-  servicio Imágenes incluye "comparación" en su precio (Tabla 10). Probable: en Nueva consulta, una casilla
-  "Comparar con otro período" bajo Imágenes, sin costo extra.
-- Vista: dos mapas sincronizados lado a lado (o cortina) con NDVI e imagen, fecha y fuente de cada uno.
+- `/organizacion` (CU-19, CP-16), solo `admin_org`: bolsa común (`organizacion.saldo_creditos`), compra de
+  paquetes para la bolsa, usuarios de la organización (normales y avanzados), asignar créditos y fijar
+  topes mensuales. CP-16: asignar 300 con tope de 200 → bolsa −300 y usuario +300; al llegar a 200 en el
+  mes, se bloquea. Hoy el administrador compra para su propio saldo: mover sus compras a la bolsa.
+- `/soporte` (CU-08, P3): reportar una incidencia (ligada a una consulta si corresponde), ver su estado
+  (abierta, en curso, resuelta, cerrada) y confirmar el cierre.
+- `/admin/catalogo` (CU-09, CP-11), solo `admin`: habilitar o deshabilitar productos, proveedor principal y
+  de respaldo, estado de proveedores y su circuito (3 fallos → 5 min bloqueado). Un usuario sin rol admin
+  no puede modificarlo (la interfaz ya lo oculta; el mock también debe rechazarlo).
+- `/admin/estadisticas` (CU-10; es lo primero que se recorta si hay atraso): K1, K3, K4, K8, K9 a partir de
+  las consultas del mock.
+- Con datos de ejemplo, cuentas extra de la organización de Rodrigo para poder asignarles créditos.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
@@ -42,6 +47,7 @@ Pruebas al cierre: 95 unitarias (Vitest) y 28 de interfaz (Playwright) en verde;
 - Chile continental = tierra + 12 millas de mar, sin islas oceánicas ni países vecinos (Natural Earth).
 - Pagos simulados con el mismo recorrido que Flow/Khipu; la cuenta nueva se activa al confirmar el pago.
 - Cambio a usuario avanzado inmediato y sin costo, desde Créditos.
+- Comparar períodos: casilla junto a Imágenes, sin costo extra; una sola leyenda para ambos mapas.
 - Dirección visual: taste-skill, modo app screens, estilo `framed-sheet` con la paleta turquesa del boceto.
 
 ## Cómo trabajar

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Legend } from '../components/results/Legend'
 import { layerKey } from '../components/results/layers'
@@ -10,6 +10,7 @@ import { Button, LinkButton } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/LoadingState'
 import { PRODUCTS } from '../domain/products'
 import type { ProductCode, ProductData, ProductResult, Query } from '../domain/types'
+import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useSession } from '../hooks/useSession'
 import { isMockData } from '../services'
 import { formatDate } from '../utils/dates'
@@ -50,30 +51,12 @@ function dataOf<K extends ProductData['kind']>(query: Query, product: ProductCod
 /** CU-04 step 8 and CU-06: the query's state live, its layers with date and source, its tables and files. */
 export function ResultsPage() {
   const { queryId = '' } = useParams()
-  const { backend, refresh } = useSession()
-  const [loaded, setLoaded] = useState<{ id: string; query: Query | null } | null>(null)
+  const { backend } = useSession()
   const [chosenLayer, setChosenLayer] = useState<string | null>(null)
   const [opacity, setOpacity] = useState(0.85)
   const [downloadError, setDownloadError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    backend.queries.getQuery(queryId).then((query) => {
-      if (!cancelled) setLoaded({ id: queryId, query })
-    })
-    const unsubscribe = backend.events.subscribeToQuery(queryId, (query) => {
-      if (cancelled) return
-      setLoaded({ id: queryId, query })
-      // The settlement moves credits: the balance in the sidebar must follow.
-      if (query.chargedCredits !== null) void refresh()
-    })
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [backend, queryId, refresh])
-
-  const query = loaded?.id === queryId ? loaded.query : undefined
+  const query = useLiveQuery(queryId)
 
   const layers = useMemo(
     () =>
@@ -142,9 +125,16 @@ export function ResultsPage() {
           </p>
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
-          <Button variant={finished ? 'primary' : 'secondary'} disabled={!finished} onClick={handleDownloadReport}>
-            Descargar reporte PDF
-          </Button>
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            {query.request.compare && (
+              <LinkButton to={`/consultas/${query.id}/comparar`} variant="secondary">
+                Comparar períodos
+              </LinkButton>
+            )}
+            <Button variant={finished ? 'primary' : 'secondary'} disabled={!finished} onClick={handleDownloadReport}>
+              Descargar reporte PDF
+            </Button>
+          </div>
           {downloadError && <p className="text-sm text-negative">{downloadError}</p>}
         </div>
       </div>
