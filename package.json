@@ -1,0 +1,16 @@
+{
+  "name": "geoclick",
+  "private": true,
+  "type": "module",
+  "description": "Base de datos de GeoClick! (Supabase). La interfaz está en web/.",
+  "scripts": {
+    "supabase": "supabase",
+    "db:test": "vitest run --root supabase/tests"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "@electric-sql/pglite-postgis": "0.2.10",
+    "supabase": "2.121.0",
+    "vitest": "5.0.5"
+  }
+}

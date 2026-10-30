@@ -73,6 +73,9 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Logo: propuesta 02 «Clic sobre el terreno»**, con curvas en la tinta de la app, cursor y «Click!» en naranja #D2552E (solo marca), palabra en Sora 700; el nombre conserva el «!» (`01-frontend/logo.md`) | Autor (pidió elegir) |
 | 31-10-2026 | La escena satelital del inicio de la portada es fija (sin deriva) | Autor |
 | 31-10-2026 | **Paso 1.10:** axe y teclado quedan como pruebas permanentes; los vértices de Geoman salen del tabulador (el teclado edita por coordenadas); la hoja de la app es enfocable; naranja de marca #C04B26; pantallas de la app con carga diferida; imágenes de la portada en WebP (`01-frontend/revision-final.md`) | Propuesta |
+| 31-10-2026 | **Objetivo 2:** pasos 2.0 a 2.6 confirmados por el autor (`02-supabase/objetivo.md`) | Autor |
+| 31-10-2026 | Migraciones probadas sin Docker en PGlite (Postgres + PostGIS en WebAssembly) con un esquema `auth` imitado; la prueba en el Postgres 17 real es al subirlas al proyecto | Propuesta |
+| 31-10-2026 | Esquema: `producto.creditos` se reemplaza por tareas con esfuerzo base y una fila de parámetros de precio; agregados `orden_pago`, `perfil.estado`, `perfil.correo`, `consulta.cotizacion`; `area_km2` generada con PostGIS; RLS activado sin políticas hasta 2.1 | Propuesta (sigue la decisión del 30-10 sobre créditos por esfuerzo) |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

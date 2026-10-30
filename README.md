@@ -22,3 +22,14 @@ npm run build
 ```
 
 Por ahora el frontend funciona con datos de ejemplo y pagos simulados; no se conecta a ningún servicio real.
+
+## Base de datos (Supabase)
+
+```bash
+npm install        # en la raíz: CLI de Supabase y PGlite
+npm run db:test    # aplica las migraciones en PGlite (Postgres + PostGIS en WebAssembly) y las prueba
+npx supabase db push   # sube las migraciones al proyecto enlazado (requiere `supabase login` y `supabase link`)
+```
+
+Las pruebas no necesitan Docker: `supabase/tests/supabase-stub.sql` imita lo que Supabase ya trae
+(esquema `auth`, `auth.uid()`, roles `anon`, `authenticated` y `service_role`).

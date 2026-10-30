@@ -1,0 +1,51 @@
+import { PGlite } from '@electric-sql/pglite'
+import { postgis } from '@electric-sql/pglite-postgis'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const here = import.meta.dirname
+const migrationsDir = join(here, '..', 'migrations')
+
+/** The migration files, in the order Supabase applies them. */
+export function migrationFiles(): string[] {
+  return readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+}
+
+/**
+ * A fresh database with Supabase's auth schema and roles (supabase-stub.sql)
+ * and every migration applied, as `supabase db reset` would leave it.
+ */
+export async function createDb(): Promise<PGlite> {
+  const db = await PGlite.create({ extensions: { postgis } })
+  await db.exec(readFileSync(join(here, 'supabase-stub.sql'), 'utf8'))
+  for (const file of migrationFiles()) {
+    try {
+      await db.exec(readFileSync(join(migrationsDir, file), 'utf8'))
+    } catch (error) {
+      throw new Error(`${file}: ${(error as Error).message}`)
+    }
+  }
+  return db
+}
+
+/** Runs `sql` as an API role, signed in as `userId` when given, and goes back to postgres. */
+export async function asRole<T>(db: PGlite, role: 'anon' | 'authenticated' | 'service_role', userId: string | null, sql: string, params: unknown[] = []) {
+  const claims = JSON.stringify({ role, ...(userId && { sub: userId }) })
+  return db.transaction(async (tx) => {
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [claims])
+    await tx.exec(`set local role ${role}`)
+    return tx.query<T>(sql, params)
+  })
+}
+
+/** The message of the error `run` throws, or null if it succeeds. */
+export async function errorOf(run: () => Promise<unknown>): Promise<string | null> {
+  try {
+    await run()
+    return null
+  } catch (error) {
+    return (error as Error).message
+  }
+}

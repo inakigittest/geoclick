@@ -1,27 +1,36 @@
 # Para retomar
 
-Última sesión: 31-10-2026. **Objetivo 1 (frontend) terminado**, pasos 1.0 a 1.10, en `origin/main`.
+Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): paso 2.0 listo**, en
+`origin/main`. Pasos y diferencias del esquema con el Anexo A en `02-supabase/objetivo.md`.
 
 ## Dónde estamos
 
-El frontend completo funciona con datos de ejemplo detrás de las interfaces del informe (`web/src/services/contracts.ts`).
-Pruebas al cierre: 123 unitarias (Vitest) y 79 de interfaz (Playwright), de ellas 35 de accesibilidad con axe
-y la primera consulta solo con teclado en 4 pasos (K5). Build sin errores; 4 avisos de oxlint heredados del boceto.
-Revisión final en `01-frontend/revision-final.md`.
-
-**Sigue: confirmar con el autor el orden y los pasos del objetivo 2 (Supabase)** antes de empezar.
-
-## Objetivo 2, propuesta de pasos (por confirmar)
-
-| Paso | Contenido |
+| Paso | Estado |
 |---|---|
-| 2.0 | Supabase CLI en el repo (`supabase/`), enlace al proyecto, migración base: las 12 tablas del Anexo A con PostGIS, más `orden_pago` y el estado de la cuenta |
-| 2.1 | RLS por rol (usuario, `admin_org`, `admin`); pruebas de CP-13 (A no ve lo de B) |
-| 2.2 | Funciones SQL de saldo (RPC transaccionales): comprar, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual; los precios desde tablas, con la misma fórmula de `domain/effort.ts` |
-| 2.3 | PostGIS: límite de Chile continental cargado una vez, área en `geography`, validación del área en la base |
-| 2.4 | Datos semilla: tipos de usuario, paquetes, productos, proveedores y las cuentas de ejemplo |
-| 2.5 | Conectar el frontend (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js detrás de los mismos contratos; el mock sigue para pruebas |
-| 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` |
+| 2.0 CLI de Supabase, migración base (12 tablas + agregados), RLS sin políticas, pruebas en PGlite | ✅ |
+| **2.1 Políticas RLS por rol** | **Siguiente** |
+| 2.2 Funciones SQL de saldo | |
+| 2.3 Límite de Chile continental en PostGIS | |
+| 2.4 Datos de referencia y cuentas de ejemplo | |
+| 2.5 Frontend conectado con supabase-js | |
+| 2.6 Vercel | |
+
+Pruebas al cierre: 13 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
+
+**Falta subir las migraciones al proyecto de Supabase** para probarlas en el Postgres 17 real. Lo hace el
+autor (credenciales): `npx supabase login`, `npx supabase link --project-ref <ref>` y `npx supabase db push`
+desde la raíz del repo.
+
+## Paso 2.1, lo que hay que hacer
+
+- Políticas por tabla y rol: cada usuario lee lo suyo (perfil, consultas, productos, reportes, movimientos,
+  órdenes, incidencias); `admin_org` lee su organización, sus integrantes y la bolsa; `admin` lee todo y
+  modifica el catálogo; `anon` y `authenticated` leen el catálogo público (tipos de usuario, servicios,
+  tareas, productos activos, paquetes activos, parámetros de precio).
+- Las escrituras de saldo no van por políticas sino por las funciones del paso 2.2.
+- Funciones auxiliares `security definer` para leer el rol y la organización de quien consulta sin
+  recursión de RLS.
+- Pruebas: CP-13 y una matriz tabla × rol en `supabase/tests/`.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
@@ -44,15 +53,16 @@ Revisión final en `01-frontend/revision-final.md`.
 - Un paso a la vez; al cerrar cada uno: pruebas en verde, capturas a 1440/768/390 revisadas, contexto
   actualizado, commit y push a `main` (Vercel despliega desde ahí).
 - Comandos en `web/`: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint`.
+- Comandos en la raíz: `npm run db:test` (migraciones + pruebas en PGlite), `npx supabase …` (CLI).
+- Los pasos sin cambios de interfaz (2.0 a 2.4) no llevan capturas.
 - Capturas: build + `npx vite preview --port 4173` y un script de Playwright con `channel: 'chrome'`
   fuera del repo (carpeta temporal de la sesión).
 - Para entrar a la app con datos de ejemplo: botones "Entrar como…" en `/ingresar` (clave `geoclick2026`).
   Integrantes de la organización de Rodrigo: `daniela.paredes@…` y `tomas.ilabaca@consultoramaullin.example.cl`.
 
-## Pendientes fuera del frontend (anotados para el objetivo 2 en adelante)
+## Pendientes anotados
 
-- Tablas nuevas o campos: `orden_pago` (con `proposito`), estado de la cuenta, RUT único, parámetros de
-  precio en la base, límite de Chile en PostGIS (`procesamiento/limites/chile_continental.py`).
+- Límite de Chile en PostGIS (`procesamiento/limites/chile_continental.py`): paso 2.3.
 - Funciones SQL de saldo para asignar créditos (bolsa −N y persona +N en una transacción) y para el tope
   mensual; `movimiento_credito` con `organizacion_id` para los movimientos de la bolsa.
 - Gestión de incidencias por soporte (clasificar P1–P4, responder, resolver): objetivo 6.

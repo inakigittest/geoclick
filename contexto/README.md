@@ -16,6 +16,7 @@ informe sigue en `../CONTEXTO_PROTOTIPO_GEOCLICK.md`; aquí va lo que se decide 
 | `01-frontend/portada.md` | Dirección, idea, argumento, imágenes y crítica de la portada pública |
 | `01-frontend/logo.md` | Logo elegido entre las propuestas del autor y cómo se aplicó |
 | `01-frontend/revision-final.md` | Revisión final del frontend: accesibilidad, teclado, rendimiento, hallazgos |
+| `02-supabase/objetivo.md` | Alcance y pasos del objetivo 2, diferencias del esquema con el Anexo A |
 
 Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuentra Claude Code.
 
@@ -24,7 +25,7 @@ Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuent
 | N.° | Objetivo | Tareas del informe | Estado |
 |---|---|---|---|
 | 1 | **Frontend** con datos de ejemplo detrás de las interfaces del informe | T08, parte de T07, T10–T13 (interfaz) | ✅ Terminado (pasos 1.0–1.10) |
-| 2 | Supabase: migraciones, RLS, funciones de saldo, datos semilla | T06, T07 | Pendiente |
+| 2 | Supabase: migraciones, RLS, funciones de saldo, datos semilla | T06, T07 | En curso: paso 2.0 listo |
 | 3 | API FastAPI en Vercel: `POST /consultas`, `GET /consultas/{id}`, `/api/health` | T08, T09 | Pendiente |
 | 4 | Paquete `procesamiento/` extraído del notebook + worker de consulta rápida | T09–T11 | Pendiente |
 | 5 | Worker de análisis histórico (INUND, ALUV/INCEN, CLIMA_HIST) | T09, T12 | Pendiente |
