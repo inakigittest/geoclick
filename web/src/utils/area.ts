@@ -1,42 +1,26 @@
-import type { GeographicArea, GeographicCoordinates } from '../types/geography'
+import turfArea from '@turf/area'
+import type { Polygon } from 'geojson'
+import type { AreaGeometryType, GeographicArea, GeographicCoordinates } from '../types/geography'
 
 /**
- * GeoClick is scoped to small areas (parcels, plots), so the recommended
- * ceiling is intentionally low. This constant is UI-facing guidance only —
- * it is not enforced yet. Real validation (blocking selection, server-side
- * checks) will be added once the backend is in place.
+ * GeoJSON polygon for the API (RFC 7946): [lng, lat] positions, the ring
+ * closed by repeating its first point and wound counter-clockwise.
  */
-export const RECOMMENDED_MAX_AREA_HECTARES = 1
+export function toGeoJsonPolygon(vertices: GeographicCoordinates[]): Polygon {
+  const ring = vertices.map((v) => [v.lng, v.lat])
+  // Shoelace sign: positive means counter-clockwise in lng/lat axes.
+  const signedArea = ring.reduce((sum, [x1, y1], i) => {
+    const [x2, y2] = ring[(i + 1) % ring.length]
+    return sum + (x1 * y2 - x2 * y1)
+  }, 0)
+  const ccw = signedArea >= 0 ? ring : [...ring].reverse()
+  return { type: 'Polygon', coordinates: [[...ccw, ccw[0]]] }
+}
 
-const EARTH_RADIUS_METERS = 6_378_137
-
-/**
- * Approximates polygon area on an equirectangular projection centered on
- * the polygon's own latitude. This is accurate to within a fraction of a
- * percent for areas in the hectare range, which is all GeoClick targets.
- */
-export function calculatePolygonAreaHectares(vertices: GeographicCoordinates[]): number {
+/** Geodesic area on the WGS84 sphere; PostGIS (geography) gives the authoritative value. */
+export function calculateAreaKm2(vertices: GeographicCoordinates[]): number {
   if (vertices.length < 3) return 0
-
-  const avgLat = vertices.reduce((sum, v) => sum + v.lat, 0) / vertices.length
-  const latRad = (avgLat * Math.PI) / 180
-  const metersPerDegreeLat = (Math.PI / 180) * EARTH_RADIUS_METERS
-  const metersPerDegreeLng = metersPerDegreeLat * Math.cos(latRad)
-
-  const points = vertices.map((v) => ({
-    x: v.lng * metersPerDegreeLng,
-    y: v.lat * metersPerDegreeLat,
-  }))
-
-  let shoelaceSum = 0
-  for (let i = 0; i < points.length; i++) {
-    const current = points[i]
-    const next = points[(i + 1) % points.length]
-    shoelaceSum += current.x * next.y - next.x * current.y
-  }
-
-  const areaSquareMeters = Math.abs(shoelaceSum) / 2
-  return areaSquareMeters / 10_000
+  return turfArea(toGeoJsonPolygon(vertices)) / 1_000_000
 }
 
 export function calculateCentroid(vertices: GeographicCoordinates[]): GeographicCoordinates {
@@ -45,19 +29,27 @@ export function calculateCentroid(vertices: GeographicCoordinates[]): Geographic
   return { lat, lng }
 }
 
-export function buildRectangleArea(vertices: GeographicCoordinates[]): GeographicArea {
+export function buildArea(type: AreaGeometryType, vertices: GeographicCoordinates[]): GeographicArea {
   return {
     id: `area-${Date.now()}`,
-    type: 'rectangle',
+    type,
     vertices,
     center: calculateCentroid(vertices),
-    areaHectares: calculatePolygonAreaHectares(vertices),
+    areaKm2: calculateAreaKm2(vertices),
     createdAt: new Date().toISOString(),
   }
 }
 
-export function formatHectares(value: number): string {
-  return `${value.toFixed(value < 0.1 ? 3 : 2)} ha`
+/** Square of side 2 × `halfSideKm` around a point, as the notebook builds its areas. */
+export function squareAround(center: GeographicCoordinates, halfSideKm: number): GeographicCoordinates[] {
+  const dLat = halfSideKm / 110.574
+  const dLng = halfSideKm / (111.32 * Math.cos((center.lat * Math.PI) / 180))
+  return [
+    { lat: center.lat + dLat, lng: center.lng - dLng },
+    { lat: center.lat + dLat, lng: center.lng + dLng },
+    { lat: center.lat - dLat, lng: center.lng + dLng },
+    { lat: center.lat - dLat, lng: center.lng - dLng },
+  ]
 }
 
 export function formatCoordinates(coords: GeographicCoordinates): string {

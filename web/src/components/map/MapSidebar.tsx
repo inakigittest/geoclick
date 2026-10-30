@@ -1,52 +1,72 @@
-import { MapPin } from 'iconoir-react'
-import { AreaSummary } from '../shared/AreaSummary'
-import { MetricCard } from '../shared/MetricCard'
+import type { AreaCheck } from '../../domain/areaValidation'
+import type { UserType } from '../../domain/types'
+import type { AreaGeometryType, GeographicArea } from '../../types/geography'
+import { formatCoordinates } from '../../utils/area'
+import { formatKm2 } from '../../utils/format'
 import { Button } from '../ui/Button'
-import { EmptyState } from '../ui/EmptyState'
-import type { GeographicArea } from '../../types/geography'
+import { AreaIssues } from './AreaIssues'
+import { AreaMeter } from './AreaMeter'
 
 interface MapSidebarProps {
   selectedArea: GeographicArea | null
-  onAnalyze: () => void
+  check: AreaCheck | null
+  userType: UserType
+  drawing: boolean
+  onContinue: () => void
 }
 
-const PLACEHOLDER_METRICS = ['Elevación', 'Temperatura', 'Precipitación', 'Humedad']
+const SHAPE_LABELS: Record<AreaGeometryType, string> = {
+  rectangle: 'Rectángulo',
+  polygon: 'Polígono',
+}
 
-export function MapSidebar({ selectedArea, onAnalyze }: MapSidebarProps) {
+/** Announced to screen readers whenever the area or its verdict changes. */
+function statusText(area: GeographicArea | null, check: AreaCheck | null, drawing: boolean): string {
+  if (drawing) return 'Dibujando el área. Pulsa Escape para cancelar.'
+  if (!area || !check) return ''
+  return check.issues.length === 0
+    ? `Área de ${formatKm2(check.areaKm2)}, lista para consultar.`
+    : `Área de ${formatKm2(check.areaKm2)}, no se puede consultar.`
+}
+
+export function MapSidebar({ selectedArea, check, userType, drawing, onContinue }: MapSidebarProps) {
+  const ready = selectedArea !== null && check !== null && check.issues.length === 0
+
   return (
-    <aside className="flex w-full flex-col gap-6 overflow-y-auto border-t border-slate-200 bg-white p-4 md:w-96 md:border-l md:border-t-0">
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Panel de información
+    <aside className="flex w-full flex-col gap-6 overflow-y-auto border-t border-line bg-surface p-5 md:w-96 md:border-l md:border-t-0">
+      <section aria-labelledby="area-titulo" className="flex flex-col gap-4">
+        <h2 id="area-titulo" className="text-base font-medium text-ink">
+          Área
         </h2>
-      </div>
 
-      {selectedArea ? (
-        <AreaSummary area={selectedArea} />
-      ) : (
-        <EmptyState
-          icon={<MapPin width={24} height={24} className="text-slate-400" />}
-          title="Aún no has seleccionado un área"
-          description="Usa el botón «Dibujar área» y arrastra un rectángulo sobre la zona que quieras analizar."
-        />
-      )}
+        {selectedArea && check ? (
+          <>
+            <AreaMeter areaKm2={check.areaKm2} userType={userType} />
+            <AreaIssues issues={check.issues} />
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              <dt className="text-muted">Forma</dt>
+              <dd className="text-ink">
+                {SHAPE_LABELS[selectedArea.type]} de {selectedArea.vertices.length} vértices
+              </dd>
+              <dt className="text-muted">Centro</dt>
+              <dd className="num text-ink">{formatCoordinates(selectedArea.center)}</dd>
+            </dl>
+            {!drawing && <p className="text-sm text-muted">Arrastra los vértices en el mapa para ajustar el área.</p>}
+          </>
+        ) : (
+          <p className="rounded-md border border-dashed border-control px-4 py-5 text-sm text-ink">
+            {drawing
+              ? 'Haz clic en el mapa para marcar los vértices. Para cerrar el polígono, vuelve a hacer clic en el primero.'
+              : 'Dibuja un polígono o un rectángulo sobre el mapa, o ingresa sus coordenadas.'}
+          </p>
+        )}
+      </section>
 
-      <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-700">Vista previa del análisis</h3>
-        <div className="grid grid-cols-2 gap-3">
-          {PLACEHOLDER_METRICS.map((label) => (
-            <MetricCard key={label} label={label} value="—" placeholder />
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-slate-400">Disponible después de analizar el área.</p>
-      </div>
+      <p className="sr-only" role="status" aria-live="polite">
+        {statusText(selectedArea, check, drawing)}
+      </p>
 
-      <Button
-        size="lg"
-        className="mt-auto w-full"
-        disabled={!selectedArea}
-        onClick={onAnalyze}
-      >
+      <Button size="lg" className="mt-auto w-full" disabled={!ready} onClick={onContinue}>
         Analizar área
       </Button>
     </aside>

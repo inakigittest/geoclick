@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { buildRectangleArea } from '../../utils/area'
+import { buildArea } from '../../utils/area'
 import { Button } from '../ui/Button'
 import type { GeographicArea } from '../../types/geography'
 
@@ -46,7 +46,7 @@ export function CoordinateBoundsForm({ onSubmit, onCancel }: CoordinateBoundsFor
 
     setError(null)
     onSubmit(
-      buildRectangleArea([
+      buildArea('rectangle', [
         { lat: n, lng: w },
         { lat: n, lng: e },
         { lat: s, lng: e },
@@ -58,7 +58,7 @@ export function CoordinateBoundsForm({ onSubmit, onCancel }: CoordinateBoundsFor
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 border-b border-slate-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-end"
+      className="flex flex-col gap-3 border-b border-line bg-surface p-4 sm:flex-row sm:flex-wrap sm:items-end"
     >
       <CoordinateField label="Norte" value={north} onChange={setNorth} placeholder="-33.40" />
       <CoordinateField label="Sur" value={south} onChange={setSouth} placeholder="-33.46" />
@@ -72,7 +72,7 @@ export function CoordinateBoundsForm({ onSubmit, onCancel }: CoordinateBoundsFor
         </Button>
       </div>
 
-      {error && <p className="w-full text-sm text-sienna">{error}</p>}
+      {error && <p className="w-full text-sm text-negative">{error}</p>}
     </form>
   )
 }
@@ -87,7 +87,7 @@ interface CoordinateFieldProps {
 function CoordinateField({ label, value, onChange, placeholder }: CoordinateFieldProps) {
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="font-medium text-slate-700">{label}</span>
+      <span className="font-medium text-ink">{label}</span>
       <input
         type="number"
         step="any"
@@ -95,7 +95,7 @@ function CoordinateField({ label, value, onChange, placeholder }: CoordinateFiel
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        className="w-32 rounded-md border border-control px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
       />
     </label>
   )

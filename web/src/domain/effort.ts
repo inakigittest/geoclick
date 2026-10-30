@@ -39,12 +39,25 @@ export function tasksFor(services: QueryRequest['services']): TaskId[] {
   return [...new Set(chosen.flatMap((service) => SERVICES[service].tasks))]
 }
 
+export type AreaLimitIssue =
+  | { code: 'area_excede_tipo'; limitKm2: number; upgradeTo: UserType }
+  | { code: 'area_excede_maximo'; limitKm2: number }
+
+/** Tabla 9: 25 km² for a normal user, 81 km² for an advanced one. */
+export function checkAreaLimit(areaKm2: number, userType: UserType): AreaLimitIssue | null {
+  const maxKm2 = AREA_LIMIT_KM2.avanzado
+  if (areaKm2 > maxKm2) return { code: 'area_excede_maximo', limitKm2: maxKm2 }
+  if (areaKm2 > AREA_LIMIT_KM2[userType]) {
+    return { code: 'area_excede_tipo', limitKm2: AREA_LIMIT_KM2[userType], upgradeTo: 'avanzado' }
+  }
+  return null
+}
+
 export type RequestIssue =
   | { code: 'sin_servicios' }
   | { code: 'area_invalida' }
   | { code: 'fechas_invalidas' }
-  | { code: 'area_excede_tipo'; limitKm2: number; upgradeTo: UserType }
-  | { code: 'area_excede_maximo'; limitKm2: number }
+  | AreaLimitIssue
   | { code: 'periodo_corto'; minYears: number }
 
 /**
@@ -69,12 +82,8 @@ export function validateRequest(request: QueryRequest, userType: UserType): Requ
     }
   }
 
-  const maxKm2 = AREA_LIMIT_KM2.avanzado
-  if (request.areaKm2 > maxKm2) {
-    issues.push({ code: 'area_excede_maximo', limitKm2: maxKm2 })
-  } else if (request.areaKm2 > AREA_LIMIT_KM2[userType]) {
-    issues.push({ code: 'area_excede_tipo', limitKm2: AREA_LIMIT_KM2[userType], upgradeTo: 'avanzado' })
-  }
+  const limitIssue = checkAreaLimit(request.areaKm2, userType)
+  if (limitIssue) issues.push(limitIssue)
 
   return issues
 }

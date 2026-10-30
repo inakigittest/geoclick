@@ -1,5 +1,6 @@
-import { RECOMMENDED_MAX_AREA_HECTARES, formatCoordinates, formatHectares } from '../../utils/area'
 import type { AreaGeometryType, GeographicArea } from '../../types/geography'
+import { formatCoordinates } from '../../utils/area'
+import { formatKm2 } from '../../utils/format'
 
 interface AreaSummaryProps {
   area: GeographicArea
@@ -11,46 +12,25 @@ const GEOMETRY_TYPE_LABELS: Record<AreaGeometryType, string> = {
 }
 
 export function AreaSummary({ area }: AreaSummaryProps) {
-  const withinRecommendedSize = area.areaHectares <= RECOMMENDED_MAX_AREA_HECTARES
-
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Área seleccionada
-          </p>
-          <p className="mt-1 text-xl font-semibold text-ink">
-            {formatHectares(area.areaHectares)}
-          </p>
-        </div>
-        <span
-          className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${
-            withinRecommendedSize ? 'bg-brand-light text-brand-dark' : 'bg-sandy/15 text-sienna'
-          }`}
-        >
-          {withinRecommendedSize
-            ? 'Dentro del límite recomendado'
-            : `Excede ~${RECOMMENDED_MAX_AREA_HECTARES} ha recomendada`}
-        </span>
-      </div>
+    <div className="rounded-lg border border-line bg-surface p-4">
+      <p className="text-sm text-muted">Área consultada</p>
+      <p className="num mt-1 text-2xl font-medium text-ink">{formatKm2(area.areaKm2)}</p>
 
-      <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+      <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <div>
-          <dt className="text-slate-500">Centro</dt>
-          <dd className="font-mono text-slate-800">{formatCoordinates(area.center)}</dd>
+          <dt className="text-muted">Centro</dt>
+          <dd className="num text-ink">{formatCoordinates(area.center)}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Vértices</dt>
-          <dd className="text-slate-800">{area.vertices.length}</dd>
+          <dt className="text-muted">Forma</dt>
+          <dd className="text-ink">
+            {GEOMETRY_TYPE_LABELS[area.type]} de {area.vertices.length} vértices
+          </dd>
         </div>
         <div>
-          <dt className="text-slate-500">Tipo de geometría</dt>
-          <dd className="text-slate-800">{GEOMETRY_TYPE_LABELS[area.type]}</dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Creada</dt>
-          <dd className="text-slate-800">{new Date(area.createdAt).toLocaleString('es-CL')}</dd>
+          <dt className="text-muted">Dibujada</dt>
+          <dd className="text-ink">{new Date(area.createdAt).toLocaleString('es-CL')}</dd>
         </div>
       </dl>
     </div>

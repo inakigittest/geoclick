@@ -52,7 +52,7 @@ Cada paso muestra el estado del siguiente para que el usuario sepa cuánto falta
 |---|---|---|
 | 1.0 ✅ | Repositorio, boceto en `web/`, Vitest, **cálculo de créditos por esfuerzo** y **pagos simulados** (`domain/`, `services/`) | 26 pruebas en verde; build sin errores |
 | 1.1 ✅ | Tokens en `@theme`, IBM Plex Sans, shell de la app (marca, alcance, saldo, tope mensual, navegación por rol, menú de teléfono), rutas de todas las pantallas, `VITE_DATOS=mock\|api`, cuentas de ejemplo por rol, mapa con carga diferida | 31 pruebas en verde; build sin errores; capturas a 1440/768/390 sin errores de consola |
-| 1.2 | Mapa: mapas base, buscador, dibujo con Geoman, medidor de área, validación (km², Chile continental, tope por tipo) | CP-03, CP-04 y CP-05 pasan en Playwright con el mock |
+| 1.2 ✅ | Mapa: satélite con nombres y calles, dibujo de polígono y rectángulo con Geoman (vértices editables, Escape cancela), ingreso por coordenadas, medidor de área, validación (km², Chile continental, tope por tipo) | 45 pruebas unitarias y 5 de interfaz (CP-03, CP-04, CP-05, dibujo con mouse, Escape) en verde |
 | 1.3 | Servicios, fechas, costo y confirmación; saldo insuficiente → recarga | CP-15 (Terreno en 60 km² cobra 40); costo calculado por `dominio/costo.ts` |
 | 1.4 | Resultado: estado en vivo (Realtime simulado), capas PNG con fecha y fuente, leyendas, tablas, descargas | CP-06, CP-07, CP-10 en Playwright |
 | 1.5 | Crear cuenta e ingresar, con pago simulado | CP-01 y CP-02 contra el mock |

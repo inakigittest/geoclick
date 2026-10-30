@@ -40,6 +40,9 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | Dirección visual: modo app screens de taste-skill, estilo `framed-sheet` con la paleta turquesa del boceto | Propuesta |
 | 30-10-2026 | Tres cuentas de ejemplo (usuario, admin de organización, admin) con un selector "ver como", visible solo con datos de ejemplo, para revisar todas las pantallas sin backend | Propuesta |
 | 30-10-2026 | Botón principal en tinta oscura (`#264653`); el turquesa queda para los datos | Propuesta (taste-skill) |
+| 30-10-2026 | **"Dentro de Chile continental"** = tierra chilena sin Rapa Nui, Salas y Gómez, Juan Fernández ni Desventuradas, más el mar territorial (12 millas), sin Argentina, Bolivia ni Perú; el área debe tocar tierra. Así se aceptan áreas costeras como Pichiquillaipe. Se toleran astillas fuera de hasta 1 % del área por la simplificación del límite | Propuesta |
+| 30-10-2026 | Límite de Chile desde **Natural Earth 1:10m (dominio público)**, generado por `procesamiento/limites/chile_continental.py` en `web/src/data/chileContinental.json` (139 KB); el servidor usará el mismo en PostGIS | Propuesta |
+| 30-10-2026 | El área del navegador (Turf, esfera) puede diferir ~0,4 % de la de PostGIS (elipsoide); justo en el tope de 25 u 81 km² decide el servidor | Hallazgo |
 
 ## Preguntas abiertas para el autor
 
@@ -57,8 +60,12 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
   (tabla `producto` o nueva tabla `tarea`) para que la API y el front usen los mismos.
 - **Objetivo 3:** endpoint de cotización con el número real de escenas del catálogo STAC.
 
-## Fuentes de datos para la interfaz (por definir)
+## Pendientes del frontend
 
-- Límite de Chile continental para la validación en el cliente: IDE Chile / BCN o Natural Earth
-  (dominio público), simplificado a < 100 KB. Anotar aquí la fuente elegida y su licencia.
-- Mapas base Esri: el boceto usa `World_Street_Map` sin API key; confirmar las condiciones de uso.
+- **Mapas base Esri** (`World_Imagery`, `World_Boundaries_and_Places`, `World_Street_Map`) se usan sin
+  API key; confirmar sus condiciones de uso o migrar a ArcGIS Location Platform con key (Tabla 45).
+- **Buscador de lugares:** todavía usa la lista local del boceto. Nominatim exige User-Agent propio,
+  1 solicitud/s y caché, así que conviene llamarlo desde la API (objetivo 3).
+- **Peso de la pantalla del mapa:** 192 KB comprimidos (Leaflet, Geoman, Turf y el límite). Revisar en
+  el paso 1.9 (por ejemplo, cargar el límite recién al dibujar).
+- **Pasar a usuario avanzado** (CP-04): el mensaje lo ofrece; el flujo para hacerlo va en el paso 1.6.

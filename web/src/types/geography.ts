@@ -18,7 +18,7 @@ export interface GeographicArea {
   /** Polygon vertices in order, closing implicitly (first point is not repeated). */
   vertices: GeographicCoordinates[]
   center: GeographicCoordinates
-  areaHectares: number
+  areaKm2: number
   createdAt: string
 }
 
