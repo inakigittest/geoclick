@@ -7,6 +7,7 @@ informe sigue en `../CONTEXTO_PROTOTIPO_GEOCLICK.md`; aquí va lo que se decide 
 
 | Archivo | Contenido |
 |---|---|
+| `retomar.md` | **Dónde quedamos y qué sigue**: leer primero al empezar una sesión |
 | `00-estado-y-decisiones.md` | Qué existe, decisiones tomadas y preguntas abiertas para el autor |
 | `01-frontend/objetivo.md` | Alcance del objetivo 1, pantallas, pasos y criterios de término |
 | `01-frontend/direccion-visual.md` | Estilo, tokens, tipografía, leyendas de las capas |
@@ -19,7 +20,7 @@ Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuent
 
 | N.° | Objetivo | Tareas del informe | Estado |
 |---|---|---|---|
-| 1 | **Frontend** con datos de ejemplo detrás de las interfaces del informe | T08, parte de T07, T10–T13 (interfaz) | En preparación |
+| 1 | **Frontend** con datos de ejemplo detrás de las interfaces del informe | T08, parte de T07, T10–T13 (interfaz) | En curso: pasos 1.0–1.5 listos |
 | 2 | Supabase: migraciones, RLS, funciones de saldo, datos semilla | T06, T07 | Pendiente |
 | 3 | API FastAPI en Vercel: `POST /consultas`, `GET /consultas/{id}`, `/api/health` | T08, T09 | Pendiente |
 | 4 | Paquete `procesamiento/` extraído del notebook + worker de consulta rápida | T09–T11 | Pendiente |

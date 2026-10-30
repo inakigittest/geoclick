@@ -4,6 +4,8 @@ Proyecto de Título de Iñaki Azúa Contreras (INACAP). Responder siempre en esp
 
 ## Dónde está el contexto
 
+**Al empezar una sesión, leer primero `contexto/retomar.md`**: dice en qué paso vamos y qué sigue.
+
 - `CONTEXTO_PROTOTIPO_GEOCLICK.md`: resumen del informe ES2 y del notebook. Es la fuente principal.
   Lo marcado **[Informe]** no se cambia sin avisar al autor; **[Propuesta]** sí se puede cambiar.
 - `contexto/`: estado del trabajo, decisiones y un documento por objetivo. Empezar por `contexto/README.md`.
@@ -14,6 +16,8 @@ Proyecto de Título de Iñaki Azúa Contreras (INACAP). Responder siempre en esp
 - **Un objetivo a la vez**, en el orden de `contexto/README.md`. No adelantar trabajo de otro objetivo.
 - Cada objetivo se divide en pasos; al terminar un paso se actualiza su documento en `contexto/` y se
   confirma con el autor antes de seguir.
+- Cerrar cada paso con pruebas en verde, capturas revisadas a 1440/768/390, `contexto/retomar.md` al
+  día, y commit + push a `main`.
 - Toda decisión nueva o pregunta abierta se anota en `contexto/00-estado-y-decisiones.md`.
 
 ## Habilidades (`.claude/skills/`)
