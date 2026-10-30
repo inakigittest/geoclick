@@ -107,18 +107,4 @@ body {
     opacity: 1;
     transform: none;
   }
-
-  /* The one moving picture: the satellite scene drifts slowly. */
-  .portada-deriva {
-    animation: portada-deriva 26s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes portada-deriva {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.06) translate(-1%, 1%);
-  }
 }

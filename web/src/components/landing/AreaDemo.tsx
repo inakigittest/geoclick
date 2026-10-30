@@ -26,7 +26,7 @@ export function AreaDemo({ areaKm2, onAreaChange }: AreaDemoProps) {
   return (
     <div data-ui className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
       <div className="relative aspect-square overflow-hidden bg-ink sm:aspect-[4/3]">
-        <div className="portada-deriva absolute inset-0">
+        <div className="absolute inset-0">
           <img
             src="/portada/sanjose-sentinel2-2026.jpg"
             alt="Imagen Sentinel-2 en color real de San José de Maipo y el valle del río Maipo, Región Metropolitana, temporada 2026."

@@ -53,8 +53,9 @@ así que el área dibujada ocupa como máximo un poco más de la mitad del ancho
   Créditos compartían composición (se invirtió Créditos); un divisor fino en las cifras del caso.
 - Descanso deliberado: la sección final queda alineada a la izquierda y la cierra el nombre a ancho
   completo en el pie (permitido una vez por página).
-- Movimiento: entrada escalonada por sección y una deriva lenta de la escena satelital, ambas desactivadas
-  con «reducir movimiento».
+- Movimiento: solo la entrada escalonada por sección, desactivada con «reducir movimiento». La escena
+  satelital del inicio es fija: la deriva lenta que tenía se quitó a pedido del autor (parecía que la imagen
+  se estaba reajustando).
 
 ## Pendiente
 
