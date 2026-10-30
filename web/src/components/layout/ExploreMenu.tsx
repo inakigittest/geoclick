@@ -15,7 +15,7 @@ interface MenuItem {
 }
 
 const MENU_ITEMS: MenuItem[] = [
-  { label: 'Explorar mapa', to: '/consultar', icon: MapIcon },
+  { label: 'Nueva consulta', to: '/consultar', icon: MapIcon },
   { label: 'Cómo funciona', to: '/#como-funciona', icon: QuestionMark },
   { label: 'Políticas de uso', to: '/politicas-de-uso', icon: PrivacyPolicy },
   { label: 'FAQ', to: '/faq', icon: ChatBubbleQuestion },

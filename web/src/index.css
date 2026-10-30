@@ -86,3 +86,33 @@ body {
 .leaflet-bottom {
   z-index: 10;
 }
+
+/* Landing motion: parts rise in order as their section enters (useReveal). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: calc(var(--reveal-i, 0) * 80ms);
+  }
+  [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* The one moving picture: the satellite scene drifts slowly. */
+  .portada-deriva {
+    animation: portada-deriva 26s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes portada-deriva {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06) translate(-1%, 1%);
+  }
+}

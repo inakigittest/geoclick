@@ -1,10 +1,10 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Último paso cerrado: 1.8, en `origin/main`.
+Última sesión: 31-10-2026. Último paso cerrado: 1.9, en `origin/main`.
 
 ## Dónde estamos
 
-**Objetivo 1 (frontend), pasos 1.0 a 1.8 terminados.** Sigue el **paso 1.9**.
+**Objetivo 1 (frontend), pasos 1.0 a 1.9 terminados.** Sigue el **paso 1.10**, el último del objetivo.
 
 | Paso | Estado |
 |---|---|
@@ -17,23 +17,23 @@
 | 1.6 Historial y créditos (saldo, movimientos, recarga, tipo de usuario) | ✅ |
 | 1.7 Comparar períodos (CP-09) | ✅ |
 | 1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas | ✅ |
-| **1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas)** | **Siguiente** |
-| 1.10 Revisión final: accesibilidad, rendimiento (mapa 192 KB), crítica visual | Pendiente |
+| 1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas) | ✅ |
+| **1.10 Revisión final: accesibilidad, rendimiento, crítica visual** | **Siguiente** |
 
-Pruebas al cierre: 123 unitarias (Vitest) y 38 de interfaz (Playwright) en verde; build sin errores;
+Pruebas al cierre: 123 unitarias (Vitest) y 42 de interfaz (Playwright) en verde; build sin errores;
 4 avisos de oxlint heredados del boceto.
 
-## Paso 1.9, lo que hay que hacer
+## Paso 1.10, lo que hay que hacer
 
-- Rehacer `/` (y revisar `/faq` y `/politicas-de-uso`) con la **corrida de páginas** de design-taste-frontend
-  (`SKILL.md`, pasos 1 a 10): inventario del tema, argumento, dirección, idea, textos, construcción, revisión.
-  La skill usa scripts (`draw.mjs`, `inspect.mjs`, `assets.mjs`) que necesitan permiso del autor para
-  ejecutarse; si no, se trabaja leyendo sus bibliotecas y con capturas propias.
-- Debe decir qué es GeoClick!, para quién, cómo funciona (dibujar → elegir → resultado), precios en créditos
-  (Tabla 10, paquetes), cobertura (Chile continental, hasta 81 km²) y límites honestos (evaluación
-  preliminar, no pronósticos), con una acción principal: crear cuenta.
-- Mostrar el producto real: fragmentos de la propia interfaz (mapa con área, medidor, leyenda NDVI), no
-  imágenes de stock. Misma paleta y tipografía de la app.
+- Revisión con **web-design-guidelines** (trae sus reglas desde GitHub con WebFetch) sobre `web/src`.
+- Accesibilidad WCAG 2.2 AA: teclado en todo el flujo (incluido dibujar con coordenadas), foco visible,
+  contraste, `aria-live` de estados, nombres accesibles. Idealmente con axe vía Playwright.
+- Rendimiento: el mapa pesa ~84 KB y el límite de Chile ~68 KB comprimidos, aparte del paquete principal
+  (~107 KB); revisar si conviene más división de código.
+- Correr `inspect.mjs --app` y `lint.mjs` de design-taste-frontend sobre la app y la portada si el autor
+  agrega la regla de permiso (ver `01-frontend/portada.md`).
+- Contar los pasos de la primera consulta (K5: ≤ 4) y cerrar el objetivo 1: actualizar `objetivo.md`,
+  `README.md` y proponer el orden del objetivo 2 (Supabase).
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
@@ -46,6 +46,7 @@ Pruebas al cierre: 123 unitarias (Vitest) y 38 de interfaz (Playwright) en verde
 - Cambio a usuario avanzado inmediato y sin costo, desde Créditos.
 - Comparar períodos: casilla junto a Imágenes, sin costo extra; una sola leyenda para ambos mapas.
 - Organizaciones: compras a la bolsa común; el administrador asigna y fija topes; los integrantes no compran.
+- Portada: *El producto en acción*, con imágenes reales del reporte de Pichiquillaipe (`01-frontend/portada.md`).
 - Dirección visual: taste-skill, modo app screens, estilo `framed-sheet` con la paleta turquesa del boceto.
 
 ## Cómo trabajar

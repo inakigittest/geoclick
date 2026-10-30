@@ -58,6 +58,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | Quien crea una cuenta de organización queda como su `admin_org` | Propuesta |
 | 30-10-2026 | Contraseña de al menos 8 caracteres; "correo o contraseña incorrectos" igual para correo desconocido y clave errada | Propuesta |
 | 30-10-2026 | La pasarela simulada se presenta como simulador, sin marca de Flow ni de Khipu | Propuesta |
+| 31-10-2026 | **Portada:** dirección *El producto en acción* con fragmentos reales de la app; imágenes del propio reporte de Pichiquillaipe (quedan públicas en el sitio); FAQ y políticas reescritas según el informe | Autor (autorizó la corrida de la skill) |
+| 31-10-2026 | Los scripts de design-taste-frontend no corren sin una regla de permiso en la configuración; la autorización en el chat no basta | Hallazgo |
 | 31-10-2026 | **Organizaciones:** sus compras (y el paquete x del alta) van a la bolsa común; el administrador asigna desde ahí, también a sí mismo, y fija topes mensuales. Sus integrantes no compran: piden créditos | Propuesta (informe CU-19) |
 | 31-10-2026 | **Catálogo:** un servicio se ofrece solo si todos sus productos están activos; Nueva consulta y la API lo respetan | Propuesta |
 | 31-10-2026 | **Soporte:** cada persona ve sus incidencias; la prioridad la asigna soporte; la persona confirma el cierre de una resuelta. La gestión de incidencias por soporte queda para el objetivo 6 | Propuesta |

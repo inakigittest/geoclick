@@ -1,94 +1,94 @@
-import {
-  DatabaseWarning,
-  Lock,
-  RefreshDouble,
-  ShieldCheck,
-  WarningTriangle,
-} from 'iconoir-react'
-import type { ComponentType, ReactNode, SVGProps } from 'react'
+import type { ReactNode } from 'react'
 
 interface PolicySection {
-  icon: ComponentType<SVGProps<SVGSVGElement>>
   title: string
   content: ReactNode
 }
 
 const SECTIONS: PolicySection[] = [
   {
-    icon: ShieldCheck,
-    title: 'Naturaleza del proyecto',
+    title: 'Qué es este servicio',
     content: (
       <p>
-        GeoClick es un proyecto de título en desarrollo. Esta interfaz corresponde a un prototipo
-        de frontend y no representa un producto comercial ni un servicio en producción.
+        GeoClick! entrega una evaluación preliminar de un área de Chile continental a partir de imágenes satelitales y datos climáticos
+        abiertos. Describe lo que ocurrió y cómo es el área; no calcula probabilidades ni pronósticos. Esta versión es el prototipo de
+        un Proyecto de Título: mientras el procesamiento no esté conectado, los resultados de la aplicación son datos de ejemplo y los
+        pagos son simulados, y cada pantalla lo indica.
       </p>
     ),
   },
   {
-    icon: DatabaseWarning,
-    title: 'Datos simulados',
+    title: 'Cómo usar los resultados',
+    content: (
+      <>
+        <p>
+          Los resultados orientan una primera mirada y no reemplazan un estudio firmado por profesionales ni sirven para diseñar obras.
+          Cada reporte declara sus límites:
+        </p>
+        <ul className="list-disc pl-5">
+          <li>La nieve húmeda y el suelo saturado pueden parecer agua en el radar.</li>
+          <li>Loteos, caminos o canteras pueden parecer cicatrices; la cosecha forestal puede parecer quema.</li>
+          <li>El mar, los estuarios y las planicies de marea se excluyen del análisis de inundaciones.</li>
+          <li>El reanálisis climático tiene celdas de 10 a 25 km y subestima los extremos locales.</li>
+          <li>Los períodos de retorno calculados con menos de 30 años de registro son extrapolaciones.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Créditos y pagos',
     content: (
       <p>
-        Todos los indicadores ambientales y geográficos mostrados en los resultados (elevación,
-        temperatura, precipitación, humedad, imágenes satelitales, entre otros) son generados
-        localmente con fines de demostración. Ninguno proviene de una fuente real todavía.
+        Los créditos se compran por adelantado y no vencen. Cada consulta reserva su costo y, al terminar, cobra solo lo que se entregó:
+        lo que no se pudo entregar vuelve al saldo. Un área ya calculada se entrega desde la caché al mismo precio. Los pagos se hacen con
+        Flow (tarjeta) o Khipu (transferencia); los créditos se cargan solo cuando la pasarela confirma el pago, y una orden sin pagar en
+        15 minutos se anula.
       </p>
     ),
   },
   {
-    icon: WarningTriangle,
-    title: 'Uso previsto y limitaciones',
+    title: 'Datos personales',
     content: (
       <p>
-        GeoClick está pensado para el análisis preliminar de áreas de hasta aproximadamente 1
-        hectárea. Mientras el backend no esté conectado a fuentes reales, ningún resultado debe
-        usarse para tomar decisiones productivas, legales, agrícolas o de inversión.
+        Para la cuenta guardamos tu nombre, tu correo y, en las organizaciones, su nombre y RUT. Tus consultas, sus áreas y tus
+        movimientos de créditos quedan en tu historial y solo los ves tú; en una organización, su administrador ve los créditos de su
+        equipo. Si usas «Mi ubicación», tus coordenadas se usan solo en tu navegador para centrar el mapa. Tratamos estos datos según la
+        legislación chilena de protección de datos personales y no los compartimos con terceros.
       </p>
     ),
   },
   {
-    icon: Lock,
-    title: 'Privacidad',
+    title: 'Fuentes y licencias',
     content: (
       <p>
-        La aplicación no requiere cuentas ni almacena información personal. Si utilizas la opción
-        «Mi ubicación», tus coordenadas se usan únicamente en tu navegador para centrar el mapa y
-        no se envían a ningún servidor.
+        Los productos se calculan con datos Copernicus Sentinel-1 y Sentinel-2 (ESA), Copernicus DEM GLO-30, ESA WorldCover, JRC Global
+        Surface Water, ERA5-Land vía Open-Meteo y NASA POWER, y con los registros de incendios de CONAF y del archivo de cicatrices de
+        Datos para Resiliencia. Cada reporte cita las fuentes de lo que entrega.
       </p>
     ),
   },
   {
-    icon: RefreshDouble,
-    title: 'Cambios futuros',
-    content: (
-      <p>
-        Estas políticas se actualizarán cuando se incorpore un backend real, fuentes de datos
-        externas y, eventualmente, cuentas de usuario. Cualquier cambio relevante se reflejará en
-        esta página.
-      </p>
-    ),
+    title: 'Cambios',
+    content: <p>Si estas políticas cambian, lo diremos en esta página y, si el cambio te afecta, por correo.</p>,
   },
 ]
 
 export function PoliciesPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-2xl font-semibold text-ink">Políticas de uso</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        Cómo interpretar y usar responsablemente la información que muestra GeoClick mientras está
-        en desarrollo.
-      </p>
+    <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-12 px-5 py-14 sm:px-8 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-14">
+      <title>Políticas de uso · GeoClick!</title>
+      <div className="flex flex-col gap-5 lg:sticky lg:top-10 lg:self-start">
+        <h1 className="text-[clamp(2.25rem,4vw,3.5rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-ink">Políticas de uso</h1>
+        <p className="max-w-md text-lg leading-relaxed text-ink">Qué es GeoClick!, cómo leer sus resultados y qué hacemos con tus datos.</p>
+      </div>
 
-      <div className="mt-8 flex flex-col gap-6">
-        {SECTIONS.map(({ icon: Icon, title, content }) => (
-          <section key={title} className="rounded-md border border-slate-200 bg-white p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-brand-light text-brand-dark">
-                <Icon width={20} height={20} />
-              </span>
-              <h2 className="font-semibold text-ink">{title}</h2>
-            </div>
-            <div className="mt-3 text-sm leading-relaxed text-slate-600">{content}</div>
+      <div className="flex flex-col gap-10">
+        {SECTIONS.map(({ title, content }) => (
+          <section key={title} aria-labelledby={`politica-${title}`} className="flex flex-col gap-3">
+            <h2 id={`politica-${title}`} className="text-xl font-semibold text-ink">
+              {title}
+            </h2>
+            <div className="flex max-w-[42rem] flex-col gap-3 text-base leading-relaxed text-ink">{content}</div>
           </section>
         ))}
       </div>

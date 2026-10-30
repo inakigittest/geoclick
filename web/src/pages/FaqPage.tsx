@@ -1,4 +1,5 @@
 import { NavArrowDown } from 'iconoir-react'
+import { Link } from 'react-router-dom'
 import { LinkButton } from '../components/ui/Button'
 
 interface FaqItem {
@@ -8,67 +9,80 @@ interface FaqItem {
 
 const FAQ_ITEMS: FaqItem[] = [
   {
-    question: '¿GeoClick usa datos ambientales reales?',
+    question: '¿Qué entrega una consulta?',
     answer:
-      'Todavía no. Los valores de elevación, temperatura, precipitación, humedad e imagen satelital que se muestran en los resultados son simulados y están claramente marcados como tales.',
+      'Según los servicios que elijas: la imagen Sentinel-2 más reciente en color real y el NDVI; la elevación, la pendiente y la cobertura de suelo; la temperatura y la lluvia del período y el clima histórico desde 1981; y las inundaciones, aluviones e incendios detectados por satélite en los años que pidas. Cada capa trae su fecha y su fuente, y todo se descarga en PDF, PNG y CSV.',
   },
   {
-    question: '¿Cuál es el área máxima que puedo analizar?',
+    question: '¿Qué área puedo consultar?',
     answer:
-      'GeoClick está pensado para áreas de hasta aproximadamente 1 hectárea. Por ahora es solo una referencia visual en el panel de información, no un límite bloqueante.',
+      'Cualquier área de Chile continental, desde Arica a Puerto Williams, con su mar costero; no incluye Rapa Nui ni Juan Fernández. Hasta 25 km² con una cuenta normal y hasta 81 km² con una avanzada. La dibujas como polígono o rectángulo, o ingresas sus coordenadas.',
   },
   {
-    question: '¿De qué formas puedo definir el área de interés?',
+    question: '¿Cuánto cuesta?',
     answer:
-      'De dos formas: dibujando un rectángulo directamente sobre el mapa, o ingresando manualmente los límites norte, sur, este y oeste en el panel de coordenadas.',
+      'Funciona con créditos prepagados. Al crear la cuenta compras 100 créditos por $13.000. El clima cuesta 10 créditos, el terreno 20, las imágenes 30, los eventos 50 y el informe completo 80, hasta 25 km²; entre 25 y 81 km², el doble. Los créditos no vencen y solo se cobra lo que se entrega.',
   },
   {
-    question: '¿GeoClick tiene costo?',
+    question: '¿Cuánto demora?',
     answer:
-      'No. Es un proyecto de título en desarrollo, sin cuentas de usuario ni cobros de ningún tipo.',
+      'Las imágenes, el terreno y el clima del período llegan en segundos. El análisis histórico (inundaciones, aluviones, incendios y clima desde 1981) recorre años de imágenes y tarda hasta 10 minutos; la consulta te avisa cuando termina.',
   },
   {
-    question: '¿Cuándo tendrá datos reales?',
+    question: '¿De dónde vienen los datos?',
     answer:
-      'Se está desarrollando por separado un backend en Python con FastAPI que conectará fuentes geográficas y ambientales reales. Esta interfaz ya está preparada para consumir esa API más adelante.',
+      'De colecciones abiertas: Sentinel-2 y Sentinel-1 del programa Copernicus, el modelo de elevación Copernicus DEM, ESA WorldCover, el agua histórica de JRC y el reanálisis ERA5-Land vía Open-Meteo, con NASA POWER como respaldo. Los incendios se contrastan con los registros de CONAF.',
   },
   {
-    question: '¿Puedo usar los resultados actuales para tomar decisiones agrícolas o de negocio?',
+    question: '¿Puede predecir una inundación o un incendio?',
     answer:
-      'No todavía. Mientras los datos sean simulados, los resultados solo deben usarse para explorar la interfaz. Revisa las Políticas de uso para más detalle.',
+      'No. Es una evaluación preliminar: describe lo que ocurrió y cómo es el área, sin calcular probabilidades. Tampoco reemplaza un estudio firmado ni sirve para diseñar obras; para eso se usan estaciones de la DGA o la DMC.',
+  },
+  {
+    question: '¿Qué pasa si una parte no se puede entregar?',
+    answer:
+      'Si una fuente no tiene datos para tus fechas, por ejemplo por nubes en todas las escenas, ese producto queda como no disponible y sus créditos vuelven a tu saldo. Si alguien ya consultó la misma área, se entrega desde la caché al mismo precio.',
+  },
+  {
+    question: '¿Sirve para una organización?',
+    answer:
+      'Sí. Una cuenta de organización compra créditos para una bolsa común, los reparte entre su equipo y fija un tope mensual por persona. Se registra con su RUT y paga por transferencia.',
+  },
+  {
+    question: '¿Esta versión usa datos reales?',
+    answer:
+      'Esta es la versión prototipo del Proyecto de Título. Mientras el procesamiento no esté conectado, los resultados de la aplicación son datos de ejemplo y los pagos son simulados, y cada pantalla lo indica. Las imágenes de la portada sí son resultados reales del procesamiento para Pichiquillaipe.',
   },
 ]
 
 export function FaqPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-2xl font-semibold text-ink">Preguntas frecuentes</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        Respuestas rápidas sobre qué es GeoClick y qué esperar de esta versión.
-      </p>
-
-      <div className="mt-8 flex flex-col gap-3">
-        {FAQ_ITEMS.map(({ question, answer }) => (
-          <details
-            key={question}
-            className="group rounded-md border border-slate-200 bg-white open:border-brand"
-          >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-ink marker:content-none">
-              {question}
-              <NavArrowDown
-                width={18}
-                height={18}
-                className="shrink-0 text-slate-400 transition-transform group-open:rotate-180 group-open:text-brand"
-              />
-            </summary>
-            <p className="px-5 pb-4 text-sm leading-relaxed text-slate-600">{answer}</p>
-          </details>
-        ))}
+    <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-12 px-5 py-14 sm:px-8 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-14">
+      <title>Preguntas frecuentes · GeoClick!</title>
+      <div className="flex flex-col gap-5 lg:sticky lg:top-10 lg:self-start">
+        <h1 className="text-[clamp(2.25rem,4vw,3.5rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-ink">Preguntas frecuentes</h1>
+        <p className="max-w-md text-lg leading-relaxed text-ink">
+          Qué entrega GeoClick!, cuánto cuesta y qué no hace. Lo demás está en las{' '}
+          <Link to="/politicas-de-uso" className="font-medium underline decoration-control underline-offset-4 hover:decoration-ink">
+            políticas de uso
+          </Link>
+          .
+        </p>
+        <div>
+          <LinkButton to="/crear-cuenta">Crear cuenta</LinkButton>
+        </div>
       </div>
 
-      <div className="mt-10 flex flex-col items-start gap-3 rounded-md border border-slate-200 bg-brand-light p-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-ink">¿Listo para probar GeoClick con tu propia área?</p>
-        <LinkButton to="/consultar">Explorar mapa</LinkButton>
+      <div className="flex flex-col gap-2">
+        {FAQ_ITEMS.map(({ question, answer }) => (
+          <details key={question} className="group rounded-lg px-5 py-4 open:bg-raised">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-lg font-medium text-ink marker:content-none">
+              {question}
+              <NavArrowDown width={20} height={20} className="mt-1 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <p className="pt-3 text-base leading-relaxed text-ink">{answer}</p>
+          </details>
+        ))}
       </div>
     </div>
   )

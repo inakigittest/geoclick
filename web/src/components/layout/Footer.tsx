@@ -1,27 +1,36 @@
 import { Link } from 'react-router-dom'
 
+const LINKS = [
+  { to: '/crear-cuenta', label: 'Crear cuenta' },
+  { to: '/ingresar', label: 'Ingresar' },
+  { to: '/faq', label: 'Preguntas frecuentes' },
+  { to: '/politicas-de-uso', label: 'Políticas de uso' },
+]
+
+/** A designed close: the links, then the name back at full width. */
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <Link to="/consultar" className="text-slate-600 hover:text-brand-dark">
-            Explorar mapa
-          </Link>
-          <Link to="/#como-funciona" className="text-slate-600 hover:text-brand-dark">
-            Cómo funciona
-          </Link>
-          <Link to="/politicas-de-uso" className="text-slate-600 hover:text-brand-dark">
-            Políticas de uso
-          </Link>
-          <Link to="/faq" className="text-slate-600 hover:text-brand-dark">
-            FAQ
-          </Link>
-        </nav>
-        <div className="flex flex-col gap-1 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} GeoClick — Proyecto de título.</p>
-          <p>Interfaz en desarrollo. Los datos de análisis mostrados son simulados.</p>
+    <footer className="overflow-hidden bg-raised">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-10 px-5 pt-14 sm:px-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <nav aria-label="Pie de página" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {LINKS.map(({ to, label }) => (
+              <Link key={to} to={to} className="text-ink underline decoration-transparent underline-offset-4 transition-colors hover:decoration-ink">
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <p className="max-w-sm text-sm text-muted">
+            Proyecto de Título de Iñaki Azúa Contreras, Ingeniería en Informática, INACAP, 2026. Evaluación preliminar de áreas en Chile
+            continental.
+          </p>
         </div>
+        <p
+          aria-hidden="true"
+          className="-mb-[0.18em] select-none text-[clamp(4.5rem,21vw,19rem)] font-semibold leading-[0.8] tracking-[-0.05em] text-ink"
+        >
+          GeoClick!
+        </p>
       </div>
     </footer>
   )

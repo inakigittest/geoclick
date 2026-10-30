@@ -79,5 +79,5 @@ test('signing out closes the session', async ({ page }) => {
   await SIDEBAR(page).getByRole('button', { name: 'Cerrar sesión' }).click()
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('link', { name: 'Crear cuenta' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Crear cuenta' })).toBeVisible()
 })
