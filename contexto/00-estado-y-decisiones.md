@@ -5,45 +5,58 @@ Actualizado: 30-10-2026 (semana 11 del cronograma).
 ## Qué existe
 
 - Informe ES2 entregado, notebook probado y dos reportes PDF de Pichiquillaipe (25 y 81 km²).
-- El informe no incluye maquetas de interfaz; menciona Figma como herramienta de prototipos.
-- **Por confirmar:** si ya hay código de las tareas T06 a T11 (repositorio, proyecto Supabase, Vercel).
-  Esta carpeta no es un repositorio git y no contiene código.
+- **Repositorio git local** en esta carpeta (rama `main`). Falta crearlo en GitHub como `geoclick` y
+  subirlo; con eso se conecta Vercel.
+- **Boceto del frontend** (`primera iteración/`, copiado sin cambios a `web/` en el primer commit).
+  Ver la evaluación en `01-frontend/objetivo.md`.
+- **Proyecto Supabase** creado, vacío.
+- **Vercel:** sin proyecto; se crea al tener el repositorio en GitHub.
+
+## Estructura del repositorio
+
+```
+web/                   frontend (React + Vite), objetivo 1
+supabase/migrations/   SQL, objetivo 2
+api/                   FastAPI para Vercel, objetivo 3
+procesamiento/         paquete Python del notebook, objetivo 4 (notebooks/ ya versionados)
+docs/                  manual de operación
+contexto/              este contexto de trabajo
+.claude/skills/        habilidades para Claude Code
+```
+
+El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de git (`.gitignore`).
 
 ## Decisiones tomadas
 
 | Fecha | Decisión | Origen |
 |---|---|---|
-| 30-10-2026 | Se trabaja un objetivo a la vez; el primero es el frontend | Autor |
-| 30-10-2026 | El frontend se construye primero con datos de ejemplo detrás de las interfaces `IConsultaAPI`, `IAuth`, `IEventos` e `IAlmacen` (Tabla 38), para conectarlo a Supabase después sin rehacer pantallas | Propuesta |
-| 30-10-2026 | Dibujo del área con Geoman (`@geoman-io/leaflet-geoman-free`); leaflet-draw no tiene mantención | Propuesta |
-| 30-10-2026 | Dirección visual: estilo `framed-sheet` de taste-skill, adaptado (ver `01-frontend/direccion-visual.md`) | Propuesta |
-| 30-10-2026 | TypeScript en `web/` | Propuesta |
+| 30-10-2026 | Un objetivo a la vez; el primero es el frontend | Autor |
+| 30-10-2026 | Repositorio `geoclick` en la cuenta de GitHub del autor | Autor |
+| 30-10-2026 | Se parte del boceto: se conservan Vite 8, React 19, react-leaflet 5, Tailwind v4, react-router-dom 7, iconoir y la paleta turquesa | Autor (boceto) |
+| 30-10-2026 | El frontend usa datos de ejemplo detrás de interfaces (`web/src/services/contracts.ts`) para conectarse después sin rehacer pantallas | Propuesta |
+| 30-10-2026 | **Créditos según el esfuerzo de la petición:** por tarea de procesamiento, con factor de área (informe) y factor de período para tareas históricas, calibrado a la Tabla 10. Ver `01-frontend/creditos-y-pagos.md` | Autor (pedido) + propuesta del modelo |
+| 30-10-2026 | **Pago simulado** con el mismo recorrido que Flow/Khipu (orden → página de pago → confirmación → retorno), para cambiar a pasarela real sin tocar el front | Autor |
+| 30-10-2026 | Dibujo del área con Geoman, polígono y rectángulo | Propuesta |
+| 30-10-2026 | Dirección visual: modo app screens de taste-skill, estilo `framed-sheet` con la paleta turquesa del boceto | Propuesta |
 
 ## Preguntas abiertas para el autor
 
-1. **¿Existe ya código o proyecto en Vercel/Supabase?** Si existe, el objetivo 1 parte desde ahí.
-2. **¿Dónde vive el código?** Propuesta: un repositorio `geoclick/` con la estructura de la sección 11
-   del contexto; esta carpeta queda como contexto.
-3. **¿Hay prototipos en Figma** (o una identidad: logo, colores)? Si existen, mandan sobre la
-   dirección visual propuesta.
-4. **Créditos por servicio o por producto** (sección 2 del contexto). Para mostrar el costo en la
-   interfaz se propone agrupar los productos por servicio, como la Tabla 10:
+1. **Modelo de créditos:** ¿se acepta el factor de período en las tareas históricas? Cambia la fórmula
+   del informe (los precios de referencia de la Tabla 10 se mantienen).
+2. **Productos por servicio:** ¿CLIMA_HIST va en Eventos (propuesta actual) o en Clima?
+3. **Entrega parcial:** si un servicio entrega una tarea y otra no, ¿se devuelve solo lo de la tarea que
+   falló? (Con el cobro por tarea, eso sale natural.)
+4. **Repositorio público o privado:** se recomienda privado mientras el informe no sea público.
+5. **Landing pública (geoclick.cl):** el boceto ya tiene una; ¿se mantiene en el objetivo 1?
 
-   | Servicio (Tabla 10) | Productos | Hasta 25 km² | 25–81 km² |
-   |---|---|---|---|
-   | Clima | TEMP, PRECIP | 10 | 20 |
-   | Terreno | DEM, COB | 20 | 40 |
-   | Imágenes Sentinel-2, NDVI y comparación | IMG, NDVI | 30 | 60 |
-   | Eventos | INUND, ALUV, INCEN (+ CLIMA_HIST como contexto) | 50 | 100 |
-   | Informe completo | todos + PDF | 80 | 160 |
+## Pendientes para otros objetivos
 
-   Falta decidir: si CLIMA_HIST va en Clima o en Eventos, y qué se devuelve si en un servicio se
-   entrega un producto y otro no (¿devolución proporcional?).
-5. **Pago:** ¿pasarela simulada en el prototipo o Flow en modo sandbox?
-6. **Landing pública (geoclick.cl):** ¿entra en el objetivo 1 o solo la aplicación?
+- **Objetivo 2:** tabla `orden_pago` (no está en el modelo del informe); parámetros de precio en la base
+  (tabla `producto` o nueva tabla `tarea`) para que la API y el front usen los mismos.
+- **Objetivo 3:** endpoint de cotización con el número real de escenas del catálogo STAC.
 
 ## Fuentes de datos para la interfaz (por definir)
 
-- Límite de Chile continental para la validación en el cliente: buscar una fuente oficial (IDE Chile /
-  BCN) o Natural Earth (dominio público), simplificada a < 100 KB. Anotar aquí la elegida y su licencia.
-- Mapas base Esri: confirmar si las capas elegidas exigen API key de ArcGIS Location Platform.
+- Límite de Chile continental para la validación en el cliente: IDE Chile / BCN o Natural Earth
+  (dominio público), simplificado a < 100 KB. Anotar aquí la fuente elegida y su licencia.
+- Mapas base Esri: el boceto usa `World_Street_Map` sin API key; confirmar las condiciones de uso.

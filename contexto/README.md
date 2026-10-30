@@ -11,6 +11,7 @@ informe sigue en `../CONTEXTO_PROTOTIPO_GEOCLICK.md`; aquí va lo que se decide 
 | `01-frontend/objetivo.md` | Alcance del objetivo 1, pantallas, pasos y criterios de término |
 | `01-frontend/direccion-visual.md` | Estilo, tokens, tipografía, leyendas de las capas |
 | `01-frontend/investigacion-repos.md` | Repositorios revisados y qué se tomó de cada uno |
+| `01-frontend/creditos-y-pagos.md` | Cálculo de créditos según el esfuerzo y pagos simulados intercambiables |
 
 Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuentra Claude Code.
 

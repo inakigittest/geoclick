@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import { checkBalance, quoteRequest, validateRequest } from './effort'
+import { REFERENCE_PERIOD, SERVICES } from './pricing'
+import type { QueryRequest, ServiceCode } from './types'
+
+const reference = (services: ServiceCode[], areaKm2 = 10): QueryRequest => ({
+  areaKm2,
+  ...REFERENCE_PERIOD,
+  services,
+})
+
+describe('quoteRequest', () => {
+  it.each(Object.keys(SERVICES) as ServiceCode[])(
+    'charges the Tabla 10 price for %s at reference conditions',
+    (service) => {
+      expect(quoteRequest(reference([service])).totalCredits).toBe(SERVICES[service].catalogCredits)
+    },
+  )
+
+  it('doubles every service between 25 and 81 km²', () => {
+    for (const service of Object.keys(SERVICES) as ServiceCode[]) {
+      expect(quoteRequest(reference([service], 60)).totalCredits).toBe(SERVICES[service].catalogCredits * 2)
+    }
+  })
+
+  it('CP-15: Terreno on 60 km² costs 40 credits', () => {
+    expect(quoteRequest(reference(['TERRENO'], 60)).totalCredits).toBe(40)
+  })
+
+  it('keeps exactly 25 km² at the single price', () => {
+    expect(quoteRequest(reference(['TERRENO'], 25)).areaFactor).toBe(1)
+  })
+
+  it('does not bill a task twice when two services share it', () => {
+    const quote = quoteRequest(reference(['INFORME', 'TERRENO']))
+    expect(quote.lines.filter((line) => line.task === 'terrain')).toHaveLength(1)
+    expect(quote.totalCredits).toBe(80)
+  })
+
+  it('scales historical tasks with the years scanned', () => {
+    const twoYears = quoteRequest({ areaKm2: 10, dateFrom: '2024-01-01', dateTo: '2025-12-31', services: ['EVENTOS'] })
+    const radar = twoYears.lines.find((line) => line.task === 'radarHistory')!
+    expect(radar.periodFactor).toBe(0.5)
+    expect(radar.credits).toBe(13)
+    expect(twoYears.lines.find((line) => line.task === 'climateHistory')!.credits).toBe(10)
+    expect(twoYears.totalCredits).toBeLessThan(50)
+  })
+
+  it('caps the period factor for very long periods', () => {
+    const quote = quoteRequest({ areaKm2: 10, dateFrom: '2010-01-01', dateTo: '2026-01-01', services: ['EVENTOS'] })
+    expect(quote.lines.find((line) => line.task === 'radarHistory')!.periodFactor).toBe(1.5)
+  })
+
+  it('leaves quick tasks unaffected by the period', () => {
+    const short = quoteRequest({ areaKm2: 10, dateFrom: '2026-10-01', dateTo: '2026-10-15', services: ['IMAGENES'] })
+    expect(short.totalCredits).toBe(30)
+    expect(short.groups).toEqual(['rapida'])
+  })
+
+  it('estimates the radar passes of the reference test', () => {
+    const radar = quoteRequest(reference(['EVENTOS'])).lines.find((line) => line.task === 'radarHistory')!
+    expect(radar.estimatedScenes).toBe(316)
+  })
+})
+
+describe('validateRequest', () => {
+  it('CP-04: offers the advanced user type to a normal user over 25 km²', () => {
+    expect(validateRequest(reference(['TERRENO'], 30), 'normal')).toEqual([
+      { code: 'area_excede_tipo', limitKm2: 25, upgradeTo: 'avanzado' },
+    ])
+  })
+
+  it('accepts 30 km² for an advanced user', () => {
+    expect(validateRequest(reference(['TERRENO'], 30), 'avanzado')).toEqual([])
+  })
+
+  it('rejects anything over 81 km²', () => {
+    expect(validateRequest(reference(['TERRENO'], 90), 'avanzado')).toEqual([
+      { code: 'area_excede_maximo', limitKm2: 81 },
+    ])
+  })
+
+  it('needs at least one year for historical services', () => {
+    const request: QueryRequest = { areaKm2: 10, dateFrom: '2026-01-01', dateTo: '2026-06-30', services: ['EVENTOS'] }
+    expect(validateRequest(request, 'normal')).toEqual([{ code: 'periodo_corto', minYears: 1 }])
+  })
+
+  it('flags reversed dates and an empty selection', () => {
+    const request: QueryRequest = { areaKm2: 10, dateFrom: '2026-02-01', dateTo: '2026-01-01', services: [] }
+    expect(validateRequest(request, 'normal').map((issue) => issue.code)).toEqual(['sin_servicios', 'fechas_invalidas'])
+  })
+})
+
+describe('checkBalance', () => {
+  it('reports the remaining balance', () => {
+    expect(checkBalance(40, 100)).toEqual({ ok: true, balanceAfter: 60 })
+  })
+
+  it('reports how many credits are missing', () => {
+    expect(checkBalance(80, 50)).toEqual({ ok: false, reason: 'saldo_insuficiente', missingCredits: 30 })
+  })
+
+  it('CP-16: blocks once the monthly cap would be passed', () => {
+    expect(checkBalance(20, 300, { cap: 200, usedThisMonth: 190 })).toEqual({
+      ok: false,
+      reason: 'tope_mensual',
+      remainingThisMonth: 10,
+    })
+  })
+})

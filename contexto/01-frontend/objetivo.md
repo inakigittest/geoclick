@@ -35,11 +35,23 @@ API (objetivos 2 y 3), se cambia la implementación de los servicios y las panta
 Cada paso muestra el estado del siguiente para que el usuario sepa cuánto falta, sin numeración tipo
 "Paso 2 de 4" decorativa: el panel lateral va acumulando el resumen.
 
+## Punto de partida: el boceto (`primera iteración/`, ahora `web/`)
+
+| Se conserva | Se cambia |
+|---|---|
+| Stack: Vite 8, React 19, TS 6, react-leaflet 5, Tailwind v4, react-router-dom 7, iconoir, oxlint | Tope de **1 ha** "recomendado" → validación real de **25 / 81 km²** por tipo de usuario |
+| Servicios mock detrás de funciones (`services/`) y tipos espejo del backend | Solo rectángulo dibujado a mano → Geoman con polígono y rectángulo |
+| Mapa base Esri, búsqueda de lugar, ingreso por coordenadas, `ResizeObserver` del mapa | Métrica "Humedad" (no está en el catálogo) → productos del informe con fecha y fuente |
+| Aviso explícito de "Datos simulados" en resultados | Sin cuenta, créditos ni costo → flujo P1/P2 completo |
+| Paleta turquesa (`#264653`, `#1f7d72`) | Landing: pill sobre el título, numeración 01/02/03 y tarjetas con icono → composición de la skill |
+| Páginas FAQ y Políticas de uso | Resultados guardados en memoria → consulta con id y estado (`/consultas/:id`) |
+
 ## Pasos de trabajo (uno a la vez, se confirma cada uno)
 
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
-| 1.1 | Proyecto `web/` (Vite + React + TS), tokens y fuentes, shell (barra lateral, título), rutas vacías, capa `servicios/` con interfaces y mock, `dominio/` con pruebas | `npm run build` y `vitest` en verde; shell revisada a 1440/768/390 |
+| 1.0 ✅ | Repositorio, boceto en `web/`, Vitest, **cálculo de créditos por esfuerzo** y **pagos simulados** (`domain/`, `services/`) | 26 pruebas en verde; build sin errores |
+| 1.1 | Tokens en `@theme`, fuente, shell de la app (barra lateral con marca y saldo), rutas de las pantallas, selector de implementación mock/api | `npm run build` y `vitest` en verde; shell revisada a 1440/768/390 |
 | 1.2 | Mapa: mapas base, buscador, dibujo con Geoman, medidor de área, validación (km², Chile continental, tope por tipo) | CP-03, CP-04 y CP-05 pasan en Playwright con el mock |
 | 1.3 | Servicios, fechas, costo y confirmación; saldo insuficiente → recarga | CP-15 (Terreno en 60 km² cobra 40); costo calculado por `dominio/costo.ts` |
 | 1.4 | Resultado: estado en vivo (Realtime simulado), capas PNG con fecha y fuente, leyendas, tablas, descargas | CP-06, CP-07, CP-10 en Playwright |

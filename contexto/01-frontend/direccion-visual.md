@@ -9,8 +9,11 @@ se dibuja y se revisa. Por eso se usa el modo **app screens** de taste-skill. De
 elige **`framed-sheet`** ("B2B analytics, developer platforms, builders"; claro, densidad media):
 
 - un marco tintado (barra lateral y superior) y la hoja de trabajo en blanco: el mapa ocupa la hoja;
-- el único color fuerte es el petróleo `#1b6c80`, que va en los datos (el área, el medidor, la capa
-  activa) y no en el cromo; armoniza con imágenes satelitales sin competir con ellas;
+- el único color fuerte es el turquesa del boceto (`#1f7d72`, 5:1 sobre blanco), que va en los datos (el
+  área, el medidor, la capa activa) y no en el cromo; armoniza con imágenes satelitales sin competir con
+  ellas. El tinta del boceto (`#264653`, 10:1) queda como color de texto. Ocre, arena y siena del boceto
+  no se usan en el cromo; a lo más como colores de capas (cicatrices, quemas). Los tokens de abajo usan
+  el petróleo de `framed-sheet` y se reemplazan por estos dos en el paso 1.1;
 - claro y sobrio, coherente con el reporte PDF que se descarga.
 
 Se descartan los estilos oscuros (`data-terminal`, `true-black-flat`): pensados para monitoreo y medios;

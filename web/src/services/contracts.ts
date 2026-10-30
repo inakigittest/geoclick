@@ -1,0 +1,41 @@
+import type { CreditMovement, CreditPackage, PaymentOrder } from '../domain/types'
+
+/**
+ * What the screens depend on. The mock implementations live in `mock/` and the
+ * Supabase/API ones will sit beside them, so pages never change when the
+ * backend arrives. Names follow Tabla 38 of the ES2 report (IConsultaAPI,
+ * IAuth, IEventos, IAlmacén); payments and credits are split out of
+ * IConsultaAPI so the gateway can change on its own.
+ */
+
+export interface CreditsApi {
+  getBalance(): Promise<number>
+  listMovements(): Promise<CreditMovement[]>
+}
+
+/**
+ * Payment flow, identical for the simulator and for Flow or Khipu:
+ * 1. `createOrder` → the API opens the order with the gateway and returns
+ *    `paymentUrl`.
+ * 2. The browser goes to `paymentUrl` and the person pays there.
+ * 3. The gateway confirms to the API (webhook); only then are credits loaded,
+ *    in the same transaction as the `compra` movement.
+ * 4. The gateway sends the browser back to `/pago/retorno?orden=<id>`, which
+ *    reads the order with `getOrder` until it is no longer `pendiente`.
+ * The client never marks an order as paid.
+ */
+export interface PaymentsApi {
+  listPackages(): Promise<CreditPackage[]>
+  createOrder(packageId: string): Promise<PaymentOrder>
+  getOrder(orderId: string): Promise<PaymentOrder>
+}
+
+export type SimulatedOutcome = 'aprobar' | 'rechazar'
+
+/**
+ * Exists only while orders are in `simulado` mode: it plays the gateway's own
+ * page and its confirmation webhook. With a real gateway this is never called.
+ */
+export interface SimulatedGatewayApi {
+  resolve(orderId: string, outcome: SimulatedOutcome): Promise<PaymentOrder>
+}

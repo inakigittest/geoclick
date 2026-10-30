@@ -41,42 +41,47 @@ los procesos está en `CONTEXTO_PROTOTIPO_GEOCLICK.md`, secciones 1, 2, 4 y 10.
 | @turf/area, @turf/boolean-within | 7.4.x | km² y "dentro de Chile" en el cliente, como aviso inmediato |
 | esri-leaflet (+ esri-leaflet-vector si se usan estilos con API key) | 3.0.x / 4.3.x | mapas base ArcGIS; confirmar en su documentación qué capas exigen API key |
 | @supabase/supabase-js | 2.x | Auth, consultas, Realtime, Storage (URL firmadas) |
-| react-router | 8.x | rutas |
-| @tanstack/react-query | 5.x | caché de datos del servidor (saldo, historial, catálogo) |
+| react-router-dom | 7.x | rutas (ya en el boceto) |
+| tailwindcss + @tailwindcss/vite | 4.x | estilos; los tokens van en `@theme` de `src/index.css` (ya en el boceto) |
+| iconoir-react | 7.x | iconos de contorno (ya en el boceto) |
+| @tanstack/react-query | 5.x | caché de datos del servidor (saldo, historial, catálogo), cuando haya API |
 | vitest / @playwright/test | 5.x / 1.64.x | pruebas unitarias e interfaz |
 
-No agregar otra librería de UI completa (MUI, Chakra, Ant). Los componentes se construyen con CSS
-propio sobre los tokens de `direccion-visual.md`; para piezas accesibles complejas (diálogo, menú,
-combobox) se permite una librería sin estilos (Radix UI o React Aria), una sola, decidida una vez.
+No agregar otra librería de UI completa (MUI, Chakra, Ant). Los componentes se construyen con Tailwind
+sobre los tokens de `direccion-visual.md`; para piezas accesibles complejas (diálogo, menú, combobox) se
+permite una librería sin estilos (Radix UI o React Aria), una sola, decidida una vez.
 
 ## Arquitectura del código
 
+El código sigue las convenciones del boceto: carpetas e identificadores en inglés, textos de la interfaz
+en español; los códigos del modelo de datos (`'IMG'`, `'avanzado'`, `'compra'`) se mantienen tal cual.
+
 ```
-web/
-  src/
-    app/            # rutas, layout (shell), proveedores (QueryClient, sesión)
-    pantallas/      # una carpeta por pantalla (ver tabla de pantallas)
-    mapa/           # MapaBase, CapaArea (Geoman), CapaRaster (ImageOverlay), Leyenda, BuscarLugar
-    componentes/    # piezas compartidas: Boton, Campo, Pill, Tabla, MedidorArea, EstadoBloque
-    servicios/      # interfaces del informe + implementaciones
-      tipos.ts      # Consulta, Producto, Servicio, Movimiento, Perfil… (espejo del modelo de datos, sección 5)
-      interfaces.ts # IConsultaAPI, IAuth, IEventos, IAlmacen
-      mock/         # datos de ejemplo coherentes (Pichiquillaipe) para trabajar sin backend
-      supabase/     # implementación real, cuando exista el backend
-    dominio/        # lógica pura y probada: costo, validación de área, formato de números y fechas
-    estilos/        # tokens.css, base.css
-  tests/            # Vitest (dominio, componentes) y Playwright (flujos CP-03..CP-10)
+web/src/
+  pages/            # una por ruta
+  layouts/          # MainLayout y, más adelante, el shell de la app autenticada
+  components/       # layout/, map/, shared/, ui/
+  domain/           # lógica pura y probada, sin React ni Leaflet
+    types.ts        # espejo del modelo de datos (Anexo A)
+    pricing.ts      # TODOS los parámetros de precio: tareas, servicios, paquetes, topes
+    effort.ts       # validateRequest, quoteRequest (esfuerzo → créditos), checkBalance
+  services/
+    contracts.ts    # interfaces de las que dependen las pantallas (Tabla 38 + pagos y créditos)
+    mock/           # implementaciones en memoria para trabajar sin backend
+                    # (supabase/ irá al lado cuando exista el backend)
+  hooks/, data/, utils/
 ```
 
-- **Interfaces del informe (Tabla 38):** el frontend requiere `IConsultaAPI`, `IAuth`, `IEventos` e
-  `IAlmacen`. Se escriben como interfaces TypeScript en `servicios/interfaces.ts`; las pantallas solo
-  dependen de ellas. `VITE_DATOS=mock|supabase` elige la implementación. Así el front avanza antes que
-  la API y luego se conecta sin tocar pantallas.
-- **Los datos mock son verosímiles y cuadran:** usar Pichiquillaipe (centro −41.540799, −72.762291) con
-  las cifras de la sección 8 del contexto; saldos que resultan de sumar movimientos; costos calculados
-  por `dominio/costo.ts`, nunca escritos a mano.
-- **`dominio/` no importa React ni Leaflet** y tiene pruebas Vitest: `calcularCosto`, `factorArea`,
-  `validarArea` (km², tope por tipo de usuario, dentro de Chile continental), formatos `es-CL`.
+- **Interfaces del informe (Tabla 38):** las pantallas solo dependen de `services/contracts.ts`; un
+  selector (`VITE_DATOS=mock|api`) elige la implementación. Así el front avanza antes que la API.
+- **Créditos:** el precio sale siempre de `quoteRequest` (`domain/effort.ts`), nunca escrito a mano. Es
+  una vista previa (`isEstimate`); la API repite el cálculo con el número real de escenas y su
+  cotización es la que se reserva. Detalle del modelo en `contexto/01-frontend/creditos-y-pagos.md`.
+- **Pagos:** el front solo crea la orden, va a `paymentUrl` y luego lee la orden en
+  `/pago/retorno?orden=<id>`. Nunca marca una orden como pagada. En modo `simulado`, `paymentUrl` es una
+  página interna que hace de pasarela (`SimulatedGatewayApi`).
+- **Los datos mock son verosímiles y cuadran:** Pichiquillaipe (centro −41.540799, −72.762291) con las
+  cifras de la sección 8 del contexto; saldo = suma de movimientos.
 - **El servidor manda.** La validación del cliente (turf) solo avisa al instante; la API valida con
   PostGIS y su respuesta es la que vale. Si difieren, se muestra la del servidor.
 
