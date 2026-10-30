@@ -1,0 +1,25 @@
+# Fuentes privadas y pesadas: quedan en la carpeta local, no en el repositorio
+*.docx
+*.pdf
+*.pptx
+primera iteración/
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds
+node_modules/
+dist/
+__pycache__/
+.venv/
+.vercel/
+
+# Herramientas
+.taste-skill/
+.claude/settings.local.json
+.DS_Store
+
+# Copias originales en la raíz (las versionadas están en procesamiento/notebooks/)
+/evaluacion_area_*.ipynb

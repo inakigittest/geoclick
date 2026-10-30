@@ -1,0 +1,29 @@
+# Contexto de trabajo de GeoClick!
+
+Esta carpeta guarda el estado del desarrollo del prototipo, objetivo por objetivo. El resumen del
+informe sigue en `../CONTEXTO_PROTOTIPO_GEOCLICK.md`; aquí va lo que se decide y se construye después.
+
+## Archivos
+
+| Archivo | Contenido |
+|---|---|
+| `00-estado-y-decisiones.md` | Qué existe, decisiones tomadas y preguntas abiertas para el autor |
+| `01-frontend/objetivo.md` | Alcance del objetivo 1, pantallas, pasos y criterios de término |
+| `01-frontend/direccion-visual.md` | Estilo, tokens, tipografía, leyendas de las capas |
+| `01-frontend/investigacion-repos.md` | Repositorios revisados y qué se tomó de cada uno |
+
+Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuentra Claude Code.
+
+## Objetivos, uno a la vez
+
+| N.° | Objetivo | Tareas del informe | Estado |
+|---|---|---|---|
+| 1 | **Frontend** con datos de ejemplo detrás de las interfaces del informe | T08, parte de T07, T10–T13 (interfaz) | En preparación |
+| 2 | Supabase: migraciones, RLS, funciones de saldo, datos semilla | T06, T07 | Pendiente |
+| 3 | API FastAPI en Vercel: `POST /consultas`, `GET /consultas/{id}`, `/api/health` | T08, T09 | Pendiente |
+| 4 | Paquete `procesamiento/` extraído del notebook + worker de consulta rápida | T09–T11 | Pendiente |
+| 5 | Worker de análisis histórico (INUND, ALUV/INCEN, CLIMA_HIST) | T09, T12 | Pendiente |
+| 6 | Reporte PDF, panel admin, incidencias | T13 | Pendiente |
+| 7 | Pruebas CP-01 a CP-16, carga, seguridad y monitoreo | T14, T15 | Pendiente |
+
+El orden de 2 a 7 es una propuesta; se confirma al cerrar cada objetivo.

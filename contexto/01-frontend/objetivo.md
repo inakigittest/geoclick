@@ -1,0 +1,55 @@
+# Objetivo 1 — Frontend
+
+## Qué se entrega
+
+La aplicación web de GeoClick! (`web/`, React + Vite + Leaflet) con todas las pantallas de los casos de
+uso, funcionando con datos de ejemplo detrás de las interfaces del informe. Cuando existan Supabase y la
+API (objetivos 2 y 3), se cambia la implementación de los servicios y las pantallas no se tocan.
+
+**Guía de construcción:** skill `geoclick-frontend`. **Diseño:** `direccion-visual.md`.
+
+## Pantallas
+
+| Pantalla | Ruta | Casos de uso | Pruebas | Prioridad |
+|---|---|---|---|---|
+| Nueva consulta (mapa, área, productos, fechas, costo) | `/consultar` | CU-03, CU-04, CU-11, CU-17, CU-18 | CP-03, CP-04, CP-05, CP-15 | Alta |
+| Resultado de la consulta (estado, capas, leyendas, descargas) | `/consultas/:id` | CU-04, CU-06 | CP-06, CP-07, CP-10 | Alta |
+| Crear cuenta (tipo de cuenta y usuario, datos, RUT, pago del paquete x) | `/crear-cuenta` | CU-01, CU-12, CU-13, CU-14 | CP-01 | Alta |
+| Ingresar | `/ingresar` | CU-02 | CP-02 | Alta |
+| Historial de consultas | `/historial` | CU-07 | — | Media |
+| Créditos: saldo, movimientos y recarga | `/creditos` | CU-15, CU-16 | — | Media |
+| Comparar períodos | `/consultas/:id/comparar` | CU-05 | CP-09 | Media (HU-07, se recorta segundo) |
+| Organización: usuarios, asignación y topes | `/organizacion` | CU-19 | CP-16 | Media |
+| Soporte: reportar incidencia | `/soporte` | CU-08 | — | Baja |
+| Admin: catálogo de productos y proveedores | `/admin/catalogo` | CU-09 | CP-11 | Baja |
+| Admin: estadísticas | `/admin/estadisticas` | CU-10 | — | Baja (HU-10, se recorta primero) |
+| Landing pública | `/` | — | — | Por confirmar |
+
+## La primera consulta en 4 pasos (K5)
+
+1. **Ubicar y dibujar el área** (buscar lugar o coordenadas; dibujar o "lugar + radio").
+2. **Elegir qué saber** (servicios con su costo ya calculado para esa área).
+3. **Fechas** (con un período por defecto razonable, p. ej. último año; editable).
+4. **Confirmar** (resumen: km², servicios, créditos, saldo después) → la consulta queda `pendiente`.
+
+Cada paso muestra el estado del siguiente para que el usuario sepa cuánto falta, sin numeración tipo
+"Paso 2 de 4" decorativa: el panel lateral va acumulando el resumen.
+
+## Pasos de trabajo (uno a la vez, se confirma cada uno)
+
+| Paso | Contenido | Hecho cuando |
+|---|---|---|
+| 1.1 | Proyecto `web/` (Vite + React + TS), tokens y fuentes, shell (barra lateral, título), rutas vacías, capa `servicios/` con interfaces y mock, `dominio/` con pruebas | `npm run build` y `vitest` en verde; shell revisada a 1440/768/390 |
+| 1.2 | Mapa: mapas base, buscador, dibujo con Geoman, medidor de área, validación (km², Chile continental, tope por tipo) | CP-03, CP-04 y CP-05 pasan en Playwright con el mock |
+| 1.3 | Servicios, fechas, costo y confirmación; saldo insuficiente → recarga | CP-15 (Terreno en 60 km² cobra 40); costo calculado por `dominio/costo.ts` |
+| 1.4 | Resultado: estado en vivo (Realtime simulado), capas PNG con fecha y fuente, leyendas, tablas, descargas | CP-06, CP-07, CP-10 en Playwright |
+| 1.5 | Crear cuenta e ingresar, con pago simulado | CP-01 y CP-02 contra el mock |
+| 1.6 | Historial y créditos | Saldo = suma de movimientos del mock |
+| 1.7 | Comparar períodos | CP-09: misma escala y leyenda |
+| 1.8 | Organización, soporte y admin | CP-11 y CP-16 contra el mock |
+| 1.9 | Revisión final: web-design-guidelines, accesibilidad, rendimiento, crítica visual | Sin hallazgos de severidad alta; primera consulta en ≤ 4 pasos |
+
+## Fuera de este objetivo
+
+Migraciones, RLS, API, workers y procesamiento real: objetivos 2 a 5. Las capas del mock son PNG de
+ejemplo generados a partir de los reportes de Pichiquillaipe o dibujados, marcados como ejemplo.

@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/*
+ * GeoClick palette (coolors.co "Classic" palette), used instead of a
+ * generic default Tailwind scheme so the product reads as a distinct,
+ * data-oriented brand rather than a stock UI kit.
+ */
+@theme {
+  --color-ink: #264653;
+  --color-brand: #2a9d8f;
+  --color-brand-dark: #1f7d72;
+  --color-brand-light: #e6f4f2;
+  --color-saffron: #e9c46a;
+  --color-sandy: #f4a261;
+  --color-sienna: #e76f51;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Leaflet renders inline styles that assume its stylesheet loads first;
+   z-index is reset here so map controls never sit above the app navbar. */
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 10;
+}
