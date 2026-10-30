@@ -58,6 +58,10 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | Quien crea una cuenta de organización queda como su `admin_org` | Propuesta |
 | 30-10-2026 | Contraseña de al menos 8 caracteres; "correo o contraseña incorrectos" igual para correo desconocido y clave errada | Propuesta |
 | 30-10-2026 | La pasarela simulada se presenta como simulador, sin marca de Flow ni de Khipu | Propuesta |
+| 31-10-2026 | **Organizaciones:** sus compras (y el paquete x del alta) van a la bolsa común; el administrador asigna desde ahí, también a sí mismo, y fija topes mensuales. Sus integrantes no compran: piden créditos | Propuesta (informe CU-19) |
+| 31-10-2026 | **Catálogo:** un servicio se ofrece solo si todos sus productos están activos; Nueva consulta y la API lo respetan | Propuesta |
+| 31-10-2026 | **Soporte:** cada persona ve sus incidencias; la prioridad la asigna soporte; la persona confirma el cierre de una resuelta. La gestión de incidencias por soporte queda para el objetivo 6 | Propuesta |
+| 31-10-2026 | **Estadísticas:** K1, K3, K4, K7, K8 y K9 se calculan con los registros de la plataforma; K2 (UptimeRobot), K5 y K6 (beta) se muestran como medidos fuera. K7 cuenta 24 h corridas por ahora | Propuesta |
 | 31-10-2026 | **Comparar períodos** se pide en Nueva consulta junto a Imágenes (o el informe completo), sin costo extra (Tabla 10); la escena anterior es la despejada más reciente de una ventana de 60 días que termina 1, 3 o 5 años antes, u otra fecha | Autor (recomendación aceptada) |
 | 31-10-2026 | La comparación muestra NDVI y color real lado a lado, con mapas sincronizados y una sola leyenda (CP-09); el NDVI medio y la pérdida o ganancia de vegetación se calculan solo en tierra | Propuesta |
 | 31-10-2026 | **Cambio de tipo de usuario** (normal ↔ avanzado) inmediato y sin costo, desde Créditos; el aviso de CP-04 enlaza ahí | Propuesta |

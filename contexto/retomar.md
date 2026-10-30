@@ -1,10 +1,10 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Último paso cerrado: 1.7, en `origin/main`.
+Última sesión: 31-10-2026. Último paso cerrado: 1.8, en `origin/main`.
 
 ## Dónde estamos
 
-**Objetivo 1 (frontend), pasos 1.0 a 1.7 terminados.** Sigue el **paso 1.8**.
+**Objetivo 1 (frontend), pasos 1.0 a 1.8 terminados.** Sigue el **paso 1.9**.
 
 | Paso | Estado |
 |---|---|
@@ -16,27 +16,24 @@
 | 1.5 Crear cuenta, pasarela simulada, retorno, ingresar, cerrar sesión | ✅ |
 | 1.6 Historial y créditos (saldo, movimientos, recarga, tipo de usuario) | ✅ |
 | 1.7 Comparar períodos (CP-09) | ✅ |
-| **1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas** | **Siguiente** |
-| 1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas) | Pendiente |
+| 1.8 Organización (CP-16), soporte, admin: catálogo (CP-11) y estadísticas | ✅ |
+| **1.9 Portada pública rehecha con design-taste-frontend (corrida de páginas)** | **Siguiente** |
 | 1.10 Revisión final: accesibilidad, rendimiento (mapa 192 KB), crítica visual | Pendiente |
 
-Pruebas al cierre: 105 unitarias (Vitest) y 31 de interfaz (Playwright) en verde; build sin errores;
+Pruebas al cierre: 123 unitarias (Vitest) y 38 de interfaz (Playwright) en verde; build sin errores;
 4 avisos de oxlint heredados del boceto.
 
-## Paso 1.8, lo que hay que hacer
+## Paso 1.9, lo que hay que hacer
 
-- `/organizacion` (CU-19, CP-16), solo `admin_org`: bolsa común (`organizacion.saldo_creditos`), compra de
-  paquetes para la bolsa, usuarios de la organización (normales y avanzados), asignar créditos y fijar
-  topes mensuales. CP-16: asignar 300 con tope de 200 → bolsa −300 y usuario +300; al llegar a 200 en el
-  mes, se bloquea. Hoy el administrador compra para su propio saldo: mover sus compras a la bolsa.
-- `/soporte` (CU-08, P3): reportar una incidencia (ligada a una consulta si corresponde), ver su estado
-  (abierta, en curso, resuelta, cerrada) y confirmar el cierre.
-- `/admin/catalogo` (CU-09, CP-11), solo `admin`: habilitar o deshabilitar productos, proveedor principal y
-  de respaldo, estado de proveedores y su circuito (3 fallos → 5 min bloqueado). Un usuario sin rol admin
-  no puede modificarlo (la interfaz ya lo oculta; el mock también debe rechazarlo).
-- `/admin/estadisticas` (CU-10; es lo primero que se recorta si hay atraso): K1, K3, K4, K8, K9 a partir de
-  las consultas del mock.
-- Con datos de ejemplo, cuentas extra de la organización de Rodrigo para poder asignarles créditos.
+- Rehacer `/` (y revisar `/faq` y `/politicas-de-uso`) con la **corrida de páginas** de design-taste-frontend
+  (`SKILL.md`, pasos 1 a 10): inventario del tema, argumento, dirección, idea, textos, construcción, revisión.
+  La skill usa scripts (`draw.mjs`, `inspect.mjs`, `assets.mjs`) que necesitan permiso del autor para
+  ejecutarse; si no, se trabaja leyendo sus bibliotecas y con capturas propias.
+- Debe decir qué es GeoClick!, para quién, cómo funciona (dibujar → elegir → resultado), precios en créditos
+  (Tabla 10, paquetes), cobertura (Chile continental, hasta 81 km²) y límites honestos (evaluación
+  preliminar, no pronósticos), con una acción principal: crear cuenta.
+- Mostrar el producto real: fragmentos de la propia interfaz (mapa con área, medidor, leyenda NDVI), no
+  imágenes de stock. Misma paleta y tipografía de la app.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
@@ -48,6 +45,7 @@ Pruebas al cierre: 105 unitarias (Vitest) y 31 de interfaz (Playwright) en verde
 - Pagos simulados con el mismo recorrido que Flow/Khipu; la cuenta nueva se activa al confirmar el pago.
 - Cambio a usuario avanzado inmediato y sin costo, desde Créditos.
 - Comparar períodos: casilla junto a Imágenes, sin costo extra; una sola leyenda para ambos mapas.
+- Organizaciones: compras a la bolsa común; el administrador asigna y fija topes; los integrantes no compran.
 - Dirección visual: taste-skill, modo app screens, estilo `framed-sheet` con la paleta turquesa del boceto.
 
 ## Cómo trabajar
@@ -58,13 +56,15 @@ Pruebas al cierre: 105 unitarias (Vitest) y 31 de interfaz (Playwright) en verde
 - Capturas: build + `npx vite preview --port 4173` y un script de Playwright con `channel: 'chrome'`
   fuera del repo (carpeta temporal de la sesión).
 - Para entrar a la app con datos de ejemplo: botones "Entrar como…" en `/ingresar` (clave `geoclick2026`).
+  Integrantes de la organización de Rodrigo: `daniela.paredes@…` y `tomas.ilabaca@consultoramaullin.example.cl`.
 
 ## Pendientes fuera del frontend (anotados para el objetivo 2 en adelante)
 
 - Tablas nuevas o campos: `orden_pago` (con `proposito`), estado de la cuenta, RUT único, parámetros de
   precio en la base, límite de Chile en PostGIS (`procesamiento/limites/chile_continental.py`).
-- Bolsa común de la organización (`organizacion.saldo_creditos`): hoy el administrador de organización
-  compra para su propio saldo; la bolsa y la asignación llegan en el paso 1.8.
+- Funciones SQL de saldo para asignar créditos (bolsa −N y persona +N en una transacción) y para el tope
+  mensual; `movimiento_credito` con `organizacion_id` para los movimientos de la bolsa.
+- Gestión de incidencias por soporte (clasificar P1–P4, responder, resolver): objetivo 6.
 - API: cotización con el número real de escenas; buscador de lugares vía Nominatim desde el servidor.
 - Confirmar condiciones de uso de los mapas base de Esri sin clave.
 - La carpeta `primera iteración/` ya está copiada en `web/` y fuera de git; se puede borrar.

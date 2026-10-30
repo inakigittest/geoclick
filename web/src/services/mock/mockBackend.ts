@@ -1,24 +1,33 @@
+import { unavailableServices } from '../../domain/catalog'
 import { spentInMonth } from '../../domain/credits'
 import { checkBalance, quoteRequest, validateRequest } from '../../domain/effort'
+import { computeKpis } from '../../domain/kpis'
 import { CREDIT_PACKAGES, SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
 import { validateSignUp } from '../../domain/signup'
-import type { CreditMovement, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId } from '../../domain/types'
+import type { CreditMovement, Member, OrganizationView, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId } from '../../domain/types'
 import { calculateAreaKm2, squareAround, toGeoJsonPolygon } from '../../utils/area'
 import {
   AuthError,
   QueryRejectedError,
+  RequestRejectedError,
   SignUpRejectedError,
+  type AdminApi,
   type AuthApi,
+  type CatalogApi,
   type CreditsApi,
   type EventsApi,
+  type OrganizationApi,
   type PaymentsApi,
   type QueriesApi,
   type SimulatedGatewayApi,
   type StorageApi,
+  type SupportApi,
 } from '../contracts'
 import { createLedger, createMockGateway, type Ledger } from './mockPayments'
+import { createMockCatalog } from './mockCatalog'
 import { createMockProcessing, type ProcessingTiming } from './mockProcessing'
+import { createMockSupport } from './mockSupport'
 
 export interface SampleAccount {
   role: Role
@@ -40,6 +49,10 @@ export interface Backend {
   queries: QueriesApi
   events: EventsApi
   storage: StorageApi
+  organization: OrganizationApi
+  catalog: CatalogApi
+  support: SupportApi
+  admin: AdminApi
   /** Present only while payments are simulated. */
   simulatedGateway?: SimulatedGatewayApi
   /** Mock data only: the sample accounts and the password they share. */
@@ -70,6 +83,7 @@ interface PastQuery {
 interface SampleAccountSeed {
   description: string
   profile: StoredProfile
+  organizationId?: string
   /** Purchases and assignments; consumption comes from the history. */
   credits: CreditMovement[]
   history: PastQuery[]
@@ -119,6 +133,7 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
       organizationName: 'Consultora Maullín SpA',
       monthlyCap: 200,
     },
+    organizationId: 'org-maullin',
     credits: [{ id: 'mov-r1', type: 'asignacion', credits: 300, createdAt: '2026-10-01T09:00:00-03:00' }],
     history: [
       {
@@ -155,6 +170,59 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
   },
 }
 
+const MAULLIN = { id: 'org-maullin', name: 'Consultora Maullín SpA', rut: '76.354.912-7' }
+
+/** The rest of Rodrigo's organisation: people he assigns credits to. They sign in with the sample password. */
+const ORGANIZATION_MEMBERS: SampleAccountSeed[] = [
+  {
+    description: 'Integrante de una organización, usuario normal',
+    profile: {
+      id: 'perfil-daniela',
+      name: 'Daniela Paredes',
+      email: 'daniela.paredes@consultoramaullin.example.cl',
+      accountType: 'organizacion',
+      userType: 'normal',
+      role: 'usuario',
+      organizationName: MAULLIN.name,
+      monthlyCap: 100,
+    },
+    organizationId: MAULLIN.id,
+    credits: [{ id: 'mov-d1', type: 'asignacion', credits: 150, createdAt: '2026-10-01T09:05:00-03:00' }],
+    history: [
+      {
+        id: 'q-0013',
+        center: { lat: -39.8142, lng: -73.2459 },
+        halfSideKm: 1.2,
+        services: ['CLIMA'],
+        period: { dateFrom: '2025-10-14', dateTo: '2026-10-13' },
+        createdAt: '2026-10-15T09:10:00-03:00',
+      },
+    ],
+  },
+  {
+    description: 'Integrante de una organización, usuario avanzado',
+    profile: {
+      id: 'perfil-tomas',
+      name: 'Tomás Ilabaca',
+      email: 'tomas.ilabaca@consultoramaullin.example.cl',
+      accountType: 'organizacion',
+      userType: 'avanzado',
+      role: 'usuario',
+      organizationName: MAULLIN.name,
+    },
+    organizationId: MAULLIN.id,
+    credits: [],
+    history: [],
+  },
+]
+
+/** The pool: a 10x package bought for the organisation, then assigned to two people. */
+const MAULLIN_POOL: CreditMovement[] = [
+  { id: 'mov-o1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0003', createdAt: '2026-09-30T16:00:00-03:00' },
+  { id: 'mov-o2', type: 'asignacion', credits: -300, profileId: 'perfil-rodrigo', createdAt: '2026-10-01T09:00:00-03:00' },
+  { id: 'mov-o3', type: 'asignacion', credits: -150, profileId: 'perfil-daniela', createdAt: '2026-10-01T09:05:00-03:00' },
+]
+
 /** A past query as the API would return it, finished and charged, with its `consumo` movement. */
 function pastQuery(past: PastQuery, products: (tasks: TaskId[]) => ProductResult[]): { query: Query; movement: CreditMovement } {
   const vertices = squareAround(past.center, past.halfSideKm)
@@ -171,7 +239,8 @@ function pastQuery(past: PastQuery, products: (tasks: TaskId[]) => ProductResult
       chargedCredits: quote.totalCredits,
       products: products(quote.lines.map((line) => line.task)).map((product) => ({ ...product, status: 'listo' as const })),
       createdAt: past.createdAt,
-      finishedAt: new Date(Date.parse(past.createdAt) + 6 * 60_000).toISOString(),
+      // Quick products answer in seconds; historical ones take minutes (K1, K9).
+      finishedAt: new Date(Date.parse(past.createdAt) + (quote.groups.includes('historica') ? 6 * 60_000 : 12_000)).toISOString(),
     },
     movement: { id: `mov-${past.id}`, type: 'consumo', credits: -quote.totalCredits, queryId: past.id, createdAt: past.createdAt },
   }
@@ -182,7 +251,15 @@ interface Account {
   password: string
   /** Pending until the gateway confirms package x (P1). */
   status: 'pendiente_pago' | 'activa'
-  rut?: string
+  organizationId?: string
+  ledger: Ledger
+}
+
+/** `organizacion`: its pool is a ledger of its own. */
+interface Organization {
+  id: string
+  name: string
+  rut: string
   ledger: Ledger
 }
 
@@ -226,11 +303,12 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   const outbox: SentEmail[] = []
   const queryOwners = new Map<string, string>()
   const processing = createMockProcessing({ timing })
-  for (const seed of Object.values(SAMPLE_ACCOUNTS)) {
+  const organizations = new Map<string, Organization>([[MAULLIN.id, { ...MAULLIN, ledger: createLedger(MAULLIN_POOL) }]])
+  for (const seed of [...Object.values(SAMPLE_ACCOUNTS), ...ORGANIZATION_MEMBERS]) {
     const past = seed.history.map((item) => pastQuery(item, processing.initialProducts))
     const movements = [...seed.credits, ...past.map((item) => item.movement)].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     const ledger = createLedger(movements)
-    accounts.set(seed.profile.email, { profile: seed.profile, password: SAMPLE_PASSWORD, status: 'activa', ledger })
+    accounts.set(seed.profile.email, { profile: seed.profile, password: SAMPLE_PASSWORD, status: 'activa', organizationId: seed.organizationId, ledger })
     for (const { query } of past) {
       queryOwners.set(query.id, seed.profile.id)
       processing.restore(query, { ledger })
@@ -238,6 +316,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   }
   let querySequence = 20
   let accountSequence = 0
+  let organizationSequence = 0
 
   const initialEmail = signedInAs === undefined ? readStoredSession() : signedInAs && SAMPLE_ACCOUNTS[signedInAs].profile.email
   let session: Account | null = (initialEmail && accounts.get(initialEmail)) || null
@@ -254,6 +333,16 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     return session
   }
 
+  /** The interface hides what a role cannot do; this is the barrier behind it (RLS, CP-11). */
+  function requireRole(role: Role): Account {
+    const account = requireSession()
+    if (account.profile.role !== role) throw new AuthError('sin_permiso')
+    return account
+  }
+
+  const catalog = createMockCatalog({ wait, requireAdmin: () => requireRole('admin') })
+  const support = createMockSupport({ wait, currentProfileId: () => requireSession().profile.id })
+
   function profileOf(account: Account): Profile {
     return { ...account.profile, creditsThisMonth: spentInMonth(account.ledger.list(), new Date()) }
   }
@@ -261,9 +350,18 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   const gateway = createMockGateway({
     // The gateway's confirmation (webhook): credits and the `compra` movement together.
     onPaid(order, ownerId) {
-      const account = [...accounts.values()].find((candidate) => candidate.profile.id === ownerId)!
-      account.ledger.record({ type: 'compra', credits: order.credits, packageId: order.packageId, paymentReference: order.id })
-      if (order.purpose === 'alta' && account.status === 'pendiente_pago') {
+      const purchase = { type: 'compra' as const, credits: order.credits, packageId: order.packageId, paymentReference: order.id }
+      let account: Account | undefined
+      if (ownerId.startsWith('org:')) {
+        // An organisation's purchase goes to its pool (CU-19); its sign-up activates its administrator.
+        const organizationId = ownerId.slice(4)
+        organizations.get(organizationId)!.ledger.record(purchase)
+        account = [...accounts.values()].find((candidate) => candidate.organizationId === organizationId && candidate.status === 'pendiente_pago')
+      } else {
+        account = [...accounts.values()].find((candidate) => candidate.profile.id === ownerId)!
+        account.ledger.record(purchase)
+      }
+      if (account && order.purpose === 'alta' && account.status === 'pendiente_pago') {
         // P1 step 4: activate the account, welcome e-mail, open the session.
         account.status = 'activa'
         outbox.push({ to: account.profile.email, subject: 'Bienvenida a GeoClick!', sentAt: new Date().toISOString() })
@@ -295,10 +393,18 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       const existing = accounts.get(email)
       if (existing?.status === 'activa') issues.push({ field: 'email', message: 'Ya hay una cuenta con este correo. Ingresa con él.' })
       const rut = input.rut ? normalizeRut(input.rut) : null
-      if (rut && [...accounts.values()].some((account) => account.rut === rut && account.status === 'activa')) {
+      const activeOrganizations = new Set([...accounts.values()].filter((a) => a.status === 'activa').map((a) => a.organizationId))
+      if (rut && [...organizations.values()].some((org) => org.rut === rut && activeOrganizations.has(org.id))) {
         issues.push({ field: 'rut', message: 'Ya hay una organización con este RUT.' })
       }
       if (issues.length > 0) throw new SignUpRejectedError(issues)
+
+      // An organisation is created with its administrator; its pool starts empty.
+      let organization: Organization | undefined
+      if (input.accountType === 'organizacion') {
+        organization = { id: `org-nueva-${++organizationSequence}`, name: input.organizationName!.trim(), rut: rut!, ledger: createLedger() }
+        organizations.set(organization.id, organization)
+      }
 
       // A visitor who abandoned a payment starts over with a fresh pending account.
       const account: Account = {
@@ -314,7 +420,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
         },
         password: input.password,
         status: 'pendiente_pago',
-        rut: rut ?? undefined,
+        organizationId: organization?.id,
         ledger: createLedger(),
       }
       accounts.set(email, account)
@@ -322,7 +428,8 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       const order = gateway.createOrder({
         packageId: SIGNUP_PACKAGE_ID,
         accountType: input.accountType,
-        ownerId: account.profile.id,
+        // Package x of an organisation fills its pool.
+        ownerId: organization ? `org:${organization.id}` : account.profile.id,
         purpose: 'alta',
       })
       return { order }
@@ -398,7 +505,12 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       // Loaded on demand so the Chile boundary stays out of the main bundle.
       const { validateArea, chileLand } = await import('../../domain/areaValidation')
       const areaCheck = validateArea(area, profile.userType)
-      const issues = [...areaCheck.issues, ...validateRequest({ ...request, areaKm2: areaCheck.areaKm2 }, profile.userType)]
+      const closed = unavailableServices(catalog.products()).filter((service) => request.services.includes(service))
+      const issues = [
+        ...areaCheck.issues,
+        ...validateRequest({ ...request, areaKm2: areaCheck.areaKm2 }, profile.userType),
+        ...closed.map((service) => ({ code: 'servicio_no_disponible' as const, service })),
+      ]
       if (issues.length > 0) throw new QueryRejectedError({ reason: 'solicitud_invalida', issues })
 
       const quote = quoteRequest({ ...request, areaKm2: areaCheck.areaKm2 })
@@ -461,6 +573,84 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     },
   }
 
+  function organizationOf(account: Account): Organization {
+    return organizations.get(account.organizationId!)!
+  }
+
+  function viewOf(organization: Organization): OrganizationView {
+    const members: Member[] = [...accounts.values()]
+      .filter((account) => account.organizationId === organization.id && account.status === 'activa')
+      .map((account) => ({
+        id: account.profile.id,
+        name: account.profile.name,
+        email: account.profile.email,
+        userType: account.profile.userType,
+        role: account.profile.role,
+        monthlyCap: account.profile.monthlyCap ?? null,
+        creditsThisMonth: spentInMonth(account.ledger.list(), new Date()),
+        balance: account.ledger.balance(),
+      }))
+    return {
+      id: organization.id,
+      name: organization.name,
+      rut: organization.rut,
+      poolCredits: organization.ledger.balance(),
+      members,
+      movements: organization.ledger.list(),
+    }
+  }
+
+  function memberOf(organization: Organization, memberId: string): Account {
+    const member = [...accounts.values()].find((a) => a.profile.id === memberId && a.organizationId === organization.id)
+    if (!member) throw new RequestRejectedError('Esa persona no es parte de tu organización.')
+    return member
+  }
+
+  const organization: OrganizationApi = {
+    async get() {
+      await wait()
+      return viewOf(organizationOf(requireRole('admin_org')))
+    },
+    async assign(memberId, amount) {
+      await wait()
+      const org = organizationOf(requireRole('admin_org'))
+      const member = memberOf(org, memberId)
+      if (!Number.isInteger(amount) || amount <= 0) throw new RequestRejectedError('Asigna un número entero de créditos, mayor que cero.')
+      if (amount > org.ledger.balance()) throw new RequestRejectedError(`La bolsa tiene ${org.ledger.balance()} créditos; no alcanza para asignar ${amount}.`)
+      // Pool and member move together, as one SQL function will do (contexto §5).
+      org.ledger.record({ type: 'asignacion', credits: -amount, profileId: memberId })
+      member.ledger.record({ type: 'asignacion', credits: amount })
+      return viewOf(org)
+    },
+    async setMonthlyCap(memberId, cap) {
+      await wait()
+      const org = organizationOf(requireRole('admin_org'))
+      const member = memberOf(org, memberId)
+      if (cap !== null && (!Number.isInteger(cap) || cap < 0)) throw new RequestRejectedError('El tope es un número entero de créditos.')
+      member.profile = { ...member.profile, monthlyCap: cap ?? undefined }
+      return viewOf(org)
+    },
+    async buyForPool(packageId) {
+      await wait()
+      const org = organizationOf(requireRole('admin_org'))
+      return gateway.createOrder({ packageId, accountType: 'organizacion', ownerId: `org:${org.id}`, purpose: 'recarga' })
+    },
+  }
+
+  const admin: AdminApi = {
+    async stats() {
+      await wait()
+      requireRole('admin')
+      const all = processing.list()
+      return {
+        queries: all.length,
+        accounts: [...accounts.values()].filter((account) => account.status === 'activa').length,
+        creditsCharged: all.reduce((sum, query) => sum + (query.chargedCredits ?? 0), 0),
+        kpis: computeKpis(all, support.all(), new Date()),
+      }
+    },
+  }
+
   return {
     auth,
     credits,
@@ -468,6 +658,10 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     queries,
     events,
     storage,
+    organization,
+    catalog: catalog.api,
+    support: support.api,
+    admin,
     simulatedGateway,
     samples: {
       password: SAMPLE_PASSWORD,

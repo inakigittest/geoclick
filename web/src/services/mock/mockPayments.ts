@@ -36,6 +36,7 @@ export function createLedger(initial: CreditMovement[] = [], now: () => Date = (
 interface NewOrder {
   packageId: string
   accountType: AccountType
+  /** The account, or the organisation (`org:<id>`) whose pool receives the credits. */
   ownerId: string
   purpose: PaymentOrder['purpose']
 }
@@ -75,6 +76,7 @@ export function createMockGateway({ onPaid, now = () => new Date() }: GatewayOpt
       const order: PaymentOrder = {
         id,
         purpose,
+        beneficiary: ownerId.startsWith('org:') ? 'organizacion' : 'cuenta',
         packageId: pkg.id,
         credits: pkg.credits,
         amountClp: pkg.priceClp,

@@ -11,7 +11,7 @@ import {
   SERVICES,
   TASKS,
 } from './pricing'
-import type { IsoDate, QueryGroup, QueryRequest, Quote, QuoteLine, TaskId, UserType } from './types'
+import type { IsoDate, QueryGroup, QueryRequest, Quote, QuoteLine, ServiceCode, TaskId, UserType } from './types'
 
 const MS_PER_DAY = 86_400_000
 const DAYS_PER_YEAR = 365.25
@@ -64,6 +64,8 @@ export type RequestIssue =
   | { code: 'periodo_corto'; minYears: number }
   | { code: 'comparacion_sin_imagenes' }
   | { code: 'comparacion_invalida' }
+  /** Set by the API when the catalog has a product of the service switched off (CU-09). */
+  | { code: 'servicio_no_disponible'; service: ServiceCode }
 
 /**
  * Checks what the client can know before asking the API (CU-11). Whether the

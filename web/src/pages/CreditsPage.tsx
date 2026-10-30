@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Button } from '../components/ui/Button'
+import { Link } from 'react-router-dom'
+import { PackagePicker } from '../components/credits/PackagePicker'
+import { Button, LinkButton } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/LoadingState'
 import { spentInMonth, withRunningBalance, type MovementRow } from '../domain/credits'
 import { AREA_LIMIT_KM2, CREDIT_PACKAGES, DOUBLE_PRICE_ABOVE_KM2 } from '../domain/pricing'
-import type { CreditMovement, CreditPackage } from '../domain/types'
+import type { CreditMovement } from '../domain/types'
 import { useSession } from '../hooks/useSession'
 import { formatDate } from '../utils/dates'
-import { formatClp, formatCredits, formatInteger } from '../utils/format'
+import { formatCredits, formatInteger } from '../utils/format'
 
 const MOVEMENT_LABELS: Record<CreditMovement['type'], string> = {
   compra: 'Compra',
@@ -35,33 +36,10 @@ function MovementDetail({ movement }: { movement: MovementRow }) {
   return null
 }
 
-function PackageRow({ pkg, busy, onBuy }: { pkg: CreditPackage; busy: boolean; onBuy: () => void }) {
-  return (
-    <li className="flex items-center justify-between gap-4 py-3">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-ink">{pkg.name}</p>
-        <p className="num text-[13px] text-muted">
-          {formatCredits(pkg.credits)}
-          {pkg.monthly ? ' al mes' : ''} · {formatClp(Math.round(pkg.priceClp / pkg.credits))} por crédito
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <span className="num text-sm text-ink">{formatClp(pkg.priceClp)}</span>
-        <Button variant="secondary" disabled={busy} onClick={onBuy} aria-label={`Comprar ${pkg.name} por ${formatClp(pkg.priceClp)}`}>
-          Comprar
-        </Button>
-      </div>
-    </li>
-  )
-}
-
 /** CU-15 and CU-16: the balance, where it came from and went, and how to top it up. */
 export function CreditsPage() {
   const { backend, profile, balance, refresh } = useSession()
-  const navigate = useNavigate()
   const [movements, setMovements] = useState<CreditMovement[] | null>(null)
-  const [buying, setBuying] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [changingType, setChangingType] = useState(false)
 
   useEffect(() => {
@@ -71,20 +49,6 @@ export function CreditsPage() {
       cancelled = true
     }
   }, [backend, balance])
-
-  async function buy(pkg: CreditPackage) {
-    setBuying(pkg.id)
-    setError(null)
-    try {
-      const order = await backend.payments.createOrder(pkg.id)
-      // The simulator lives in the app; a real gateway is another site.
-      if (order.paymentUrl.startsWith('/')) navigate(order.paymentUrl)
-      else window.location.assign(order.paymentUrl)
-    } catch {
-      setError('No se pudo abrir el pago. Intenta de nuevo en un momento.')
-      setBuying(null)
-    }
-  }
 
   async function switchUserType() {
     if (!profile) return
@@ -98,8 +62,6 @@ export function CreditsPage() {
 
   const rows = movements ? withRunningBalance(movements) : null
   const spent = movements ? spentInMonth(movements, new Date()) : null
-  const packages = CREDIT_PACKAGES.filter((pkg) => !pkg.monthly)
-  const plans = CREDIT_PACKAGES.filter((pkg) => pkg.monthly)
   const advanced = profile.userType === 'avanzado'
 
   return (
@@ -181,31 +143,30 @@ export function CreditsPage() {
         </section>
 
         <div className="flex flex-col gap-8">
-          <section aria-labelledby="recargar-titulo" className="flex flex-col gap-1">
-            <h2 id="recargar-titulo" className="text-base font-medium text-ink">
-              Recargar
-            </h2>
-            <p className="text-[13px] text-muted">
-              Pago con {profile.accountType === 'organizacion' ? 'Khipu (transferencia)' : 'Flow (tarjeta)'}; los créditos se cargan al
-              confirmarse el pago.
-            </p>
-            <ul className="divide-y divide-rule">
-              {packages.map((pkg) => (
-                <PackageRow key={pkg.id} pkg={pkg} busy={buying !== null} onBuy={() => buy(pkg)} />
-              ))}
-            </ul>
-            <h3 className="mt-4 text-sm text-muted">Planes académicos, mensuales</h3>
-            <ul className="divide-y divide-rule">
-              {plans.map((pkg) => (
-                <PackageRow key={pkg.id} pkg={pkg} busy={buying !== null} onBuy={() => buy(pkg)} />
-              ))}
-            </ul>
-            {error && (
-              <p role="alert" className="mt-2 text-sm text-negative">
-                {error}
+          {profile.role === 'admin_org' ? (
+            <section className="flex flex-col gap-3 rounded-lg border border-line p-5">
+              <h2 className="text-base font-medium text-ink">Recargar</h2>
+              <p className="text-sm text-ink">
+                Tu organización compra créditos para su bolsa común y desde ahí los asigna a cada persona, también a ti.
               </p>
-            )}
-          </section>
+              <LinkButton to="/organizacion" variant="secondary" className="self-start">
+                Ir a la organización
+              </LinkButton>
+            </section>
+          ) : profile.organizationName ? (
+            <section className="flex flex-col gap-2 rounded-lg border border-line p-5">
+              <h2 className="text-base font-medium text-ink">Recargar</h2>
+              <p className="text-sm text-ink">
+                Tus créditos los asigna quien administra {profile.organizationName}. Pídele más si los necesitas.
+              </p>
+            </section>
+          ) : (
+            <PackagePicker
+              title="Recargar"
+              note="Pago con Flow (tarjeta); los créditos se cargan al confirmarse el pago."
+              createOrder={(packageId) => backend.payments.createOrder(packageId)}
+            />
+          )}
 
           <section id="tipo-usuario" aria-labelledby="tipo-titulo" className="flex flex-col gap-3 rounded-lg border border-line p-5">
             <h2 id="tipo-titulo" className="text-base font-medium text-ink">

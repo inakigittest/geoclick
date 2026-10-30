@@ -2,7 +2,21 @@ import type { Polygon } from 'geojson'
 import type { AreaIssue } from '../domain/areaValidation'
 import type { BalanceCheck, RequestIssue } from '../domain/effort'
 import type { SignUpInput, SignUpIssue } from '../domain/signup'
-import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile, Query, QueryRequest, UserType } from '../domain/types'
+import type {
+  CatalogProduct,
+  CreditMovement,
+  CreditPackage,
+  Incident,
+  OrganizationView,
+  PaymentOrder,
+  PlatformStats,
+  ProductCode,
+  Profile,
+  Provider,
+  Query,
+  QueryRequest,
+  UserType,
+} from '../domain/types'
 
 /**
  * What the screens depend on. The mock implementations live in `mock/` and the
@@ -12,7 +26,8 @@ import type { CreditMovement, CreditPackage, PaymentOrder, ProductCode, Profile,
  * IConsultaAPI so the gateway can change on its own.
  */
 
-export type AuthFailure = 'credenciales_invalidas' | 'cuenta_pendiente' | 'sin_sesion'
+/** `sin_permiso`: signed in, but the role may not do this (CP-11); the real barrier is RLS. */
+export type AuthFailure = 'credenciales_invalidas' | 'cuenta_pendiente' | 'sin_sesion' | 'sin_permiso'
 
 export class AuthError extends Error {
   readonly reason: AuthFailure
@@ -121,4 +136,38 @@ export type SimulatedOutcome = 'aprobar' | 'rechazar'
  */
 export interface SimulatedGatewayApi {
   resolve(orderId: string, outcome: SimulatedOutcome): Promise<PaymentOrder>
+}
+
+/** A request the API turned down for a reason the person can fix, in words. */
+export class RequestRejectedError extends Error {}
+
+/** CU-19, for the organisation's administrator only. */
+export interface OrganizationApi {
+  get(): Promise<OrganizationView>
+  /** CP-16: moves credits from the pool to a member, in one transaction. */
+  assign(memberId: string, credits: number): Promise<OrganizationView>
+  /** null removes the cap. */
+  setMonthlyCap(memberId: string, cap: number | null): Promise<OrganizationView>
+  /** A purchase for the pool, through the same gateway as any top-up. */
+  buyForPool(packageId: string): Promise<PaymentOrder>
+}
+
+/** CU-09. Everyone reads it (the query form needs it); only `admin` changes it (CP-11). */
+export interface CatalogApi {
+  list(): Promise<{ products: CatalogProduct[]; providers: Provider[] }>
+  setProductActive(code: ProductCode, active: boolean): Promise<CatalogProduct>
+  setBackupProvider(code: ProductCode, providerId: string | null): Promise<CatalogProduct>
+}
+
+/** CU-08 and P3, from the person's side. */
+export interface SupportApi {
+  list(): Promise<Incident[]>
+  report(input: { description: string; queryId: string | null }): Promise<Incident>
+  /** The person confirms a resolved incident is closed. */
+  confirmClosure(id: string): Promise<Incident>
+}
+
+/** CU-10, for `admin` only. */
+export interface AdminApi {
+  stats(): Promise<PlatformStats>
 }

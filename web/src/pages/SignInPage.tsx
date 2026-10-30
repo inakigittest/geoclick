@@ -14,6 +14,7 @@ const MESSAGES = {
   credenciales_invalidas: 'Correo o contraseña incorrectos.',
   cuenta_pendiente: 'Tu cuenta aún no está activa: falta confirmar el pago del paquete x. Crea la cuenta de nuevo para pagarlo.',
   sin_sesion: 'No se pudo abrir la sesión. Intenta de nuevo.',
+  sin_permiso: 'Tu cuenta no tiene permiso para esto.',
 }
 
 /** CU-02. A wrong password gives an error and no session (CP-02). */

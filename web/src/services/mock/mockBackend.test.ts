@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SignUpInput } from '../../domain/signup'
 import { squareAround, toGeoJsonPolygon } from '../../utils/area'
-import { AuthError, SignUpRejectedError } from '../contracts'
+import { AuthError, RequestRejectedError, SignUpRejectedError } from '../contracts'
 import { createMockServer, SAMPLE_PASSWORD } from './mockBackend'
 
 const server = (signedInAs: 'usuario' | 'admin_org' | 'admin' | null = null) => createMockServer({ latencyMs: 0, signedInAs })
@@ -139,5 +139,103 @@ describe('user type (CU-12)', () => {
     const backend = server('usuario')
     expect(await backend.auth.setUserType('avanzado')).toMatchObject({ userType: 'avanzado' })
     expect(await backend.auth.getProfile()).toMatchObject({ userType: 'avanzado' })
+  })
+})
+
+describe('organisation (CU-19)', () => {
+  it('CP-16: assigning 300 with a cap of 200 moves the credits and blocks at the cap', async () => {
+    const backend = server('admin_org')
+    const before = await backend.organization.get()
+    const tomas = before.members.find((m) => m.name === 'Tomás Ilabaca')!
+
+    await backend.organization.setMonthlyCap(tomas.id, 200)
+    const after = await backend.organization.assign(tomas.id, 300)
+    expect(after.poolCredits).toBe(before.poolCredits - 300)
+    expect(after.members.find((m) => m.id === tomas.id)).toMatchObject({ balance: 300, monthlyCap: 200 })
+
+    // Tomás spends 160, then a 60-credit query would pass the cap of 200.
+    await backend.auth.signIn('tomas.ilabaca@consultoramaullin.example.cl', SAMPLE_PASSWORD)
+    const area = toGeoJsonPolygon(squareAround({ lat: -33.44, lng: -70.63 }, 3.9))
+    const period = { dateFrom: '2018-10-31', dateTo: '2026-10-30' }
+    await backend.queries.createQuery({ area, request: { areaKm2: 60, ...period, services: ['INFORME'] } })
+    await expect(backend.queries.createQuery({ area, request: { areaKm2: 60, ...period, services: ['IMAGENES'] } })).rejects.toMatchObject({
+      rejection: { reason: 'saldo', check: { reason: 'tope_mensual', remainingThisMonth: 40 } },
+    })
+  })
+
+  it('cannot assign more than the pool holds', async () => {
+    const backend = server('admin_org')
+    const { poolCredits, members } = await backend.organization.get()
+    await expect(backend.organization.assign(members[0].id, poolCredits + 1)).rejects.toBeInstanceOf(RequestRejectedError)
+  })
+
+  it('a purchase for the pool lands in the pool, not in the administrator’s balance', async () => {
+    const backend = server('admin_org')
+    const { poolCredits } = await backend.organization.get()
+    const balance = await backend.credits.getBalance()
+    const order = await backend.organization.buyForPool('10x')
+    expect(order).toMatchObject({ beneficiary: 'organizacion', gateway: 'khipu' })
+    await backend.simulatedGateway!.resolve(order.id, 'aprobar')
+    expect((await backend.organization.get()).poolCredits).toBe(poolCredits + 1_000)
+    expect(await backend.credits.getBalance()).toBe(balance)
+  })
+
+  it('is for the organisation’s administrator only', async () => {
+    await expect(server('usuario').organization.get()).rejects.toEqual(new AuthError('sin_permiso'))
+  })
+
+  it('an organisation’s package x fills its pool', async () => {
+    const backend = server()
+    const { order } = await backend.auth.signUp({
+      ...PERSON,
+      accountType: 'organizacion',
+      organizationName: 'Municipalidad de Ejemplo',
+      rut: '76.123.456-0',
+    })
+    await backend.simulatedGateway!.resolve(order.id, 'aprobar')
+    expect((await backend.organization.get()).poolCredits).toBe(100)
+  })
+})
+
+describe('catalog (CU-09)', () => {
+  it('CP-11: someone without the admin role cannot change it', async () => {
+    await expect(server('usuario').catalog.setProductActive('NDVI', false)).rejects.toEqual(new AuthError('sin_permiso'))
+    await expect(server('admin_org').catalog.setBackupProvider('DEM', null)).rejects.toEqual(new AuthError('sin_permiso'))
+  })
+
+  it('a product switched off takes its service out of new queries', async () => {
+    const backend = server('admin')
+    await backend.catalog.setProductActive('NDVI', false)
+    const area = toGeoJsonPolygon(squareAround({ lat: -33.44, lng: -70.63 }, 1))
+    const attempt = backend.queries.createQuery({ area, request: { areaKm2: 4, dateFrom: '2025-10-31', dateTo: '2026-10-30', services: ['IMAGENES'] } })
+    await expect(attempt).rejects.toMatchObject({
+      rejection: { reason: 'solicitud_invalida', issues: [{ code: 'servicio_no_disponible', service: 'IMAGENES' }] },
+    })
+  })
+})
+
+describe('support (CU-08)', () => {
+  it('reports an incident and confirms the closure of a resolved one', async () => {
+    const backend = server('usuario')
+    const reported = await backend.support.report({ description: 'El PDF de q-0011 no descarga.', queryId: 'q-0011' })
+    expect(reported).toMatchObject({ status: 'abierta', priority: null, origin: 'usuario' })
+
+    const resolved = (await backend.support.list()).find((i) => i.status === 'resuelta')!
+    expect((await backend.support.confirmClosure(resolved.id)).status).toBe('cerrada')
+    await expect(backend.support.confirmClosure(reported.id)).rejects.toBeInstanceOf(RequestRejectedError)
+  })
+
+  it('each person sees only their incidents', async () => {
+    expect(await server('admin').support.list()).toEqual([])
+  })
+})
+
+describe('statistics (CU-10)', () => {
+  it('measures the KPIs from the queries, for admin only', async () => {
+    const stats = await server('admin').admin.stats()
+    expect(stats.queries).toBe(5)
+    expect(stats.kpis.find((k) => k.id === 'K1')).toMatchObject({ met: true })
+    expect(stats.kpis.find((k) => k.id === 'K9')).toMatchObject({ value: '6 min', met: true })
+    await expect(server('usuario').admin.stats()).rejects.toEqual(new AuthError('sin_permiso'))
   })
 })

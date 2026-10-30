@@ -58,11 +58,21 @@ export function PaymentReturnPage() {
     title = 'Tu cuenta está activa'
     body = (
       <>
-        Cargamos {formatCredits(order.credits)} con el paquete x.
+        Cargamos {formatCredits(order.credits)} con el paquete x
+        {order.beneficiary === 'organizacion' ? ' en la bolsa de tu organización; desde ahí los asignas a cada persona' : ''}.
         {welcomed && profile && ` Te enviamos un correo de bienvenida a ${profile.email}.`}
       </>
     )
-    action = <LinkButton to="/consultar">Hacer tu primera consulta</LinkButton>
+    action =
+      order.beneficiary === 'organizacion' ? (
+        <LinkButton to="/organizacion">Asignar créditos</LinkButton>
+      ) : (
+        <LinkButton to="/consultar">Hacer tu primera consulta</LinkButton>
+      )
+  } else if (order.status === 'pagada' && order.beneficiary === 'organizacion') {
+    title = 'Pago recibido'
+    body = `Cargamos ${formatCredits(order.credits)} en la bolsa de tu organización.`
+    action = <LinkButton to="/organizacion">Asignar créditos</LinkButton>
   } else if (order.status === 'pagada') {
     title = 'Pago recibido'
     body = `Cargamos ${formatCredits(order.credits)}.${balance !== null ? ` Tu saldo es de ${formatCredits(balance)}.` : ''}`
@@ -85,7 +95,8 @@ export function PaymentReturnPage() {
       order.purpose === 'alta'
         ? 'No se cargaron créditos y la cuenta no se activó. Puedes intentarlo de nuevo.'
         : 'No se cargaron créditos. Puedes intentarlo de nuevo.'
-    action = <LinkButton to={order.purpose === 'alta' ? '/crear-cuenta' : '/creditos'}>Intentar de nuevo</LinkButton>
+    const retry = order.purpose === 'alta' ? '/crear-cuenta' : order.beneficiary === 'organizacion' ? '/organizacion' : '/creditos'
+    action = <LinkButton to={retry}>Intentar de nuevo</LinkButton>
   }
 
   return (

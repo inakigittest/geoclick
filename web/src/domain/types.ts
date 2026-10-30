@@ -220,6 +220,8 @@ export interface CreditMovement {
   packageId?: string
   queryId?: string
   paymentReference?: string
+  /** On an organisation's pool: the member an assignment went to. */
+  profileId?: string
   createdAt: string
 }
 
@@ -239,6 +241,8 @@ export interface PaymentOrder {
   id: string
   /** `alta`: the package x that activates a new account (P1); `recarga`: a top-up (CU-15). */
   purpose: 'alta' | 'recarga'
+  /** Whose credits grow: the account's own, or its organisation's pool (CU-19). */
+  beneficiary: 'cuenta' | 'organizacion'
   packageId: string
   credits: number
   amountClp: number
@@ -249,4 +253,95 @@ export interface PaymentOrder {
   paymentUrl: string
   createdAt: string
   expiresAt: string
+}
+
+// --- Organisations (CU-19) -------------------------------------------------
+
+/** A person in an organisation, as its administrator sees them. */
+export interface Member {
+  id: string
+  name: string
+  email: string
+  userType: UserType
+  role: Role
+  /** Credits the member may spend per month; null means no cap. */
+  monthlyCap: number | null
+  creditsThisMonth: number
+  balance: number
+}
+
+/** `organizacion` with its members and the movements of its pool. */
+export interface OrganizationView {
+  id: string
+  name: string
+  rut: string
+  /** `organizacion.saldo_creditos`: bought, not yet assigned. */
+  poolCredits: number
+  members: Member[]
+  movements: CreditMovement[]
+}
+
+// --- Catalog (CU-09) --------------------------------------------------------
+
+export type ProviderStatus = 'operativo' | 'degradado' | 'no_disponible'
+
+/** `proveedor`, with its circuit breaker (Tabla 33). */
+export interface Provider {
+  id: string
+  name: string
+  status: ProviderStatus
+  consecutiveFailures: number
+  /** While set and in the future, the provider is skipped. */
+  blockedUntil: string | null
+}
+
+/** `producto`: who supplies it, who backs it up, and whether it is offered. */
+export interface CatalogProduct {
+  code: ProductCode
+  providerId: string
+  backupProviderId: string | null
+  active: boolean
+}
+
+// --- Support (CU-08, P3) ----------------------------------------------------
+
+export type IncidentStatus = 'abierta' | 'en_curso' | 'resuelta' | 'cerrada'
+export type IncidentPriority = 'P1' | 'P2' | 'P3' | 'P4'
+
+/** `incidencia`. */
+export interface Incident {
+  id: string
+  queryId: string | null
+  origin: 'usuario' | 'monitoreo'
+  /** Set by support when it classifies the incident. */
+  priority: IncidentPriority | null
+  status: IncidentStatus
+  description: string
+  /** What support answered. */
+  response: string | null
+  createdAt: string
+  respondedAt: string | null
+  closedAt: string | null
+}
+
+// --- Platform statistics (CU-10) --------------------------------------------
+
+export type KpiId = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'K7' | 'K8' | 'K9'
+
+export interface KpiResult {
+  id: KpiId
+  label: string
+  /** The measured value in words, or a dash when there is nothing to measure yet. */
+  value: string
+  target: string
+  /** null when the KPI is measured outside the platform or has no data yet. */
+  met: boolean | null
+  detail: string
+}
+
+export interface PlatformStats {
+  queries: number
+  accounts: number
+  creditsCharged: number
+  kpis: KpiResult[]
 }

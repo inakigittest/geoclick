@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CoordinateBoundsForm } from '../components/map/CoordinateBoundsForm'
 import { LocationSearch } from '../components/map/LocationSearch'
@@ -11,6 +11,7 @@ import { PeriodPicker, type Period } from '../components/query/PeriodPicker'
 import { QuoteSummary } from '../components/query/QuoteSummary'
 import { ServicePicker } from '../components/query/ServicePicker'
 import { validateArea } from '../domain/areaValidation'
+import { unavailableServices } from '../domain/catalog'
 import { checkBalance, quoteRequest, validateRequest } from '../domain/effort'
 import type { QueryRequest, ServiceCode } from '../domain/types'
 import { useSelectedArea } from '../hooks/useSelectedArea'
@@ -32,10 +33,25 @@ export function ExplorerPage() {
   const [today] = useState(todayIso)
   const [period, setPeriod] = useState<Period>(() => ({ preset: '8', ...lastYears(DEFAULT_PERIOD_YEARS, today) }))
   const [compare, setCompare] = useState<CompareChoice>(() => ({ enabled: false, preset: '3', date: yearsBefore(today, 3) }))
+  const [unavailable, setUnavailable] = useState<ServiceCode[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const mapRef = useRef<MapViewHandle>(null)
   const userType = profile?.userType ?? 'normal'
+
+  // CU-09 step 4: what can be asked follows the catalog.
+  useEffect(() => {
+    let cancelled = false
+    backend.catalog.list().then(({ products }) => {
+      if (cancelled) return
+      const closed = unavailableServices(products)
+      setUnavailable(closed)
+      setServices((current) => current.filter((service) => !closed.includes(service)))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [backend])
 
   const check = useMemo(
     () => (selectedArea ? validateArea(toGeoJsonPolygon(selectedArea.vertices), userType) : null),
@@ -153,7 +169,7 @@ export function ExplorerPage() {
           choices={
             request && (
               <>
-                <ServicePicker selected={services} onChange={setServices} pricing={request} />
+                <ServicePicker selected={services} onChange={setServices} pricing={request} unavailable={unavailable} />
                 <PeriodPicker period={period} today={today} onChange={setPeriod} />
                 {withImages && <ComparePicker choice={compare} mainDateTo={period.dateTo} onChange={setCompare} />}
               </>

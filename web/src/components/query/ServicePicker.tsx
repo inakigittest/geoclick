@@ -16,10 +16,12 @@ interface ServicePickerProps {
   onChange: (services: ServiceCode[]) => void
   /** Area and period, so each service shows what it would cost alone. */
   pricing: Omit<QueryRequest, 'services'>
+  /** Services the catalog does not offer right now (CU-09). */
+  unavailable?: ServiceCode[]
 }
 
 /** Step 2 of the first query: what to find out, each with its price for this area. */
-export function ServicePicker({ selected, onChange, pricing }: ServicePickerProps) {
+export function ServicePicker({ selected, onChange, pricing, unavailable = [] }: ServicePickerProps) {
   const fullReport = selected.includes('INFORME')
   const priceOf = (service: ServiceCode) => quoteRequest({ ...pricing, services: [service] }).totalCredits
 
@@ -30,13 +32,14 @@ export function ServicePicker({ selected, onChange, pricing }: ServicePickerProp
 
   function row(service: ServiceCode, included = false) {
     const id = `servicio-${service}`
+    const closed = unavailable.includes(service)
     return (
       <li key={service} className="flex gap-3 py-3">
         <input
           id={id}
           type="checkbox"
-          checked={included || selected.includes(service)}
-          disabled={included}
+          checked={!closed && (included || selected.includes(service))}
+          disabled={included || closed}
           onChange={(event) => toggle(service, event.target.checked)}
           aria-describedby={`${id}-detalle`}
           className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
@@ -44,7 +47,9 @@ export function ServicePicker({ selected, onChange, pricing }: ServicePickerProp
         <div className="min-w-0 flex-1">
           <label htmlFor={id} className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
             {SERVICES[service].label}
-            <span className="num shrink-0 font-normal">{included ? 'Incluido' : formatCredits(priceOf(service))}</span>
+            <span className="num shrink-0 font-normal">
+              {closed ? 'No disponible por ahora' : included ? 'Incluido' : formatCredits(priceOf(service))}
+            </span>
           </label>
           <p id={`${id}-detalle`} className="mt-0.5 text-[13px] leading-5 text-muted">
             {SERVICES[service].description} {speed(service)}.
