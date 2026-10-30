@@ -20,15 +20,10 @@ let db: PGlite
 
 beforeAll(async () => {
   db = await createDb()
+  // Profiles by hand here; saldo.test.ts covers the sign-up trigger.
   await db.exec(`
-    insert into tipo_usuario values (1, 'normal', 25, 'Hasta 25 km²'), (2, 'avanzado', 81, 'Hasta 81 km²');
-    insert into servicio values ('IMAGENES', 'Imágenes satelitales y NDVI', 'Sentinel-2 y NDVI', 30, 1);
-    insert into tarea values ('opticalRecent', 'Imagen Sentinel-2 y NDVI', 'rapida', 30, false);
-    insert into servicio_tarea values ('IMAGENES', 'opticalRecent');
-    insert into parametro_precio default values;
-    insert into proveedor (nombre) values ('Microsoft Planetary Computer'), ('Copernicus Data Space');
-    insert into producto (codigo, nombre, tarea_codigo, proveedor_id, respaldo_id) values ('IMG', 'Imagen satelital', 'opticalRecent', 1, 2);
-    insert into paquete (codigo, nombre, creditos, precio_clp, activo) values ('x', 'Paquete x', 100, 13000, true), ('viejo', 'Paquete retirado', 50, 9000, false);
+    alter table auth.users disable trigger crear_perfil;
+    insert into paquete (codigo, nombre, creditos, precio_clp, activo) values ('viejo', 'Paquete retirado', 50, 9000, false);
 
     insert into organizacion (id, nombre, rut, saldo_creditos) values ('${ORG}', 'Consultora Maullín SpA', '76354912-7', 550);
     insert into auth.users (id, email) values ('${A}', 'a@example.cl'), ('${B}', 'b@example.cl'), ('${R}', 'r@example.cl'), ('${D}', 'd@example.cl'), ('${I}', 'i@example.cl');
@@ -92,7 +87,7 @@ describe('anonymous visitors', () => {
     for (const table of ['tipo_usuario', 'servicio', 'tarea', 'servicio_tarea', 'parametro_precio', 'producto']) {
       expect(await count(anon(`select * from ${table}`)), table).toBeGreaterThan(0)
     }
-    expect((await anon('select codigo from paquete')).rows).toEqual([{ codigo: 'x' }])
+    expect((await anon('select codigo from paquete')).rows.map((row) => row.codigo)).not.toContain('viejo')
   })
 
   it('read nothing else', async () => {
@@ -153,8 +148,8 @@ describe('accounts', () => {
 describe('catalog', () => {
   it('only the admin sees providers and inactive packages, and edits the catalog', async () => {
     expect(await count(as(A)('select * from proveedor'))).toBe(0)
-    expect(await count(as(I)('select * from proveedor'))).toBe(2)
-    expect(await count(as(I)('select * from paquete'))).toBe(2)
+    expect(await count(as(I)('select * from proveedor'))).toBe(6)
+    expect(await count(as(I)('select * from paquete'))).toBe(7)
 
     await as(A)(`update paquete set precio_clp = 1 where codigo = 'x'`)
     await as(I)(`update producto set activo = false where codigo = 'IMG'`)

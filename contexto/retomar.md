@@ -1,6 +1,6 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 y 2.1
+Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 a 2.2
 listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
 (Postgres 17.6, PostGIS 3.3.7). Detalle en `02-supabase/objetivo.md`.
 
@@ -10,33 +10,28 @@ listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsq
 |---|---|
 | 2.0 CLI de Supabase, migración base (12 tablas + agregados), pruebas en PGlite | ✅ |
 | 2.1 Políticas RLS por rol | ✅ |
-| **2.2 Funciones SQL de saldo** | **Siguiente** |
-| 2.3 Límite de Chile continental en PostGIS | |
-| 2.4 Datos de referencia y cuentas de ejemplo | |
+| 2.2 Funciones de saldo y datos de referencia | ✅ |
+| **2.3 Límite de Chile continental en PostGIS** | **Siguiente** |
+| 2.4 Cuentas de ejemplo (`seed.sql`) | |
 | 2.5 Frontend conectado con supabase-js | |
 | 2.6 Vercel | |
 
-Pruebas al cierre: 29 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
+Pruebas al cierre: 57 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
 Asesor de Supabase (`npx supabase db advisors --linked`) sin hallazgos.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar).
 
-## Paso 2.2, lo que hay que hacer
+## Paso 2.3, lo que hay que hacer
 
-Funciones `security definer` (RPC) en las que el saldo y su movimiento cambian en la misma transacción,
-con las mismas reglas que el mock (`web/src/services/mock/mockPayments.ts`, `mockBackend.ts`,
-`domain/settlement.ts`, `domain/credits.ts`):
-
-- Perfil al registrarse (disparador en `auth.users`, cuenta `pendiente_pago`) y organización con su RUT.
-- Orden de pago (alta o recarga, para la cuenta o la bolsa), confirmación idempotente que carga los créditos
-  y activa la cuenta; anulación al vencer (15 min).
-- Cotización en SQL con la misma fórmula de `domain/effort.ts` (tareas, factor de área y de período,
-  descuento del informe completo), y reserva al aceptar una consulta, respetando saldo y tope mensual.
-- Liquidación: cobra lo entregado y devuelve por tarea lo que falló.
-- Asignar desde la bolsa (bolsa −N y persona +N), fijar el tope mensual, cambiar normal ↔ avanzado.
-- Confirmar el cierre de una incidencia resuelta (la persona).
-- Pruebas: los mismos casos que las pruebas del mock, y que nada deje saldo y movimiento descuadrados.
+- Cargar el límite de Chile continental (tierra + 12 millas, sin islas oceánicas ni países vecinos) desde
+  `web/src/data/chileContinental.json` (lo genera `procesamiento/limites/chile_continental.py`) en una
+  tabla PostGIS, por migración.
+- `reservar_consulta` debe rechazar un área fuera de Chile continental con los códigos que ya usa
+  `domain/areaValidation.ts` (revisar cuáles: fuera de Chile, cruza la frontera, solo mar…).
+- Pruebas: CP-03, CP-04 y CP-05 en SQL, con las mismas áreas que las pruebas de interfaz
+  (`web/e2e/helpers.ts`) y casos en la frontera (Arica, Puerto Williams, Rapa Nui, Mendoza).
+- PostGIS remoto es 3.3: usar solo funciones que existan ahí.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 

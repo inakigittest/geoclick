@@ -18,11 +18,38 @@ workers y Storage con resultados reales (objetivos 4 y 5), pgmq (colas, con la A
 |---|---|---|
 | 2.0 ✅ | CLI de Supabase en el repo (`supabase/config.toml`), migración base: las 12 tablas del Anexo A con PostGIS, más orden de pago, estado de la cuenta y el catálogo de tareas y servicios; RLS activado en todas las tablas sin políticas; pruebas en PGlite | 13 pruebas de base en verde (`npm run db:test`) |
 | 2.1 ✅ | Políticas RLS por rol (usuario, `admin_org`, `admin`; `anon` lee el catálogo) | 29 pruebas de base (CP-13 y matriz tabla × rol); aplicado en Supabase y asesor de seguridad y rendimiento sin hallazgos |
-| 2.2 | Funciones SQL de saldo (RPC transaccionales): alta y compra, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual, cotización en SQL con la fórmula de `domain/effort.ts` | Mismos casos que las pruebas del mock; saldo y movimiento siempre juntos |
+| 2.2 ✅ | Funciones SQL de saldo (RPC transaccionales): alta y compra, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual, cotización en SQL con la fórmula de `domain/effort.ts`; **datos de referencia** (adelantados del 2.4) | 57 pruebas de base: cotización igual a la del frontend en 1.302 combinaciones, liquidación igual a `settle()`, saldo = suma de movimientos; aplicado en Supabase, asesor sin hallazgos |
 | 2.3 | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | CP-03, CP-04 y CP-05 en SQL |
-| 2.4 | Datos de referencia (tipos de usuario, servicios, tareas, productos, proveedores, paquetes, parámetros) en una migración; cuentas de ejemplo en `seed.sql` | La cotización en SQL calza con la Tabla 10 |
+| 2.4 | Cuentas de ejemplo (las de rol: usuario, admin. de organización con su bolsa e integrantes, admin. de GeoClick!) con su historial, en `seed.sql` | Las mismas cuentas y saldos que el mock |
 | 2.5 | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js; el mock sigue para las pruebas | Pruebas de interfaz en verde con datos de ejemplo; recorrido manual contra Supabase |
 | 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Sitio publicado con la portada y la app contra Supabase |
+
+## Paso 2.2: funciones de saldo
+
+Las llama la app por RPC (`supabase.rpc(...)`) o la API con el rol de servicio. En todas, el saldo y su
+movimiento cambian en la misma transacción. Los rechazos llevan el código que ya usa el frontend en
+`message`, los datos en `details` (JSON) y una frase en `hint`.
+
+| Función | Quién | Qué hace |
+|---|---|---|
+| `cotizar(km², desde, hasta, servicios)` | todos, también `anon` | La cotización de `domain/effort.ts`, con la misma forma que `Quote` |
+| disparador `crear_perfil` en `auth.users` | Supabase Auth | Perfil `pendiente_pago` con los datos del formulario (`options.data`): nombre, tipo de cuenta y de usuario, organización y RUT. Crea la organización y deja a quien la crea como `admin_org`. Los metadatos nunca dan rol `admin` |
+| `crear_orden(paquete)` | usuario | Orden de pago: la cuenta pendiente solo paga el paquete x (alta); una organización compra para su bolsa y solo su administrador compra; pasarela según paquete y tipo de cuenta |
+| `confirmar_pago(orden, aprobado, referencia)` | usuario (solo sus órdenes simuladas) y rol de servicio | Carga los créditos una vez, activa la cuenta en el alta; repetirla no cambia nada; una orden vencida queda anulada |
+| `anular_ordenes_vencidas()` | rol de servicio | Para una tarea programada |
+| `asignar_creditos(integrante, n)` / `fijar_tope_mensual(integrante, tope)` | `admin_org` | Bolsa −n e integrante +n juntos; tope nulo = sin tope |
+| `cambiar_tipo_usuario(tipo)` | usuario | Normal ↔ avanzado, inmediato y sin costo |
+| `confirmar_cierre_incidencia(id)` | usuario | Solo una incidencia propia y resuelta |
+| `reservar_consulta(perfil, área GeoJSON, desde, hasta, servicios, comparar…)` | rol de servicio (la API) | Valida como `validateRequest` más lo que sabe el servidor (servicio apagado en el catálogo), cotiza, revisa tope mensual y saldo, crea la consulta y sus productos y descuenta |
+| `liquidar_consulta(consulta, tareas_fallidas)` | rol de servicio | Estado final y devolución por tarea como `settle()`; liquidar dos veces no cambia nada |
+
+- Las funciones que escriben saldos son `security definer` y viven en `privado`; la API expone funciones
+  delgadas con el mismo nombre (recomendación del asesor de Supabase).
+- `creditos_mes` se reinicia al cambiar el mes de Chile (`America/Santiago`). Para mostrar lo gastado en el
+  mes, el frontend puede seguir sumando movimientos, como el mock.
+- Los **datos de referencia** pasaron del 2.4 a este paso porque las funciones los necesitan:
+  tipos de usuario, proveedores, servicios, tareas (con su orden), productos con principal y respaldo,
+  paquetes (con su pasarela) y los parámetros de precio.
 
 ## Paso 2.1: quién ve qué
 

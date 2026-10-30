@@ -79,6 +79,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **RLS (paso 2.1):** catálogo público; cada persona lee lo suyo; `admin_org` su equipo y la bolsa; `admin` todo; ninguna escritura de saldo por la API; el integrante de una organización no ve la bolsa ni al resto del equipo; proveedores solo para `admin` (`02-supabase/objetivo.md`) | Propuesta (informe, Anexo A) |
 | 31-10-2026 | Las migraciones se suben al proyecto `rnaoiwxdrccsqdhhplqb` con `supabase db push` al cerrar cada paso; el asesor de Supabase debe quedar sin hallazgos | Propuesta |
 | 31-10-2026 | **Cuentas de ejemplo con nombre de rol**, sin nombres de personas: Usuario, Admin. de organización, Admin. de GeoClick!, Integrante 1 y 2 (`usuario@example.cl`, `admin.org@…`, `admin@example.cl`, `integrante1@…`, `integrante2@consultoramaullin.example.cl`); la barra lateral no repite el rol cuando es el nombre | Autor |
+| 31-10-2026 | **Funciones de saldo (paso 2.2):** RPC transaccionales para alta, órdenes y confirmación de pago, bolsa y topes, tipo de usuario, cierre de incidencias; reserva y liquidación solo por la API (rol de servicio). Los datos de referencia se adelantan del 2.4; el 2.4 queda para las cuentas de ejemplo | Propuesta |
+| 31-10-2026 | Mientras no haya pasarela real, toda orden es `simulado` y la persona puede confirmar sus propias órdenes simuladas; con Flow/Khipu, confirma solo la API tras verificar la firma | Propuesta |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

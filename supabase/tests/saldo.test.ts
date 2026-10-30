@@ -1,0 +1,395 @@
+import type { PGlite } from '@electric-sql/pglite'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { quoteRequest } from '../../web/src/domain/effort'
+import { settle } from '../../web/src/domain/settlement'
+import type { Quote, ServiceCode, TaskId } from '../../web/src/domain/types'
+import { asRole, createDb, errorOf } from './db'
+
+let db: PGlite
+
+beforeAll(async () => {
+  db = await createDb()
+})
+
+// --- helpers ------------------------------------------------------------------
+
+let userSequence = 0
+
+/** Signs up through Supabase Auth: the trigger creates the profile from the metadata. */
+async function signUp(metadata: Record<string, string> = {}): Promise<string> {
+  const id = `00000000-0000-4000-8000-${String(++userSequence).padStart(12, '0')}`
+  await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [
+    id,
+    `persona${userSequence}@example.cl`,
+    JSON.stringify({ nombre: `Persona ${userSequence}`, tipo_cuenta: 'persona', tipo_usuario: 'normal', ...metadata }),
+  ])
+  return id
+}
+
+const as = <T = Record<string, unknown>>(user: string, sql: string, params: unknown[] = []) => asRole<T>(db, 'authenticated', user, sql, params)
+const service = <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => asRole<T>(db, 'service_role', null, sql, params)
+
+interface Order {
+  id: string
+  proposito: string
+  beneficiario: string
+  pasarela: string
+  estado: string
+  creditos: number
+  url_pago: string
+}
+
+async function order(user: string, packageCode: string): Promise<Order> {
+  return (await as<Order>(user, 'select * from crear_orden($1)', [packageCode])).rows[0]
+}
+
+async function pay(user: string, orderId: string, approved = true): Promise<Order> {
+  return (await as<Order>(user, 'select * from confirmar_pago($1, $2)', [orderId, approved])).rows[0]
+}
+
+/** A person with an active account and `credits` loaded (package x is 100). */
+async function activePerson(metadata: Record<string, string> = {}, extraPackages: string[] = []) {
+  const id = await signUp(metadata)
+  await pay(id, (await order(id, 'x')).id)
+  for (const code of extraPackages) await pay(id, (await order(id, code)).id)
+  return id
+}
+
+async function profile(id: string) {
+  const { rows } = await db.query<{ saldo_creditos: number; estado: string; rol: string; creditos_mes: number; tipo_usuario_id: number; organizacion_id: string | null }>(
+    'select * from perfil where id = $1',
+    [id],
+  )
+  return rows[0]
+}
+
+const SANTIAGO_3KM2 = { type: 'Polygon', coordinates: [[[-70.64, -33.43], [-70.62, -33.43], [-70.62, -33.4466], [-70.64, -33.4466], [-70.64, -33.43]]] }
+/** About 30 km²: over a normal account's cap, double price for an advanced one. */
+const SANTIAGO_30KM2 = { type: 'Polygon', coordinates: [[[-70.6592, -33.415], [-70.6, -33.415], [-70.6, -33.4645], [-70.6592, -33.4645], [-70.6592, -33.415]]] }
+
+interface Reservation {
+  id: string
+  creditos_reservados: number
+  cotizacion: Quote
+}
+
+function reserve(user: string, services: ServiceCode[], options: { area?: object; from?: string; to?: string; compare?: [string, string] } = {}) {
+  return service<Reservation>('select * from reservar_consulta($1, $2, $3, $4, $5, $6, $7)', [
+    user,
+    JSON.stringify(options.area ?? SANTIAGO_3KM2),
+    options.from ?? '2018-10-16',
+    options.to ?? '2026-10-15',
+    services,
+    options.compare?.[0] ?? null,
+    options.compare?.[1] ?? null,
+  ])
+}
+
+/** The rejection's code and data, as PostgREST would hand them to the frontend. */
+async function rejection(run: () => Promise<unknown>) {
+  try {
+    await run()
+    return null
+  } catch (error) {
+    const e = error as { message: string; detail?: string }
+    return { code: e.message, data: e.detail ? JSON.parse(e.detail) : null }
+  }
+}
+
+/** Every balance equals the sum of its movements: no change happened without its row. */
+async function expectLedgersBalanced() {
+  const { rows } = await db.query<{ kind: string; id: string; saldo: number; movimientos: number }>(`
+    select 'perfil' as kind, p.id, p.saldo_creditos as saldo, coalesce(sum(m.creditos), 0)::int as movimientos
+    from perfil p left join movimiento_credito m on m.perfil_id = p.id group by p.id
+    union all
+    select 'organizacion', o.id, o.saldo_creditos, coalesce(sum(m.creditos), 0)::int
+    from organizacion o left join movimiento_credito m on m.organizacion_id = o.id group by o.id`)
+  expect(rows.filter((row) => row.saldo !== row.movimientos)).toEqual([])
+}
+
+// --- the quote ----------------------------------------------------------------
+
+describe('the SQL quote', () => {
+  const SERVICES: ServiceCode[] = ['CLIMA', 'TERRENO', 'IMAGENES', 'EVENTOS', 'INFORME']
+  const subsets = Array.from({ length: 31 }, (_, mask) => SERVICES.filter((_, i) => (mask + 1) & (1 << i)))
+  const AREAS = [0.5, 3.42, 25, 25.01, 30, 60, 81]
+  const PERIODS: [string, string][] = [
+    ['2025-10-16', '2026-10-15'], // last year
+    ['2023-10-16', '2026-10-15'], // 3 years
+    ['2018-10-16', '2026-10-15'], // 8 years: catalog price
+    ['2015-07-01', '2026-10-15'], // the whole archive: factor capped at 1.5
+    ['2021-04-10', '2026-10-15'], // 5.5 years
+    ['2026-04-01', '2026-10-15'], // half a year: factor floored at 0.5
+  ]
+
+  it('prices every combination exactly as the frontend does (Tabla 10 calibration)', async () => {
+    let compared = 0
+    for (const services of subsets) {
+      for (const areaKm2 of AREAS) {
+        for (const [dateFrom, dateTo] of PERIODS) {
+          const front = quoteRequest({ areaKm2, dateFrom, dateTo, services })
+          const { rows } = await db.query<{ q: Quote }>('select cotizar($1, $2, $3, $4) as q', [areaKm2, dateFrom, dateTo, services])
+          const sql = rows[0].q
+          const key = `${services.join('+')} ${areaKm2} km² ${dateFrom}..${dateTo}`
+          expect(sql.totalCredits, key).toBe(front.totalCredits)
+          expect(sql.subtotalCredits, key).toBe(front.subtotalCredits)
+          expect(sql.areaFactor, key).toBe(front.areaFactor)
+          expect(sql.lines.map((l) => [l.task, l.credits, Number(l.periodFactor), l.products]), key).toEqual(
+            front.lines.map((l) => [l.task, l.credits, l.periodFactor, l.products]),
+          )
+          expect(sql.groups, key).toEqual(front.groups)
+          compared++
+        }
+      }
+    }
+    expect(compared).toBe(31 * AREAS.length * PERIODS.length)
+  })
+
+  it('is public, so the landing can show prices', async () => {
+    const { rows } = await asRole<{ total: number }>(db, 'anon', null, `select (cotizar(3, '2018-10-16', '2026-10-15', '{INFORME}') ->> 'totalCredits')::int as total`)
+    expect(rows[0].total).toBe(80)
+  })
+})
+
+// --- sign-up and payments -----------------------------------------------------
+
+describe('sign-up (P1)', () => {
+  it('creates a pending profile from the form\'s metadata', async () => {
+    const id = await signUp({ nombre: 'Valentina', tipo_usuario: 'avanzado' })
+    expect(await profile(id)).toMatchObject({ estado: 'pendiente_pago', rol: 'usuario', saldo_creditos: 0, tipo_usuario_id: 2 })
+  })
+
+  it('metadata can never make anyone an admin', async () => {
+    const id = await signUp({ rol: 'admin' })
+    expect((await profile(id)).rol).toBe('usuario')
+  })
+
+  it('an organisation is created with its RUT, and its creator administers it', async () => {
+    const id = await signUp({ tipo_cuenta: 'organizacion', organizacion: 'Municipalidad de Ejemplo', rut: '11.111.111-1' })
+    const me = await profile(id)
+    expect(me.rol).toBe('admin_org')
+    const { rows } = await db.query<{ rut: string; nombre: string }>('select rut, nombre from organizacion where id = $1', [me.organizacion_id])
+    expect(rows[0]).toEqual({ rut: '11111111-1', nombre: 'Municipalidad de Ejemplo' })
+  })
+
+  it('rejects an invalid or repeated RUT (CU-14)', async () => {
+    expect(await rejection(() => signUp({ tipo_cuenta: 'organizacion', organizacion: 'Otra', rut: '76.123.456-1' }))).toMatchObject({ code: 'rut_invalido' })
+    expect(await rejection(() => signUp({ tipo_cuenta: 'organizacion', organizacion: 'Copia', rut: '11111111-1' }))).toMatchObject({ code: 'rut_existente' })
+  })
+})
+
+describe('payment orders (CU-15)', () => {
+  it('CP-01: package x activates the account with 100 credits, once', async () => {
+    const id = await signUp()
+    expect(await rejection(() => order(id, '10x'))).toMatchObject({ code: 'alta_con_paquete_x' })
+
+    const x = await order(id, 'x')
+    expect(x).toMatchObject({ proposito: 'alta', beneficiario: 'cuenta', pasarela: 'flow', estado: 'pendiente', creditos: 100 })
+    expect(x.url_pago).toBe(`/pago/simulado/${x.id}`)
+
+    expect((await pay(id, x.id)).estado).toBe('pagada')
+    // Gateways retry their webhooks: the second confirmation changes nothing.
+    expect((await pay(id, x.id)).estado).toBe('pagada')
+    expect(await profile(id)).toMatchObject({ estado: 'activa', saldo_creditos: 100 })
+    await expectLedgersBalanced()
+  })
+
+  it('a rejected payment loads nothing and leaves the account pending', async () => {
+    const id = await signUp()
+    expect((await pay(id, (await order(id, 'x')).id, false)).estado).toBe('rechazada')
+    expect(await profile(id)).toMatchObject({ estado: 'pendiente_pago', saldo_creditos: 0 })
+  })
+
+  it('an order unpaid after 15 minutes is cancelled, not paid', async () => {
+    const id = await signUp()
+    const x = await order(id, 'x')
+    await db.query(`update orden_pago set creada_en = now() - interval '20 minutes', expira_en = now() - interval '5 minutes' where id = $1`, [x.id])
+    expect((await pay(id, x.id)).estado).toBe('anulada')
+    expect((await profile(id)).saldo_creditos).toBe(0)
+  })
+
+  it('a top-up adds to the balance; academic plans go through their gateway', async () => {
+    const id = await activePerson()
+    expect(await order(id, 'plan-laboratorio')).toMatchObject({ proposito: 'recarga', pasarela: 'khipu' })
+    await pay(id, (await order(id, '10x')).id)
+    expect((await profile(id)).saldo_creditos).toBe(1100)
+    await expectLedgersBalanced()
+  })
+
+  it('nobody confirms someone else\'s order, and only the service role cancels expired ones', async () => {
+    const owner = await signUp()
+    const stranger = await activePerson()
+    const x = await order(owner, 'x')
+    expect(await rejection(() => pay(stranger, x.id))).toMatchObject({ code: 'orden_no_existe' })
+    expect(await errorOf(() => as(stranger, 'select anular_ordenes_vencidas()'))).toMatch(/permission denied/)
+    expect(await errorOf(() => asRole(db, 'anon', null, `select * from crear_orden('x')`))).toMatch(/permission denied/)
+    expect(await errorOf(() => service('select anular_ordenes_vencidas()'))).toBeNull()
+  })
+})
+
+// --- the organisation's pool (CU-19) --------------------------------------------
+
+describe('the organisation\'s pool', () => {
+  let admin: string
+  let member: string
+  let outsider: string
+
+  beforeAll(async () => {
+    admin = await signUp({ tipo_cuenta: 'organizacion', organizacion: 'Consultora Maullín SpA', rut: '76354912-7' })
+    // Package x of an organisation fills its pool, through Khipu.
+    const x = await order(admin, 'x')
+    expect(x).toMatchObject({ beneficiario: 'organizacion', pasarela: 'khipu' })
+    await pay(admin, x.id)
+    await pay(admin, (await order(admin, '10x')).id)
+    // A member joins the organisation (invitations come with the frontend; here, by hand).
+    member = await activePerson()
+    await db.query(`update perfil set tipo_cuenta = 'organizacion', organizacion_id = $1 where id = $2`, [(await profile(admin)).organizacion_id, member])
+    outsider = await activePerson()
+  })
+
+  it('buys into the pool, not the admin\'s own balance', async () => {
+    expect((await profile(admin)).saldo_creditos).toBe(0)
+    const { rows } = await db.query<{ saldo_creditos: number }>('select saldo_creditos from organizacion where id = $1', [(await profile(admin)).organizacion_id])
+    expect(rows[0].saldo_creditos).toBe(1100)
+  })
+
+  it('assigns: the pool and the member change together', async () => {
+    await as(admin, 'select asignar_creditos($1, $2)', [member, 300])
+    await as(admin, 'select asignar_creditos($1, $2)', [admin, 50])
+    expect((await profile(member)).saldo_creditos).toBe(400)
+    expect((await profile(admin)).saldo_creditos).toBe(50)
+    const { rows } = await db.query<{ saldo_creditos: number }>('select saldo_creditos from organizacion where id = $1', [(await profile(admin)).organizacion_id])
+    expect(rows[0].saldo_creditos).toBe(750)
+    await expectLedgersBalanced()
+  })
+
+  it('cannot assign more than the pool has, or to someone outside', async () => {
+    expect(await rejection(() => as(admin, 'select asignar_creditos($1, $2)', [member, 10_000]))).toMatchObject({ code: 'bolsa_insuficiente', data: { pool: 750 } })
+    expect(await rejection(() => as(admin, 'select asignar_creditos($1, $2)', [outsider, 10]))).toMatchObject({ code: 'no_es_integrante' })
+    expect(await rejection(() => as(admin, 'select asignar_creditos($1, $2)', [member, 0]))).toMatchObject({ code: 'creditos_invalidos' })
+  })
+
+  it('a member neither assigns nor buys: they ask', async () => {
+    expect(await rejection(() => as(member, 'select asignar_creditos($1, $2)', [member, 10]))).toMatchObject({ code: 'sin_permiso' })
+    expect(await rejection(() => order(member, '10x'))).toMatchObject({ code: 'sin_permiso' })
+  })
+
+  it('the monthly cap stops a query that would go over it', async () => {
+    await as(admin, 'select fijar_tope_mensual($1, $2)', [member, 40])
+    await reserve(member, ['IMAGENES'], { from: '2025-10-16', to: '2026-10-15' }) // 30
+    expect(await rejection(() => reserve(member, ['TERRENO']))).toMatchObject({ code: 'tope_mensual', data: { remainingThisMonth: 10 } })
+    await as(admin, 'select fijar_tope_mensual($1, $2)', [member, null])
+    expect(await rejection(() => reserve(member, ['TERRENO']))).toBeNull()
+  })
+})
+
+// --- queries --------------------------------------------------------------------
+
+describe('reserving a query', () => {
+  it('takes the quoted credits and writes the consumo movement, with every product pending', async () => {
+    const id = await activePerson()
+    const { rows } = await reserve(id, ['TERRENO', 'CLIMA'])
+    expect(rows[0].creditos_reservados).toBe(30)
+    expect((await profile(id)).saldo_creditos).toBe(70)
+    const products = await db.query<{ codigo: string; estado: string }>(
+      'select p.codigo, cp.estado from consulta_producto cp join producto p on p.id = cp.producto_id where cp.consulta_id = $1 order by p.id',
+      [rows[0].id],
+    )
+    expect(products.rows).toEqual(['DEM', 'COB', 'TEMP', 'PRECIP', 'CLIMA_HIST'].map((codigo) => ({ codigo, estado: 'pendiente' })))
+    await expectLedgersBalanced()
+  })
+
+  it('rejects with the frontend\'s codes', async () => {
+    const normal = await activePerson()
+    await reserve(normal, ['INFORME']) // 80 of the 100
+    expect(await rejection(() => reserve(normal, ['INFORME']))).toEqual({ code: 'saldo_insuficiente', data: { missingCredits: 60 } })
+    const issues = async (run: () => Promise<unknown>) => ((await rejection(run))?.data as { issues: { code: string }[] }).issues.map((issue) => issue.code)
+    expect(await issues(() => reserve(normal, ['IMAGENES'], { area: SANTIAGO_30KM2 }))).toEqual(['area_excede_tipo'])
+    expect(await issues(() => reserve(normal, []))).toEqual(['sin_servicios'])
+    expect(await issues(() => reserve(normal, ['EVENTOS'], { from: '2026-06-01', to: '2026-10-15' }))).toEqual(['periodo_corto'])
+    expect(await issues(() => reserve(normal, ['TERRENO'], { compare: ['2023-09-01', '2023-10-31'] }))).toEqual(['comparacion_sin_imagenes'])
+    expect(await issues(() => reserve(normal, ['IMAGENES'], { compare: ['2026-09-01', '2026-10-30'] }))).toEqual(['comparacion_invalida'])
+    expect(await issues(() => reserve(normal, ['IMAGENES'], { from: '2014-01-01' }))).toEqual(['fechas_invalidas'])
+    const bowtie = { type: 'Polygon', coordinates: [[[-70.64, -33.43], [-70.62, -33.4466], [-70.62, -33.43], [-70.64, -33.4466], [-70.64, -33.43]]] }
+    expect(await issues(() => reserve(normal, ['IMAGENES'], { area: bowtie }))).toEqual(['area_invalida'])
+    expect((await profile(normal)).saldo_creditos).toBe(20)
+  })
+
+  it('an advanced account pays double above 25 km²; a service switched off is refused (CU-09)', async () => {
+    const advanced = await activePerson({ tipo_usuario: 'avanzado' }, ['10x'])
+    const { rows } = await reserve(advanced, ['IMAGENES'], { area: SANTIAGO_30KM2 })
+    expect(rows[0].creditos_reservados).toBe(60)
+    await db.exec(`update producto set activo = false where codigo = 'ALUV'`)
+    const refused = await rejection(() => reserve(advanced, ['EVENTOS']))
+    await db.exec(`update producto set activo = true where codigo = 'ALUV'`)
+    expect(refused?.data).toEqual({ issues: [{ code: 'servicio_no_disponible', service: 'EVENTOS' }] })
+  })
+
+  it('only the API reserves and settles, with the service role', async () => {
+    const id = await activePerson()
+    expect(await errorOf(() => as(id, 'select reservar_consulta($1, $2, $3, $4, $5)', [id, JSON.stringify(SANTIAGO_3KM2), '2025-10-16', '2026-10-15', ['IMAGENES']]))).toMatch(
+      /permission denied/,
+    )
+    expect(await errorOf(() => as(id, `select liquidar_consulta('00000000-0000-4000-8000-000000000000')`))).toMatch(/permission denied/)
+  })
+})
+
+describe('settling a query (P2 step 8)', () => {
+  const cases: { services: ServiceCode[]; failed: TaskId[]; estado: string }[] = [
+    { services: ['TERRENO', 'IMAGENES'], failed: [], estado: 'completada' },
+    { services: ['TERRENO', 'IMAGENES'], failed: ['opticalRecent'], estado: 'parcial' },
+    { services: ['CLIMA', 'EVENTOS'], failed: ['radarHistory', 'climateHistory'], estado: 'parcial' },
+    { services: ['INFORME'], failed: ['opticalSeasons'], estado: 'parcial' },
+    { services: ['INFORME'], failed: ['climateSeries', 'terrain', 'opticalRecent', 'radarHistory', 'opticalSeasons', 'climateHistory'], estado: 'fallida' },
+  ]
+
+  for (const { services, failed, estado } of cases) {
+    it(`${services.join(' + ')} with ${failed.length || 'no'} failed tasks: ${estado}, refunded as the frontend's settle()`, async () => {
+      const id = await activePerson({}, ['10x'])
+      const { rows } = await reserve(id, services)
+      const quote = rows[0].cotizacion
+      const expected = settle(quoteRequest({ areaKm2: quote.areaKm2, dateFrom: '2018-10-16', dateTo: '2026-10-15', services }), failed)
+
+      const settled = await service<{ estado: string; creditos_cobrados: number }>('select * from liquidar_consulta($1, $2)', [rows[0].id, failed])
+      expect(settled.rows[0]).toMatchObject({ estado, creditos_cobrados: expected.chargedCredits })
+      expect((await profile(id)).saldo_creditos).toBe(1100 - expected.chargedCredits)
+
+      // Settling again changes nothing.
+      await service('select * from liquidar_consulta($1, $2)', [rows[0].id, failed])
+      expect((await profile(id)).saldo_creditos).toBe(1100 - expected.chargedCredits)
+      await expectLedgersBalanced()
+    })
+  }
+
+  it('a refund also gives back room under the monthly cap', async () => {
+    const id = await activePerson()
+    const { rows } = await reserve(id, ['IMAGENES'], { from: '2025-10-16', to: '2026-10-15' })
+    expect((await profile(id)).creditos_mes).toBe(30)
+    await service('select * from liquidar_consulta($1, $2)', [rows[0].id, ['opticalRecent']])
+    expect((await profile(id)).creditos_mes).toBe(0)
+  })
+})
+
+// --- the rest of the account ------------------------------------------------------
+
+describe('the account', () => {
+  it('switches between normal and advanced at once and for free', async () => {
+    const id = await activePerson()
+    await as(id, `select cambiar_tipo_usuario('avanzado')`)
+    expect((await profile(id)).tipo_usuario_id).toBe(2)
+    expect(await rejection(() => as(id, `select cambiar_tipo_usuario('premium')`))).toMatchObject({ code: 'tipo_invalido' })
+  })
+
+  it('confirms the closure of a resolved incident, and only that', async () => {
+    const id = await activePerson()
+    const { rows } = await db.query<{ id: string }>(
+      `insert into incidencia (perfil_id, origen, descripcion, estado) values ($1, 'usuario', 'La capa NDVI se ve en blanco', 'abierta') returning id`,
+      [id],
+    )
+    expect(await rejection(() => as(id, 'select confirmar_cierre_incidencia($1)', [rows[0].id]))).toMatchObject({ code: 'incidencia_no_resuelta' })
+    await db.query(`update incidencia set estado = 'resuelta', respuesta = 'Corregido' where id = $1`, [rows[0].id])
+    await as(id, 'select confirmar_cierre_incidencia($1)', [rows[0].id])
+    const after = await db.query<{ estado: string }>('select estado from incidencia where id = $1', [rows[0].id])
+    expect(after.rows[0].estado).toBe('cerrada')
+  })
+})

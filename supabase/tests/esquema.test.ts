@@ -14,9 +14,9 @@ let db: PGlite
 
 beforeAll(async () => {
   db = await createDb()
-  // The minimum to hang rows on; the reference data itself arrives with step 2.4.
+  // Profiles by hand here; saldo.test.ts covers the sign-up trigger.
   await db.exec(`
-    insert into tipo_usuario values (1, 'normal', 25, 'Hasta 25 km²'), (2, 'avanzado', 81, 'Hasta 81 km²');
+    alter table auth.users disable trigger crear_perfil;
     insert into auth.users (id, email) values ('${PERSONA}', 'usuario@example.cl');
     insert into perfil (id, nombre, correo, tipo_cuenta, tipo_usuario_id)
       values ('${PERSONA}', 'Usuario', 'usuario@example.cl', 'persona', 1);
@@ -156,7 +156,7 @@ describe('accounts', () => {
 describe('price parameters', () => {
   it('are a single row with the Tabla 10 calibration', async () => {
     const { rows } = await db.query<{ umbral_doble_km2: string; informe_numerador: number; informe_denominador: number }>(
-      'insert into parametro_precio default values returning *',
+      'select * from parametro_precio',
     )
     expect(Number(rows[0].umbral_doble_km2)).toBe(25)
     expect([rows[0].informe_numerador, rows[0].informe_denominador]).toEqual([80, 110])
