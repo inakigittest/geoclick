@@ -123,5 +123,12 @@ export function createMockPayments({
     },
   }
 
-  return { payments, gateway, credits }
+  /** For the other mock endpoints that move credits (query reservations). */
+  function recordMovement(movement: Omit<CreditMovement, 'id' | 'createdAt'>): CreditMovement {
+    const recorded = { ...movement, id: `mov-${movements.length + 1}`, createdAt: now().toISOString() }
+    movements.push(recorded)
+    return recorded
+  }
+
+  return { payments, gateway, credits, recordMovement }
 }

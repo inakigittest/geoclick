@@ -6,8 +6,8 @@ import {
   MIN_HISTORICAL_YEARS,
   PERIOD_FACTOR_MAX,
   PERIOD_FACTOR_MIN,
-  REFERENCE_PERIOD,
-  REFERENCE_RADAR_PASSES,
+  RADAR_PASSES_PER_YEAR,
+  REFERENCE_YEARS,
   SERVICES,
   TASKS,
 } from './pricing'
@@ -22,15 +22,18 @@ export function periodYears(dateFrom: IsoDate, dateTo: IsoDate): number {
   return days / DAYS_PER_YEAR
 }
 
-const REFERENCE_YEARS = periodYears(REFERENCE_PERIOD.dateFrom, REFERENCE_PERIOD.dateTo)
-
 /** `factor_area` of the data model: 1 up to 25 km², 2 above. */
 export function areaFactor(areaKm2: number): 1 | 2 {
   return areaKm2 > DOUBLE_PRICE_ABOVE_KM2 ? 2 : 1
 }
 
+/**
+ * Years over the reference, to two decimals so a day more or less (leap
+ * years, inclusive ends) does not tip a price over to the next credit.
+ */
 export function periodFactor(years: number): number {
-  return Math.min(PERIOD_FACTOR_MAX, Math.max(PERIOD_FACTOR_MIN, years / REFERENCE_YEARS))
+  const factor = Math.round((years / REFERENCE_YEARS) * 100) / 100
+  return Math.min(PERIOD_FACTOR_MAX, Math.max(PERIOD_FACTOR_MIN, factor))
 }
 
 /** Unique tasks the chosen services need; the full report replaces the rest. */
@@ -77,7 +80,9 @@ export function validateRequest(request: QueryRequest, userType: UserType): Requ
     issues.push({ code: 'fechas_invalidas' })
   } else {
     const needsHistory = tasksFor(request.services).some((task) => TASKS[task].scalesWithPeriod)
-    if (needsHistory && periodYears(request.dateFrom, request.dateTo) < MIN_HISTORICAL_YEARS) {
+    // Two decimals, so "the last year" (365 days, 0.999 years) counts as one.
+    const years = Math.round(periodYears(request.dateFrom, request.dateTo) * 100) / 100
+    if (needsHistory && years < MIN_HISTORICAL_YEARS) {
       issues.push({ code: 'periodo_corto', minYears: MIN_HISTORICAL_YEARS })
     }
   }
@@ -116,9 +121,7 @@ export function quoteRequest(request: QueryRequest): Quote {
       periodFactor: pFactor,
       effort,
       credits: ceilCredits(effort),
-      ...(taskId === 'radarHistory' && {
-        estimatedScenes: Math.round((REFERENCE_RADAR_PASSES * years) / REFERENCE_YEARS),
-      }),
+      ...(taskId === 'radarHistory' && { estimatedScenes: Math.round(years * RADAR_PASSES_PER_YEAR) }),
     }
   })
 

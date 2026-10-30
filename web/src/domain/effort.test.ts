@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { checkBalance, quoteRequest, validateRequest } from './effort'
-import { REFERENCE_PERIOD, SERVICES } from './pricing'
+import { SERVICES } from './pricing'
 import type { QueryRequest, ServiceCode } from './types'
+
+/** The last 8 years as the period presets build them (8 × 365.25 days, inclusive). */
+const EIGHT_YEARS = { dateFrom: '2018-10-31', dateTo: '2026-10-30' }
+const NOTEBOOK_TEST = { dateFrom: '2019-01-01', dateTo: '2026-10-15' }
 
 const reference = (services: ServiceCode[], areaKm2 = 10): QueryRequest => ({
   areaKm2,
-  ...REFERENCE_PERIOD,
+  ...EIGHT_YEARS,
   services,
 })
 
@@ -37,13 +41,22 @@ describe('quoteRequest', () => {
     expect(quote.totalCredits).toBe(80)
   })
 
+  it('charges the notebook test period the same Tabla 10 price', () => {
+    expect(quoteRequest({ areaKm2: 10, ...NOTEBOOK_TEST, services: ['EVENTOS'] }).totalCredits).toBe(50)
+  })
+
   it('scales historical tasks with the years scanned', () => {
     const twoYears = quoteRequest({ areaKm2: 10, dateFrom: '2024-01-01', dateTo: '2025-12-31', services: ['EVENTOS'] })
     const radar = twoYears.lines.find((line) => line.task === 'radarHistory')!
     expect(radar.periodFactor).toBe(0.5)
-    expect(radar.credits).toBe(13)
-    expect(twoYears.lines.find((line) => line.task === 'climateHistory')!.credits).toBe(10)
-    expect(twoYears.totalCredits).toBeLessThan(50)
+    expect(radar.credits).toBe(15)
+    expect(twoYears.totalCredits).toBe(25)
+  })
+
+  it('keeps the historical climate fixed, since it always covers 1981 to date', () => {
+    const twoYears = quoteRequest({ areaKm2: 10, dateFrom: '2024-01-01', dateTo: '2025-12-31', services: ['CLIMA'] })
+    expect(twoYears.totalCredits).toBe(10)
+    expect(twoYears.groups).toEqual(['rapida', 'historica'])
   })
 
   it('caps the period factor for very long periods', () => {
@@ -57,9 +70,9 @@ describe('quoteRequest', () => {
     expect(short.groups).toEqual(['rapida'])
   })
 
-  it('estimates the radar passes of the reference test', () => {
-    const radar = quoteRequest(reference(['EVENTOS'])).lines.find((line) => line.task === 'radarHistory')!
-    expect(radar.estimatedScenes).toBe(316)
+  it('estimates the radar passes of the notebook test', () => {
+    const quote = quoteRequest({ areaKm2: 10, ...NOTEBOOK_TEST, services: ['EVENTOS'] })
+    expect(quote.lines.find((line) => line.task === 'radarHistory')!.estimatedScenes).toBe(316)
   })
 })
 

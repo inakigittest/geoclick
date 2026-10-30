@@ -1,7 +1,7 @@
 # Créditos por esfuerzo y pagos simulados
 
-Estado: **implementado en el front con datos de ejemplo** (`web/src/domain/`, `web/src/services/mock/`),
-con 26 pruebas. Los valores del modelo son una propuesta y se pueden ajustar en `web/src/domain/pricing.ts`.
+Estado: **aprobado por el autor el 30-10-2026** e implementado en el front con datos de ejemplo
+(`web/src/domain/`, `web/src/services/mock/`). Los valores se ajustan en `web/src/domain/pricing.ts`.
 
 ## 1. Cálculo de créditos según el esfuerzo de la petición
 
@@ -16,32 +16,36 @@ créditos de una tarea = esfuerzo base × factor de área × factor de período 
 total                 = suma de las tareas          (informe completo: × 80/110)
 ```
 
-| Tarea | Productos | Esfuerzo base | ¿Depende del período? |
-|---|---|---|---|
-| Serie de clima | TEMP, PRECIP | 10 | No |
-| Terreno | DEM, COB | 20 | No |
-| Óptico reciente | IMG, NDVI | 30 | No (usa la escena despejada más reciente) |
-| Radar histórico | INUND | 25 | Sí |
-| Temporadas secas | ALUV, INCEN | 15 | Sí |
-| Clima histórico | CLIMA_HIST | 10 | No (siempre 1981 a hoy) |
+| Servicio | Tarea | Productos | Esfuerzo base | ¿Depende del período? |
+|---|---|---|---|---|
+| Clima (10) | Serie de clima | TEMP, PRECIP | 5 | No |
+| | Clima histórico | CLIMA_HIST | 5 | No (siempre 1981 a hoy) |
+| Terreno (20) | Terreno | DEM, COB | 20 | No |
+| Imágenes (30) | Óptico reciente | IMG, NDVI | 30 | No (usa la escena despejada más reciente) |
+| Eventos (50) | Radar histórico | INUND | 30 | Sí |
+| | Temporadas secas | ALUV, INCEN | 20 | Sí |
+
+El clima histórico va en Clima (decisión del autor, 30-10-2026).
 
 - **Factor de área** (informe, Tabla 10): 1 hasta 25 km²; 2 entre 25 y 81 km².
-- **Factor de período** (nuevo): solo para las tareas históricas, porque el informe establece que su
-  tiempo depende del **número de escenas**, no del área. Se calcula como años pedidos ÷ 7,79 años (el
-  período de la prueba del notebook, 2019-01-01 a 2026-10-15, con 316 pasadas de radar), acotado
-  entre 0,5 y 1,5. Las tareas históricas exigen al menos 1 año.
+- **Factor de período** (nuevo, aprobado): solo para las tareas históricas, porque el informe establece
+  que su tiempo depende del **número de escenas**, no del área. Se calcula como años pedidos ÷ 8,
+  redondeado a dos decimales y acotado entre 0,5 y 1,5. Las tareas históricas exigen al menos 1 año.
+  Las escenas de radar se estiman con 40,6 pasadas al año (316 en los 7,79 años del notebook).
+- Consecuencia del mínimo de 0,5: Eventos cuesta 25 para cualquier período de hasta 4 años, y 50 a 8 años.
+  Para que los períodos cortos cuesten menos que 25, basta con bajar `PERIOD_FACTOR_MIN`.
 
 ### Cómo calza con el informe
 
-Los esfuerzos base están calibrados para que, a ≤ 25 km² y en el período de referencia, cada servicio
-cueste **exactamente** lo de la Tabla 10 (Clima 10, Terreno 20, Imágenes 30, Eventos 50, Informe 80), y
-el doble entre 25 y 81 km². Así se cumple CP-15 (Terreno en 60 km² = 40) y la Tabla 10 sigue siendo
-válida como **precio de referencia**. Lo único nuevo es que Eventos cuesta menos con períodos cortos
-(2 años: 31 créditos) y más con largos (tope de 1,5× por tarea).
+Los esfuerzos base están calibrados para que, a ≤ 25 km² y con 8 años (el período por defecto de la
+interfaz), cada servicio cueste **exactamente** lo de la Tabla 10 (Clima 10, Terreno 20, Imágenes 30,
+Eventos 50, Informe 80), y el doble entre 25 y 81 km². El período del notebook (7,79 años) redondea al
+mismo precio. Así se cumple CP-15 (Terreno en 60 km² = 40) y la Tabla 10 sigue siendo válida como
+**precio de referencia**. Lo nuevo es que Eventos cuesta menos con períodos cortos (hasta 4 años: 25)
+y más con largos (tope de 1,5× por tarea).
 
-> Esto cambia lo que dice el informe ("Σ créditos de cada producto × factor_area"). Si se adopta, hay
-> que reflejarlo en el informe final o en la defensa; si no, basta con fijar `PERIOD_FACTOR_MIN` y
-> `PERIOD_FACTOR_MAX` en 1 y el modelo vuelve a ser el del informe.
+> Esto cambia lo que dice el informe ("Σ créditos de cada producto × factor_area"); el autor lo aprobó
+> y hay que reflejarlo en el informe final o en la defensa.
 
 ### Quién calcula
 

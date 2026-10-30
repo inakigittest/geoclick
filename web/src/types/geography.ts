@@ -22,38 +22,6 @@ export interface GeographicArea {
   createdAt: string
 }
 
-export interface EnvironmentalMetrics {
-  elevationMeters: number
-  temperatureCelsius: number
-  precipitationMm: number
-  humidityPercent: number
-}
-
-export interface SatelliteImageryInfo {
-  source: string
-  captureDate: string
-  resolutionMeters: number
-  cloudCoveragePercent: number
-}
-
-export interface GeographicIndicator {
-  label: string
-  status: 'available' | 'planned'
-  description: string
-}
-
-export interface AnalysisResult {
-  id: string
-  area: GeographicArea
-  metrics: EnvironmentalMetrics
-  imagery: SatelliteImageryInfo
-  otherIndicators: GeographicIndicator[]
-  generatedAt: string
-  /** Always true today: no backend is connected yet. Kept explicit so the
-   * UI never has to guess whether a result is real. */
-  isMockData: true
-}
-
 export interface NamedLocation {
   name: string
   region: string

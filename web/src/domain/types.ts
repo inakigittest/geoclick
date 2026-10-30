@@ -1,3 +1,5 @@
+import type { Polygon } from 'geojson'
+
 /**
  * Domain types for queries, credits and payments. String literals follow the
  * ES2 report's data model (Anexo A) so they map 1:1 to the Supabase tables and
@@ -87,6 +89,24 @@ export interface Quote {
   groups: QueryGroup[]
   /** The client-side quote is a preview; the API's quote is the one reserved. */
   isEstimate: boolean
+}
+
+/** `consulta.estado` in the data model. */
+export type QueryStatus = 'pendiente' | 'procesando' | 'completada' | 'parcial' | 'fallida'
+
+/** `consulta` in the data model, as the API returns it. */
+export interface Query {
+  id: string
+  request: QueryRequest
+  /** GeoJSON (RFC 7946) polygon of the area. */
+  area: Polygon
+  status: QueryStatus
+  /** Credits reserved when the query was accepted. */
+  reservedCredits: number
+  /** Credits finally charged, once settled; only delivered products count. */
+  chargedCredits: number | null
+  createdAt: string
+  finishedAt: string | null
 }
 
 export type CreditMovementType = 'compra' | 'asignacion' | 'consumo' | 'devolucion'

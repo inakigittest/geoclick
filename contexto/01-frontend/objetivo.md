@@ -23,7 +23,7 @@ API (objetivos 2 y 3), se cambia la implementación de los servicios y las panta
 | Soporte: reportar incidencia | `/soporte` | CU-08 | — | Baja |
 | Admin: catálogo de productos y proveedores | `/admin/catalogo` | CU-09 | CP-11 | Baja |
 | Admin: estadísticas | `/admin/estadisticas` | CU-10 | — | Baja (HU-10, se recorta primero) |
-| Landing pública | `/` | — | — | Por confirmar |
+| Portada pública | `/` | — | — | Paso 1.9 (confirmada por el autor) |
 
 ## La primera consulta en 4 pasos (K5)
 
@@ -53,13 +53,14 @@ Cada paso muestra el estado del siguiente para que el usuario sepa cuánto falta
 | 1.0 ✅ | Repositorio, boceto en `web/`, Vitest, **cálculo de créditos por esfuerzo** y **pagos simulados** (`domain/`, `services/`) | 26 pruebas en verde; build sin errores |
 | 1.1 ✅ | Tokens en `@theme`, IBM Plex Sans, shell de la app (marca, alcance, saldo, tope mensual, navegación por rol, menú de teléfono), rutas de todas las pantallas, `VITE_DATOS=mock\|api`, cuentas de ejemplo por rol, mapa con carga diferida | 31 pruebas en verde; build sin errores; capturas a 1440/768/390 sin errores de consola |
 | 1.2 ✅ | Mapa: satélite con nombres y calles, dibujo de polígono y rectángulo con Geoman (vértices editables, Escape cancela), ingreso por coordenadas, medidor de área, validación (km², Chile continental, tope por tipo) | 45 pruebas unitarias y 5 de interfaz (CP-03, CP-04, CP-05, dibujo con mouse, Escape) en verde |
-| 1.3 | Servicios, fechas, costo y confirmación; saldo insuficiente → recarga | CP-15 (Terreno en 60 km² cobra 40); costo calculado por `dominio/costo.ts` |
+| 1.3 ✅ | Servicios con su precio para el área, período (último año, 3 u 8 años, otro), costo con desglose, saldo después, confirmación que reserva los créditos y crea la consulta `pendiente`; saldo insuficiente → recargar; tope mensual | 52 pruebas unitarias y 10 de interfaz (CP-03 completo, CP-15, saldo, informe completo, período corto) |
 | 1.4 | Resultado: estado en vivo (Realtime simulado), capas PNG con fecha y fuente, leyendas, tablas, descargas | CP-06, CP-07, CP-10 en Playwright |
 | 1.5 | Crear cuenta e ingresar, con pago simulado | CP-01 y CP-02 contra el mock |
 | 1.6 | Historial y créditos | Saldo = suma de movimientos del mock |
 | 1.7 | Comparar períodos | CP-09: misma escala y leyenda |
 | 1.8 | Organización, soporte y admin | CP-11 y CP-16 contra el mock |
-| 1.9 | Revisión final: web-design-guidelines, accesibilidad, rendimiento, crítica visual | Sin hallazgos de severidad alta; primera consulta en ≤ 4 pasos |
+| 1.9 | **Portada pública** rehecha con la corrida de páginas de design-taste-frontend: qué es, para quién, cómo funciona, precios en créditos, cobertura y límites honestos; FAQ y políticas al día | Inspección a 1440/768/390 sin fallas; el visitante entiende qué es y qué hacer en 5 segundos |
+| 1.10 | Revisión final: web-design-guidelines, accesibilidad, rendimiento, crítica visual | Sin hallazgos de severidad alta; primera consulta en ≤ 4 pasos |
 
 ## Fuera de este objetivo
 

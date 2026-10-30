@@ -58,7 +58,9 @@ export function AppLayout() {
 
       <main
         id="contenido"
-        className="mx-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-line bg-surface lg:ml-0 lg:mt-2"
+        // `relative` keeps absolutely placed descendants (sr-only text) inside the
+        // sheet's scroll; without it they stretch the document on a phone.
+        className="relative mx-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-line bg-surface lg:ml-0 lg:mt-2"
       >
         <Outlet />
       </main>

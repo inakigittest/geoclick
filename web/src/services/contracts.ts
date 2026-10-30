@@ -1,4 +1,7 @@
-import type { CreditMovement, CreditPackage, PaymentOrder, Profile } from '../domain/types'
+import type { Polygon } from 'geojson'
+import type { AreaIssue } from '../domain/areaValidation'
+import type { BalanceCheck, RequestIssue } from '../domain/effort'
+import type { CreditMovement, CreditPackage, PaymentOrder, Profile, Query, QueryRequest } from '../domain/types'
 
 /**
  * What the screens depend on. The mock implementations live in `mock/` and the
@@ -11,6 +14,35 @@ import type { CreditMovement, CreditPackage, PaymentOrder, Profile } from '../do
 /** IAuth. Sign-up and sign-in arrive in step 1.5. */
 export interface AuthApi {
   getProfile(): Promise<Profile>
+}
+
+export interface NewQuery {
+  area: Polygon
+  request: QueryRequest
+}
+
+/** Why the API turned a query down; the screen shows each in words. */
+export type QueryRejection =
+  | { reason: 'solicitud_invalida'; issues: Array<AreaIssue | RequestIssue> }
+  | { reason: 'saldo'; check: Extract<BalanceCheck, { ok: false }> }
+
+export class QueryRejectedError extends Error {
+  readonly rejection: QueryRejection
+  constructor(rejection: QueryRejection) {
+    super(`Consulta rechazada: ${rejection.reason}`)
+    this.rejection = rejection
+  }
+}
+
+/**
+ * IConsultaAPI. `createQuery` is `POST /consultas` (P2, steps 2–6): the API
+ * validates, checks data availability, prices the request, reserves the
+ * credits and queues it, answering with the query in `pendiente`.
+ */
+export interface QueriesApi {
+  createQuery(query: NewQuery): Promise<Query>
+  getQuery(id: string): Promise<Query | null>
+  listQueries(): Promise<Query[]>
 }
 
 export interface CreditsApi {

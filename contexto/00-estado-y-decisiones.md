@@ -43,16 +43,18 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 30-10-2026 | **"Dentro de Chile continental"** = tierra chilena sin Rapa Nui, Salas y Gómez, Juan Fernández ni Desventuradas, más el mar territorial (12 millas), sin Argentina, Bolivia ni Perú; el área debe tocar tierra. Así se aceptan áreas costeras como Pichiquillaipe. Se toleran astillas fuera de hasta 1 % del área por la simplificación del límite | Propuesta |
 | 30-10-2026 | Límite de Chile desde **Natural Earth 1:10m (dominio público)**, generado por `procesamiento/limites/chile_continental.py` en `web/src/data/chileContinental.json` (139 KB); el servidor usará el mismo en PostGIS | Propuesta |
 | 30-10-2026 | El área del navegador (Turf, esfera) puede diferir ~0,4 % de la de PostGIS (elipsoide); justo en el tope de 25 u 81 km² decide el servidor | Hallazgo |
+| 30-10-2026 | **Se acepta el factor de período** en el cobro de las tareas históricas; referencia de 8 años | Autor |
+| 30-10-2026 | **El clima histórico (CLIMA_HIST) va en el servicio Clima** | Autor |
+| 30-10-2026 | **La portada pública se mantiene y se rehace** según lo que debe tener una landing de GeoClick! (paso 1.9) | Autor |
+| 30-10-2026 | Al confirmar, la consulta reserva sus créditos como movimiento `consumo`; las devoluciones de lo no entregado llegan con el paso 1.4 | Propuesta |
+| 30-10-2026 | Período por defecto: últimos 8 años (precio de catálogo); atajos de 1 y 3 años y fechas libres desde 2015-07-01 | Propuesta |
 
 ## Preguntas abiertas para el autor
 
-1. **Modelo de créditos:** ¿se acepta el factor de período en las tareas históricas? Cambia la fórmula
-   del informe (los precios de referencia de la Tabla 10 se mantienen).
-2. **Productos por servicio:** ¿CLIMA_HIST va en Eventos (propuesta actual) o en Clima?
-3. **Entrega parcial:** si un servicio entrega una tarea y otra no, ¿se devuelve solo lo de la tarea que
-   falló? (Con el cobro por tarea, eso sale natural.)
-4. **Repositorio público o privado:** se recomienda privado mientras el informe no sea público.
-5. **Landing pública (geoclick.cl):** el boceto ya tiene una; ¿se mantiene en el objetivo 1?
+1. **Entrega parcial:** si un servicio entrega una tarea y otra no, ¿se devuelve solo lo de la tarea que
+   falló? (Con el cobro por tarea, eso sale natural.) Se necesita para el paso 1.4.
+2. **Mínimo del factor de período:** con 0,5, Eventos cuesta 25 para cualquier período de hasta 4 años.
+   ¿Está bien o se baja?
 
 ## Pendientes para otros objetivos
 

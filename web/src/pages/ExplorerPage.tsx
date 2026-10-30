@@ -5,18 +5,32 @@ import { LocationSearch } from '../components/map/LocationSearch'
 import { MapControls } from '../components/map/MapControls'
 import { MapSidebar } from '../components/map/MapSidebar'
 import { MapView, type DrawShape, type MapViewHandle } from '../components/map/MapView'
+import { PeriodPicker, type Period } from '../components/query/PeriodPicker'
+import { QuoteSummary } from '../components/query/QuoteSummary'
+import { ServicePicker } from '../components/query/ServicePicker'
 import { validateArea } from '../domain/areaValidation'
+import { checkBalance, quoteRequest, validateRequest } from '../domain/effort'
+import type { QueryRequest, ServiceCode } from '../domain/types'
 import { useSelectedArea } from '../hooks/useSelectedArea'
 import { useSession } from '../hooks/useSession'
+import { QueryRejectedError } from '../services/contracts'
 import type { GeographicArea, GeographicCoordinates, NamedLocation } from '../types/geography'
 import { buildArea, toGeoJsonPolygon } from '../utils/area'
+import { lastYears, todayIso } from '../utils/dates'
+
+const DEFAULT_PERIOD_YEARS = 8
 
 export function ExplorerPage() {
   const navigate = useNavigate()
-  const { profile } = useSession()
+  const { backend, profile, balance, refresh } = useSession()
   const { selectedArea, setSelectedArea } = useSelectedArea()
   const [drawShape, setDrawShape] = useState<DrawShape | null>(null)
   const [coordinateMode, setCoordinateMode] = useState(false)
+  const [services, setServices] = useState<ServiceCode[]>([])
+  const [today] = useState(todayIso)
+  const [period, setPeriod] = useState<Period>(() => ({ preset: '8', ...lastYears(DEFAULT_PERIOD_YEARS, today) }))
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const mapRef = useRef<MapViewHandle>(null)
   const userType = profile?.userType ?? 'normal'
 
@@ -24,6 +38,14 @@ export function ExplorerPage() {
     () => (selectedArea ? validateArea(toGeoJsonPolygon(selectedArea.vertices), userType) : null),
     [selectedArea, userType],
   )
+
+  const request: QueryRequest | null = check
+    ? { areaKm2: check.areaKm2, dateFrom: period.dateFrom, dateTo: period.dateTo, services }
+    : null
+  const quote = request && services.length > 0 ? quoteRequest(request) : null
+  const requestIssues = request && services.length > 0 ? validateRequest(request, userType) : []
+  const monthly = profile?.monthlyCap ? { cap: profile.monthlyCap, usedThisMonth: profile.creditsThisMonth } : undefined
+  const balanceCheck = quote && balance !== null ? checkBalance(quote.totalCredits, balance, monthly) : null
 
   function handleLocationSelect(location: NamedLocation) {
     mapRef.current?.flyTo(location.coordinates)
@@ -57,13 +79,27 @@ export function ExplorerPage() {
     mapRef.current?.fitToArea(area)
   }
 
-  function handleAnalyze() {
-    if (!selectedArea) return
-    navigate('/consultas/vista-previa')
+  async function handleSubmit() {
+    if (!selectedArea || !request) return
+    setSubmitting(true)
+    setSubmitError(null)
+    try {
+      const query = await backend.queries.createQuery({ area: toGeoJsonPolygon(selectedArea.vertices), request })
+      await refresh()
+      navigate(`/consultas/${query.id}`)
+    } catch (error) {
+      setSubmitError(
+        error instanceof QueryRejectedError
+          ? 'El servidor no aceptó la consulta. Revisa el área, el período y tu saldo.'
+          : 'No se pudo crear la consulta. Intenta de nuevo en un momento.',
+      )
+      setSubmitting(false)
+    }
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    // From md up the page fits the sheet and only the side panel scrolls; on a phone the page scrolls.
+    <div className="flex flex-1 flex-col md:min-h-0">
       <title>Nueva consulta · GeoClick!</title>
       <h1 className="px-4 pt-4 text-[22px] font-semibold text-ink">Nueva consulta</h1>
       <div className="flex flex-col gap-3 border-b border-line bg-surface p-4 xl:flex-row xl:items-center xl:justify-between">
@@ -86,7 +122,7 @@ export function ExplorerPage() {
         <CoordinateBoundsForm onSubmit={handleCoordinateSubmit} onCancel={() => setCoordinateMode(false)} />
       )}
 
-      <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+      <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
         <div className="relative min-h-[420px] flex-1 md:min-h-0">
           <MapView
             ref={mapRef}
@@ -103,7 +139,24 @@ export function ExplorerPage() {
           check={check}
           userType={userType}
           drawing={drawShape !== null}
-          onContinue={handleAnalyze}
+          choices={
+            request && (
+              <>
+                <ServicePicker selected={services} onChange={setServices} pricing={request} />
+                <PeriodPicker period={period} today={today} onChange={setPeriod} />
+              </>
+            )
+          }
+          summary={
+            <QuoteSummary
+              quote={quote}
+              requestIssues={requestIssues}
+              balanceCheck={balanceCheck}
+              submitting={submitting}
+              submitError={submitError}
+              onSubmit={handleSubmit}
+            />
+          }
         />
       </div>
     </div>

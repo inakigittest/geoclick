@@ -1,16 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { enterBounds, SANTIAGO_30KM2, SANTIAGO_3KM2 } from './helpers'
 
-/** Enters a rectangle by its bounds: the keyboard path to an area (WCAG 2.5.7). */
-async function enterBounds(page: Page, bounds: { north: number; south: number; east: number; west: number }) {
-  await page.getByRole('button', { name: 'Coordenadas' }).click()
-  await page.getByLabel('Norte', { exact: true }).fill(String(bounds.north))
-  await page.getByLabel('Sur', { exact: true }).fill(String(bounds.south))
-  await page.getByLabel('Este', { exact: true }).fill(String(bounds.east))
-  await page.getByLabel('Oeste', { exact: true }).fill(String(bounds.west))
-  await page.getByRole('button', { name: 'Crear área' }).click()
-}
-
-const analyze = (page: Page) => page.getByRole('button', { name: 'Analizar área' })
 const meter = (page: Page) => page.getByRole('meter', { name: 'Superficie del área' })
 
 test.beforeEach(async ({ page }) => {
@@ -19,25 +9,25 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('CP-03: a 3 km² area in Santiago can be queried', async ({ page }) => {
-  await enterBounds(page, { north: -33.43, south: -33.4466, east: -70.62, west: -70.64 })
+  await enterBounds(page, SANTIAGO_3KM2)
 
   await expect(meter(page)).toHaveAttribute('aria-valuetext', /^3,4 km²/)
   await expect(page.getByRole('status')).toHaveText(/lista para consultar/)
-  await expect(analyze(page)).toBeEnabled()
+  await expect(page.getByRole('group', { name: 'Qué quieres saber' })).toBeVisible()
 })
 
 test('CP-04: a normal user with 30 km² is offered the advanced type', async ({ page }) => {
-  await enterBounds(page, { north: -33.415, south: -33.4645, east: -70.6, west: -70.6592 })
+  await enterBounds(page, SANTIAGO_30KM2)
 
   await expect(page.getByText(/pasa a usuario avanzado/)).toBeVisible()
-  await expect(analyze(page)).toBeDisabled()
+  await expect(page.getByRole('group', { name: 'Qué quieres saber' })).toBeHidden()
 })
 
 test('CP-05: an area outside continental Chile is rejected', async ({ page }) => {
   await enterBounds(page, { north: -32.87, south: -32.9, east: -68.82, west: -68.86 })
 
   await expect(page.getByText(/fuera de Chile continental/)).toBeVisible()
-  await expect(analyze(page)).toBeDisabled()
+  await expect(page.getByRole('group', { name: 'Qué quieres saber' })).toBeHidden()
 })
 
 test('a rectangle drawn with the mouse becomes the area', async ({ page }) => {

@@ -1,13 +1,20 @@
-import { quoteRequest } from '../../domain/effort'
-import { REFERENCE_PERIOD } from '../../domain/pricing'
-import type { CreditMovement, Profile, QueryRequest, Role } from '../../domain/types'
-import type { AuthApi, CreditsApi, PaymentsApi, SimulatedGatewayApi } from '../contracts'
+import { checkBalance, quoteRequest, validateRequest } from '../../domain/effort'
+import type { CreditMovement, Profile, Query, QueryRequest, Role } from '../../domain/types'
+import {
+  QueryRejectedError,
+  type AuthApi,
+  type CreditsApi,
+  type PaymentsApi,
+  type QueriesApi,
+  type SimulatedGatewayApi,
+} from '../contracts'
 import { createMockPayments } from './mockPayments'
 
 export interface Backend {
   auth: AuthApi
   credits: CreditsApi
   payments: PaymentsApi
+  queries: QueriesApi
   /** Present only while payments are simulated. */
   simulatedGateway?: SimulatedGatewayApi
 }
@@ -17,7 +24,8 @@ function consumption(id: string, queryId: string, request: QueryRequest, created
   return { id, type: 'consumo', credits: -quoteRequest(request).totalCredits, queryId, createdAt }
 }
 
-const PICHIQUILLAIPE = { ...REFERENCE_PERIOD }
+/** The notebook test period (ES2 report, section 8). */
+const PICHIQUILLAIPE = { dateFrom: '2019-01-01', dateTo: '2026-10-15' }
 
 /** One sample account per role, so every screen can be reviewed without a backend. */
 const SAMPLE_ACCOUNTS: Record<Role, { profile: Omit<Profile, 'creditsThisMonth'>; movements: CreditMovement[] }> = {
@@ -79,11 +87,13 @@ function creditsSpentThisMonth(movements: CreditMovement[], now: Date): number {
 
 export function createMockBackend(role: Role, latencyMs = 300): Backend {
   const account = SAMPLE_ACCOUNTS[role]
-  const { payments, gateway, credits } = createMockPayments({
+  const { payments, gateway, credits, recordMovement } = createMockPayments({
     accountType: account.profile.accountType,
     latencyMs,
     initialMovements: account.movements,
   })
+  const queries = new Map<string, Query>()
+  let querySequence = 20
 
   const auth: AuthApi = {
     async getProfile() {
@@ -92,5 +102,49 @@ export function createMockBackend(role: Role, latencyMs = 300): Backend {
     },
   }
 
-  return { auth, credits, payments, simulatedGateway: gateway }
+  /**
+   * POST /consultas without availability (CU-17): the mock assumes every
+   * collection has data. It reserves the credits as a `consumo` movement;
+   * settling (refunds for undelivered products) arrives with step 1.4.
+   */
+  const queriesApi: QueriesApi = {
+    async createQuery({ area, request }) {
+      const profile = await auth.getProfile()
+      // Loaded on demand so the Chile boundary stays out of the main bundle.
+      const { validateArea } = await import('../../domain/areaValidation')
+      const areaCheck = validateArea(area, profile.userType)
+      const issues = [...areaCheck.issues, ...validateRequest({ ...request, areaKm2: areaCheck.areaKm2 }, profile.userType)]
+      if (issues.length > 0) {
+        throw new QueryRejectedError({ reason: 'solicitud_invalida', issues })
+      }
+
+      const quote = quoteRequest({ ...request, areaKm2: areaCheck.areaKm2 })
+      const monthly = profile.monthlyCap ? { cap: profile.monthlyCap, usedThisMonth: profile.creditsThisMonth } : undefined
+      const balance = checkBalance(quote.totalCredits, await credits.getBalance(), monthly)
+      if (!balance.ok) throw new QueryRejectedError({ reason: 'saldo', check: balance })
+
+      const id = `q-${String(++querySequence).padStart(4, '0')}`
+      recordMovement({ type: 'consumo', credits: -quote.totalCredits, queryId: id })
+      const query: Query = {
+        id,
+        request: { ...request, areaKm2: areaCheck.areaKm2 },
+        area,
+        status: 'pendiente',
+        reservedCredits: quote.totalCredits,
+        chargedCredits: null,
+        createdAt: new Date().toISOString(),
+        finishedAt: null,
+      }
+      queries.set(id, query)
+      return query
+    },
+    async getQuery(id) {
+      return queries.get(id) ?? null
+    },
+    async listQueries() {
+      return [...queries.values()]
+    },
+  }
+
+  return { auth, credits, payments, queries: queriesApi, simulatedGateway: gateway }
 }

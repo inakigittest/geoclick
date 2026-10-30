@@ -4,7 +4,7 @@ import { createMockBackend } from './mockBackend'
 describe('sample accounts', () => {
   it.each([
     ['usuario', 50],
-    ['admin_org', 140],
+    ['admin_org', 141],
     ['admin', 950],
   ] as const)('the %s balance is the sum of its movements', async (role, expected) => {
     const backend = createMockBackend(role, 0)
@@ -15,8 +15,8 @@ describe('sample accounts', () => {
 
   it('prices consumption with the quote function', async () => {
     const movements = await createMockBackend('admin_org', 0).credits.listMovements()
-    // Full report on 81 km² over the reference period: 80 × 2.
-    expect(movements.find((movement) => movement.type === 'consumo')?.credits).toBe(-160)
+    // Full report on 81 km² over the 7.79-year notebook period (factor 0.97): 159, not 80 × 2.
+    expect(movements.find((movement) => movement.type === 'consumo')?.credits).toBe(-159)
   })
 
   it('gives organisation members a monthly cap', async () => {
