@@ -14,6 +14,14 @@ export function migrationFiles(): string[] {
 }
 
 /**
+ * PGlite has no pgmq extension to install, but pgmq is plain SQL written to run without
+ * one: the migration's `create extension` runs the same version's SQL instead.
+ */
+function withPgmq(sql: string): string {
+  return sql.replace(/create extension if not exists pgmq;/i, () => readFileSync(join(here, 'vendor', 'pgmq-1.5.1.sql'), 'utf8'))
+}
+
+/**
  * A fresh database with Supabase's auth schema and roles (supabase-stub.sql)
  * and every migration applied, as `supabase db reset` would leave it.
  */
@@ -22,7 +30,7 @@ export async function createDb(): Promise<PGlite> {
   await db.exec(readFileSync(join(here, 'supabase-stub.sql'), 'utf8'))
   for (const file of migrationFiles()) {
     try {
-      await db.exec(readFileSync(join(migrationsDir, file), 'utf8'))
+      await db.exec(withPgmq(readFileSync(join(migrationsDir, file), 'utf8')))
     } catch (error) {
       throw new Error(`${file}: ${(error as Error).message}`)
     }

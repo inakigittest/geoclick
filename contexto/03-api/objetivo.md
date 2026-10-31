@@ -28,9 +28,31 @@ queda **en cola** con sus créditos reservados y sin resultados (decisión del a
 |---|---|---|
 | 3.0 ✅ | Esqueleto FastAPI en `api/` y `GET /api/health`, que prueba la base; Vercel Services en el mismo proyecto | `https://geoclick-three.vercel.app/api/health` responde OK y la app sigue igual; pytest en verde |
 | 3.1 ✅ | La API reconoce al usuario: valida el token de Supabase y lee su perfil | Pruebas de token válido, vencido, ajeno y sin sesión |
-| 3.2 | Cola con pgmq (Supabase Queues): una cola rápida y otra histórica; reservar y encolar en la misma transacción | Pruebas de base: reservar deja la consulta y su mensaje, o ninguna de las dos cosas |
+| 3.2 ✅ | Cola con pgmq (Supabase Queues): una cola rápida y otra histórica; reservar y encolar en la misma transacción | Pruebas de base: reservar deja la consulta y su mensaje, o ninguna de las dos cosas |
 | 3.3 | `POST /api/consultas` (validación, disponibilidad en STAC, reserva y encolado) y `GET /api/consultas/{id}` | CP-03, CP-04, CP-05 y CP-13 contra la API; mismos rechazos y precios que la interfaz |
 | 3.4 | El frontend crea consultas con la API; historial y estado desde Supabase, con Realtime | Recorrido en el sitio publicado: la consulta queda en cola, aparece en Historial y descuenta del saldo |
+
+## Paso 3.2: las colas
+
+- Migración `20261031001600_colas.sql`: instala **pgmq 1.5.1** (Supabase Queues) y crea `consultas_rapidas`
+  y `consultas_historicas`.
+- Una consulta aceptada deja **un mensaje por tarea** de su cotización, `{"consulta": <id>, "tarea":
+  <tarea.codigo>}`, en la cola de su grupo (`tarea.grupo`): `climateSeries`, `terrain` y `opticalRecent` a la
+  rápida; `radarHistory`, `opticalSeasons` y `climateHistory` a la histórica. Así cada tarea se reintenta y se
+  liquida por separado, y un escaneo de radar largo no atrasa un mapa de terreno (riesgo 2 de la arquitectura).
+- Lo hace un trigger `after insert` sobre `consulta` (`privado.encolar_consulta`), que corre **en la misma
+  transacción** que `reservar_consulta`: o quedan la consulta, su movimiento y sus mensajes, o nada. No hubo
+  que cambiar `reservar_consulta`.
+- El esquema `pgmq` no lo ve la API: `anon`, `authenticated` y `service_role` no tienen uso sobre él. Los
+  workers (objetivo 4) leerán con funciones propias.
+- Pruebas (PGlite): PGlite no instala extensiones como pgmq, pero pgmq es SQL puro; `db.ts` corre el SQL
+  oficial de la misma versión (`supabase/tests/vendor/pgmq-1.5.1.sql`, licencia PostgreSQL) en vez del
+  `create extension`. Seis pruebas nuevas: las colas existen; un mensaje por tarea en la cola de su grupo; una
+  consulta rechazada no deja mensajes; si el envío falla no se reserva nada; leer, ocultar y borrar un mensaje;
+  las roles de la API no tocan las colas. 76 pruebas de base en total.
+- Verificado en el proyecto real con una cuenta temporal: Terreno + Eventos reservó 70 créditos y dejó
+  `terrain` en la rápida y `radarHistory` y `opticalSeasons` en la histórica. Se borraron los mensajes y la
+  cuenta; la base quedó como antes.
 
 ## Paso 3.1: quién llama
 

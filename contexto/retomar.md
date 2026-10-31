@@ -11,13 +11,14 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 |---|---|
 | 3.0 Esqueleto FastAPI, `GET /api/health`, Vercel Services en el mismo proyecto | ✅ |
 | 3.1 La API reconoce al usuario (token de Supabase y perfil), `GET /api/perfil` | ✅ |
-| 3.2 Colas pgmq; reservar y encolar en la misma transacción | **Siguiente** |
-| 3.3 `POST /api/consultas` y `GET /api/consultas/{id}` | |
+| 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
+| 3.3 `POST /api/consultas` y `GET /api/consultas/{id}` | **Siguiente** |
 | 3.4 Frontend contra la API, con Realtime | |
 
-Pruebas al cierre: 70 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 34 de
-la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real). Asesor de Supabase (`npx supabase db advisors --linked`)
-sin hallazgos.
+Pruebas al cierre: 76 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 34 de
+la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
+Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 17.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -27,9 +28,11 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Paso 3.2:** colas con pgmq (Supabase Queues), una rápida y otra histórica; reservar los créditos y
-  encolar en la misma transacción (pruebas de base: queda la consulta y su mensaje, o ninguna de las dos).
-  Ver `03-api/objetivo.md`.
+- **Paso 3.3:** `POST /api/consultas` (validación, disponibilidad en STAC CU-17, reserva con
+  `reservar_consulta`, que ya encola) y `GET /api/consultas/{id}`; CP-03, CP-04, CP-05 y CP-13 contra la API.
+  Una cuenta `pendiente_pago` no puede crear consultas. Ver `03-api/objetivo.md`.
+- Para revisar las colas en la base real: `select * from pgmq.metrics_all()`. Si una prueba deja mensajes,
+  borrarlos por `message ->> 'consulta'` antes de borrar la cuenta.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
   con él se reactiva «Confirm email».
 

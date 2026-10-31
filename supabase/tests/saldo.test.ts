@@ -334,6 +334,82 @@ describe('reserving a query', () => {
   })
 })
 
+describe('the work queues (step 3.2)', () => {
+  /** The tasks waiting in a queue for one query, in the order they were sent. */
+  async function queued(queue: 'consultas_rapidas' | 'consultas_historicas', consulta: string) {
+    const { rows } = await db.query<{ tarea: string }>(
+      `select message ->> 'tarea' as tarea from pgmq.q_${queue} where message ->> 'consulta' = $1 order by msg_id`,
+      [consulta],
+    )
+    return rows.map((row) => row.tarea)
+  }
+
+  it('both queues exist', async () => {
+    const { rows } = await db.query<{ queue_name: string }>('select queue_name from pgmq.list_queues() order by queue_name')
+    expect(rows.map((row) => row.queue_name)).toEqual(['consultas_historicas', 'consultas_rapidas'])
+  })
+
+  it('a reserved query sends one message per task, to the queue of its group', async () => {
+    const id = await activePerson()
+    const quick = (await reserve(id, ['IMAGENES', 'TERRENO'])).rows[0].id
+    expect(await queued('consultas_rapidas', quick)).toEqual(['terrain', 'opticalRecent'])
+    expect(await queued('consultas_historicas', quick)).toEqual([])
+
+    const rich = await activePerson({}, ['10x'])
+    const full = (await reserve(rich, ['INFORME'])).rows[0].id
+    expect(await queued('consultas_rapidas', full)).toEqual(['climateSeries', 'terrain', 'opticalRecent'])
+    expect(await queued('consultas_historicas', full)).toEqual(['radarHistory', 'opticalSeasons', 'climateHistory'])
+    const { rows } = await db.query<{ message: unknown }>(`select message from pgmq.q_consultas_historicas where message ->> 'consulta' = $1 limit 1`, [full])
+    expect(rows[0].message).toEqual({ consulta: full, tarea: 'radarHistory' })
+  })
+
+  it('a rejected query leaves no message', async () => {
+    const id = await activePerson()
+    await reserve(id, ['INFORME']) // 80 of the 100
+    const before = await db.query<{ n: number }>('select (select count(*) from pgmq.q_consultas_rapidas) + (select count(*) from pgmq.q_consultas_historicas) as n')
+    expect(await rejection(() => reserve(id, ['INFORME']))).toMatchObject({ code: 'saldo_insuficiente' })
+    const after = await db.query<{ n: number }>('select (select count(*) from pgmq.q_consultas_rapidas) + (select count(*) from pgmq.q_consultas_historicas) as n')
+    expect(after.rows[0].n).toBe(before.rows[0].n)
+  })
+
+  it('if the message cannot be sent, nothing is reserved', async () => {
+    const id = await activePerson()
+    await db.query(`select pgmq.drop_queue('consultas_historicas')`)
+    const error = await errorOf(() => reserve(id, ['EVENTOS'], { from: '2018-10-16' }))
+    await db.query(`select pgmq.create('consultas_historicas')`)
+    expect(error).toMatch(/q_consultas_historicas/)
+    expect((await profile(id)).saldo_creditos).toBe(100)
+    const left = await db.query('select 1 from consulta where perfil_id = $1', [id])
+    expect(left.rows).toHaveLength(0)
+    await expectLedgersBalanced()
+  })
+
+  it('a worker reads a task, hides it while working and deletes it when done', async () => {
+    const id = await activePerson()
+    const consulta = (await reserve(id, ['TERRENO'])).rows[0].id
+    const read = await db.query<{ msg_id: number; read_ct: number; message: { consulta: string; tarea: string } }>(
+      `select * from pgmq.read('consultas_rapidas', 60, 100) where message ->> 'consulta' = $1`,
+      [consulta],
+    )
+    expect(read.rows).toHaveLength(1)
+    expect(read.rows[0]).toMatchObject({ read_ct: 1, message: { consulta, tarea: 'terrain' } })
+    // Invisible to other workers until the 60 s run out.
+    const again = await db.query(`select * from pgmq.read('consultas_rapidas', 60, 100) where message ->> 'consulta' = $1`, [consulta])
+    expect(again.rows).toHaveLength(0)
+    await db.query(`select pgmq.delete('consultas_rapidas', $1::bigint)`, [read.rows[0].msg_id])
+    expect(await queued('consultas_rapidas', consulta)).toEqual([])
+  })
+
+  it('the API roles cannot touch the queues', async () => {
+    for (const role of ['anon', 'authenticated', 'service_role']) {
+      const { rows } = await db.query<{ usage: boolean }>(`select has_schema_privilege($1, 'pgmq', 'usage') as usage`, [role])
+      expect(rows[0].usage, role).toBe(false)
+    }
+    const id = await activePerson()
+    expect(await errorOf(() => as(id, `select pgmq.send('consultas_rapidas', '{}'::jsonb)`))).toMatch(/permission denied/)
+  })
+})
+
 describe('settling a query (P2 step 8)', () => {
   const cases: { services: ServiceCode[]; failed: TaskId[]; estado: string }[] = [
     { services: ['TERRENO', 'IMAGENES'], failed: [], estado: 'completada' },

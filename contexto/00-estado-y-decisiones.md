@@ -91,6 +91,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Objetivo 3:** la API va en el mismo proyecto de Vercel con Vercel Services; la clave secreta solo en Vercel (Sensitive) y en `api/.env.local`; las consultas quedan en cola hasta el objetivo 4 (`03-api/objetivo.md`) | Autor |
 | 31-10-2026 | Vercel Services: preset **Services** y Root Directory vacío en el panel; los builds de cada servicio van en `vercel.json`, no en el panel | Hallazgo |
 | 31-10-2026 | **Sesión en la API (paso 3.1):** el token de Supabase se verifica en la API con la llave pública ES256 del proyecto (JWKS en caché), sin secreto compartido; luego se lee el perfil. Errores con `detail.codigo` estable (`sin_sesion`, `token_invalido`, `sesion_vencida`, `sin_perfil`, `cuenta_suspendida`); una cuenta suspendida no entra y una pendiente de pago sí (`03-api/objetivo.md`) | Propuesta |
+| 31-10-2026 | **Colas (paso 3.2):** pgmq 1.5.1 con `consultas_rapidas` y `consultas_historicas`; un mensaje por tarea de la cotización en la cola de su grupo, enviado por un trigger en la misma transacción que la reserva; las roles de la API no tienen acceso al esquema `pgmq` (`03-api/objetivo.md`) | Propuesta |
+| 31-10-2026 | Las pruebas de base cargan el SQL oficial de pgmq 1.5.1 en PGlite en vez de `create extension` (PGlite no la trae; pgmq es SQL puro) | Propuesta |
 | 31-10-2026 | **Fondo de relieve** (curvas de nivel del autor, `referencias/patrones_relieve.zip`): el mosaico claro, en WebP (50 KB, `web/public/fondos/relieve-claro.webp`), es el fondo del sitio público y del marco de la app (`bg-relief`). Datos, mapa, tablas y formularios siguen sobre blanco; el ítem activo de la barra lateral pasa a blanco; el pie de página queda transparente con una línea arriba. Los patrones oscuros quedan sin usar (no hay modo oscuro) | Autor (eligió dónde) |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
@@ -98,6 +100,9 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 
 - **Dominio propio para el correo:** Resend solo envía a cualquier destinatario desde un dominio verificado
   (`*.vercel.app` no sirve). ¿Se compra uno (`.cl` o `.com`) o el correo queda para más adelante?
+- **Contraseñas filtradas:** el asesor de Supabase avisa que está desactivada la revisión de contraseñas contra
+  HaveIBeenPwned (Authentication → Sign In / Providers → Email, opción de contraseñas filtradas). Supabase
+  la ofrece desde el plan Pro; con el plan gratuito queda como aviso.
 
 ## Pendientes para otros objetivos
 
