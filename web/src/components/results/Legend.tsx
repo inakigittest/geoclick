@@ -1,6 +1,7 @@
 import { LEGENDS, niceTicks, rampColor, type ContinuousLegend } from '../../domain/legends'
 import { PRODUCTS } from '../../domain/products'
 import type { ProductResult, RasterLayer } from '../../domain/types'
+import { isMockData } from '../../services'
 import { formatDate } from '../../utils/dates'
 import { formatInteger } from '../../utils/format'
 
@@ -80,7 +81,8 @@ export function Legend({ layer, product, showMeta = true }: LegendProps) {
         </ul>
       )}
 
-      {legend.kind === 'none' && layer.legend === 'color_real' && (
+      {/* Only the sample data stands in Esri's picture for the scene; the API delivers the scene itself. */}
+      {isMockData && legend.kind === 'none' && layer.legend === 'color_real' && (
         <p className="text-xs text-muted">Imagen de ejemplo de Esri World Imagery; la entrega real es la escena Sentinel-2 de esa fecha.</p>
       )}
     </section>

@@ -468,7 +468,8 @@ export function createBackendOn(supabase: Client): Backend {
     },
   }
 
-  const notYet = 'El reporte estará disponible cuando la consulta termine de procesarse.'
+  // The PDF report comes with objective 6; meanwhile each product downloads its table.
+  const notYet = 'El reporte PDF todavía no está disponible. Por ahora, descarga la tabla CSV de cada producto.'
   const storage: StorageApi = {
     async getReportUrl() {
       throw new RequestRejectedError(notYet)

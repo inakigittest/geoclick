@@ -13,6 +13,7 @@ import type { ProductCode, ProductData, ProductResult, Query } from '../domain/t
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useSession } from '../hooks/useSession'
 import { isMockData } from '../services'
+import { RequestRejectedError } from '../services/contracts'
 import { formatDate } from '../utils/dates'
 import { formatCredits, formatKm2, formatQueryId } from '../utils/format'
 
@@ -87,8 +88,9 @@ export function ResultsPage() {
     setDownloadError(null)
     try {
       download(await backend.storage.getReportUrl(query!.id), `geoclick_${query!.id}.pdf`)
-    } catch {
-      setDownloadError('No se pudo preparar el reporte. Intenta de nuevo.')
+    } catch (error) {
+      // A reason the backend explains (no report yet) is shown as is; anything else may pass on retrying.
+      setDownloadError(error instanceof RequestRejectedError ? error.message : 'No se pudo preparar el reporte. Intenta de nuevo.')
     }
   }
 
