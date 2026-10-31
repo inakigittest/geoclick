@@ -10,7 +10,7 @@ const LINKS = [
 /** A designed close: the links, then the name back at full width. */
 export function Footer() {
   return (
-    <footer className="overflow-hidden bg-raised">
+    <footer className="overflow-hidden border-t border-line">
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-10 px-5 pt-14 sm:px-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <nav aria-label="Pie de página" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">

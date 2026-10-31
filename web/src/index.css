@@ -18,6 +18,8 @@
   --font-brand: "Sora", "IBM Plex Sans", system-ui, sans-serif;
 
   --color-ground: #f6f9f9;
+  /* The relief pattern's own ground, shown until the tile loads. */
+  --color-relief: #edf1f3;
   --color-surface: #ffffff;
   --color-raised: #f2f5f5;
   --color-active: #e7ecec;
@@ -79,6 +81,13 @@ body {
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* Contour lines behind the public site and around the app's sheet: the author's
+   seamless tile (referencias/patrones_relieve.zip), as WebP. Data and forms stay
+   on white surfaces above it. */
+@utility bg-relief {
+  background: var(--color-relief) url("/fondos/relieve-claro.webp") 0 0 / 1200px 1200px repeat;
 }
 
 /* Rasters show their pixels as they are, not smoothed when enlarged. */

@@ -24,7 +24,7 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-ground lg:flex-row">
+    <div className="flex h-dvh flex-col bg-relief lg:flex-row">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"
@@ -53,7 +53,7 @@ export function AppLayout() {
       <dialog
         ref={menuRef}
         aria-label="Menú"
-        className="m-0 h-dvh max-h-none w-full max-w-none bg-ground p-0 backdrop:bg-transparent"
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-relief p-0 backdrop:bg-transparent"
       >
         <button
           type="button"

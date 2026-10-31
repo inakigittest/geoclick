@@ -52,7 +52,8 @@ const ROLE_LABELS: Record<Role, string> = {
 function navLinkClass({ isActive }: { isActive: boolean }) {
   return [
     'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors',
-    isActive ? 'bg-active font-medium text-ink' : 'text-muted hover:bg-raised hover:text-ink',
+    // White like the sheet, so the current screen reads clearly over the relief.
+    isActive ? 'bg-surface font-medium text-ink shadow-[0_0_0_1px_var(--color-line)]' : 'text-muted hover:bg-surface/70 hover:text-ink',
   ].join(' ')
 }
 

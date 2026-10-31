@@ -50,6 +50,19 @@ IBM Plex Sans (licencia OFL) trae tildes, ñ y cifras tabulares; se sirve desde 
 - **Palabras del oficio**, no genéricas: "Área dibujada", "Sin imágenes despejadas", "Desde la caché",
   "No se cobró", "Fecha de captura".
 
+## Fondo de relieve (31-10-2026, autor)
+
+El sitio público y el marco de la app (alrededor de la hoja blanca) llevan de fondo las curvas de nivel del
+autor (`referencias/patrones_relieve.zip`, fuera de git): el mosaico claro de 1200 px, sin costuras, en WebP
+calidad 80 (`web/public/fondos/relieve-claro.webp`, 50 KB), con la utilidad `bg-relief` de `index.css` y el
+color de respaldo `--color-relief: #edf1f3`.
+
+- Sobre el relieve solo va texto `ink` (8,9:1) o `muted` (5,5:1). `faint`, `accent` y el naranja de marca
+  bajan a 4,3:1: no se usan como texto directo sobre el relieve (el «Click!» del logo es logotipo, exento).
+- Mapa, tablas, formularios y tarjetas siguen sobre blanco: el relieve es marco, no fondo de datos.
+- El ítem activo de la barra lateral es blanco con borde (el gris `active` no se distinguía del relieve).
+- Las versiones oscuras del patrón quedan disponibles si algún día hay modo oscuro.
+
 ## El área sobre el mapa
 
 Contorno doble para leerse sobre cualquier fondo (≥ 3:1): trazo blanco de 4 px debajo y petróleo de

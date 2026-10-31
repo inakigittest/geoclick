@@ -25,6 +25,8 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 ## Lo que sigue
 
+- `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
+  De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
 - **Paso 3.1:** la API valida el token de Supabase del usuario y lee su perfil (pruebas de token válido,
   vencido, ajeno y sin sesión). Ver `03-api/objetivo.md`.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
