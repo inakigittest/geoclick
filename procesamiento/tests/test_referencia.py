@@ -100,3 +100,36 @@ def test_a_drawn_polygon_gives_both_products_clipped_to_it():
     assert set(dem.files) == {"elevacion.tif", "pendiente.tif"} and set(cover.files) == {"cobertura.tif"}
     # Small enough to serve as map layers (the report expected about 0.7 MB per layer at 81 km²).
     assert all(len(layer.png) < 500_000 for layer in dem.layers + cover.layers)
+
+
+# --- recent image and NDVI (step 4.2) ----------------------------------------------------------
+
+
+def test_santiago_gets_its_newest_clear_scene():
+    from datetime import date
+
+    from geoclick_proc.optico import DESPEJE_MINIMO, clearest_recent, optical_products
+
+    area = Area(Polygon([(-70.64, -33.43), (-70.62, -33.43), (-70.62, -33.4466), (-70.64, -33.4466)]))
+    scene = clearest_recent(area, date(2025, 10, 16), date(2026, 10, 15))
+    assert scene is not None and scene.clear_share >= DESPEJE_MINIMO
+    assert "2025-10-16" <= scene.date <= "2026-10-15"
+    image, ndvi = optical_products(area, date(2025, 10, 16), date(2026, 10, 15))
+    assert (image.source, image.resolution_m, image.data_date) == ("Sentinel-2 L2A", 10, scene.date)
+    assert [layer.legend for layer in image.layers + ndvi.layers] == ["color_real", "ndvi"]
+    assert set(image.files) == {"color_real.tif"} and set(ndvi.files) == {"ndvi.tif"}
+
+
+def test_the_maipo_valley_compared_with_2023():
+    from datetime import date
+
+    from geoclick_proc.optico import optical_products
+
+    area = Area(Polygon([(-70.38, -33.62), (-70.33, -33.61), (-70.31, -33.65), (-70.35, -33.67), (-70.39, -33.65)]))
+    image, ndvi = optical_products(area, date(2025, 10, 16), date(2026, 10, 15), (date(2023, 8, 17), date(2023, 10, 15)))
+    assert "2023-08-17" <= image.comparison["dataDate"] <= "2023-10-15"
+    assert [layer.id for layer in ndvi.comparison["layers"]] == ["ndvi_anterior"]
+    change = ndvi.data
+    assert change["kind"] == "comparacion_ndvi" and change["before"]["date"] == image.comparison["dataDate"]
+    # Mountain scrub and the town: a plausible mean NDVI, and most of the polygon compared.
+    assert 0.2 < change["after"]["mean"] < 0.7 and change["areaKm2"] > 0.8 * area.km2

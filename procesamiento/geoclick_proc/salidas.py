@@ -38,9 +38,13 @@ class Producto:
     source: str
     resolution_m: float
     data_date: str
-    data: dict
+    data: dict | None
     layers: list[Capa] = field(default_factory=list)
     files: dict[str, bytes] = field(default_factory=dict)
+    # CU-05: the earlier scene, {"dataDate": ..., "layers": [Capa]}.
+    comparison: dict | None = None
+    # Why part of it is missing, in words the frontend shows.
+    message: str | None = None
 
 
 def ramp(stops: tuple[str, ...], t: np.ndarray) -> np.ndarray:
@@ -60,19 +64,42 @@ def by_class(values: np.ndarray, colours: dict[int, str]) -> np.ndarray:
     return out
 
 
+def to_lonlat(values: np.ndarray, grid: GeoBox, resampling: str = "nearest") -> tuple[np.ndarray, GeoBox]:
+    """A UTM grid reprojected to EPSG:4326, the CRS Leaflet's ImageOverlay expects."""
+    source = xr.DataArray(values.astype("float32"), coords=xr_coords(grid), dims=("y", "x"))
+    source.attrs["nodata"] = np.nan
+    target = source.odc.reproject("EPSG:4326", resampling=resampling)
+    return target.values, target.odc.geobox
+
+
+def bounds_of(grid: GeoBox) -> list[list[float]]:
+    left, bottom, right, top = grid.extent.boundingbox
+    return [[bottom, left], [top, right]]
+
+
 def layer_png(
     values: np.ndarray, grid: GeoBox, area: Area, paint, resampling: str = "nearest"
 ) -> tuple[bytes, list[list[float]]]:
     """Reprojects a UTM grid to EPSG:4326, paints it and makes the outside of the polygon transparent."""
-    source = xr.DataArray(values.astype("float32"), coords=xr_coords(grid), dims=("y", "x"))
-    source.attrs["nodata"] = np.nan
-    target = source.odc.reproject("EPSG:4326", resampling=resampling)
-    target_grid = target.odc.geobox
-    rgba = paint(target.values)
-    rgba[~np.isfinite(target.values)] = 0
+    lonlat, target_grid = to_lonlat(values, grid, resampling)
+    rgba = paint(lonlat)
+    rgba[~np.isfinite(lonlat)] = 0
     rgba[~area.mask(target_grid)] = 0
-    left, bottom, right, top = target_grid.extent.boundingbox
-    return png(rgba), [[bottom, left], [top, right]]
+    return png(rgba), bounds_of(target_grid)
+
+
+def rgb_png(bands: list[np.ndarray], grid: GeoBox, area: Area) -> tuple[bytes, list[list[float]]]:
+    """Three 0–255 bands (true colour) to EPSG:4326, opaque inside the polygon."""
+    reprojected = [to_lonlat(band, grid, "bilinear") for band in bands]
+    target_grid = reprojected[0][1]
+    stack = np.stack([values for values, _ in reprojected], axis=-1)
+    rgba = np.zeros(stack.shape[:2] + (4,), dtype="uint8")
+    rgba[..., :3] = np.clip(np.nan_to_num(stack), 0, 255).astype("uint8")
+    inside = np.isfinite(stack).all(axis=-1) & area.mask(target_grid)
+    rgba[..., 3] = np.where(inside, 255, 0)
+    # Nothing kept under the transparent part: a cleaner file that compresses better.
+    rgba[~inside] = 0
+    return png(rgba), bounds_of(target_grid)
 
 
 def png(rgba: np.ndarray) -> bytes:
@@ -86,19 +113,21 @@ def png(rgba: np.ndarray) -> bytes:
 
 
 def geotiff(values: np.ndarray, grid: GeoBox, nodata: float = np.nan) -> bytes:
-    """The layer in its UTM grid, deflate-compressed, as the notebook saved them."""
+    """The layer in its UTM grid, deflate-compressed, as the notebook saved them. A 3-D array
+    (bands, y, x) is written as several bands."""
     dtype = values.dtype.name
+    bands = values if values.ndim == 3 else values[None]
     with MemoryFile() as memory:
         with memory.open(
             driver="GTiff",
             width=grid.shape.x,
             height=grid.shape.y,
-            count=1,
+            count=bands.shape[0],
             dtype=dtype,
             crs=str(grid.crs),
             transform=grid.affine,
             nodata=nodata,
             compress="deflate",
         ) as tiff:
-            tiff.write(values, 1)
+            tiff.write(bands)
         return memory.read()

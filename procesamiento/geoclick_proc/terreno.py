@@ -18,8 +18,9 @@ from .parametros import COBERTURA, COBERTURA_VERSION, DEM, RESOLUCION
 from .salidas import Capa, Producto, by_class, geotiff, layer_png, ramp
 from .stac import load_static, open_catalog
 
+# Source and the detail delivered: the coarser of the data's own resolution and the 20 m grid.
 FUENTE_DEM = ("Copernicus DEM GLO-30", 30)
-FUENTE_COBERTURA = ("ESA WorldCover v200", 10)
+FUENTE_COBERTURA = ("ESA WorldCover v200", 20)
 
 
 @dataclass

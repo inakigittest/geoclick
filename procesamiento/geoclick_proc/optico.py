@@ -1,0 +1,227 @@
+"""Recent image and NDVI (task `opticalRecent`: products IMG and NDVI), and the comparison of CU-05.
+
+For the fast query the notebook's yearly composites are replaced by the most recent clear scene of
+the period (contexto §6.3, proposal): the newest date whose clear pixels, by the Scene
+Classification, cover at least 90 % of the polygon, among scenes under 30 % tile cloud cover.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import date
+
+import numpy as np
+import odc.stac
+import pystac
+import pystac_client
+from odc.geo.geobox import GeoBox
+
+from .area import Area
+from .leyendas import BRBG
+from .parametros import S2_NUBES_MAX, SCL_DESPEJADO
+from .salidas import Capa, Producto, geotiff, layer_png, ramp, rgb_png
+from .stac import LECTURAS, open_catalog, sign
+
+COLECCION = "sentinel-2-l2a"
+FUENTE = "Sentinel-2 L2A"
+# Red, green and blue are 10 m bands: the image is delivered at their resolution.
+RESOLUCION_IMAGEN = 10
+# The Scene Classification is a 20 m band; it decides whether a date is clear.
+RESOLUCION_SCL = 20
+DESPEJE_MINIMO = 0.9
+# Dates checked together, newest first, and at most this many before giving up.
+LOTE = 8
+MAX_FECHAS = 24
+# Scenes asked to the catalog: one page, enough for MAX_FECHAS dates when an area spans two tiles.
+MAX_ESCENAS = 50
+# NDVI change that counts as loss or gain in the comparison.
+CAMBIO_NDVI = 0.1
+SIN_ESCENA = "Sin imágenes despejadas en esas fechas; no se cobró."
+SIN_ESCENA_ANTERIOR = "Sin imagen despejada en el período de comparación."
+
+
+@dataclass
+class Escena:
+    date: str
+    clear_share: float
+    red: np.ndarray
+    green: np.ndarray
+    blue: np.ndarray
+    nir: np.ndarray
+    # Clear pixels (SCL 2, 4, 5, 6, 7) and water (SCL 6), on the 10 m grid.
+    clear: np.ndarray
+    water: np.ndarray
+    grid: GeoBox
+
+    @property
+    def ndvi(self) -> np.ndarray:
+        """(B08 − B04) / (B08 + B04) on clear pixels; NaN under clouds, shadows and snow."""
+        value = (self.nir - self.red) / np.maximum(self.nir + self.red, 1e-4)
+        return np.where(self.clear, value, np.nan).astype("float32")
+
+
+def scenes_by_date(catalog: pystac_client.Client, area: Area, date_from: date, date_to: date) -> list[tuple[str, list[pystac.Item]]]:
+    """Sentinel-2 L2A under 30 % tile cloud cover, grouped by day, newest first."""
+    items = catalog.search(
+        collections=[COLECCION],
+        bbox=area.bbox,
+        datetime=f"{date_from.isoformat()}/{date_to.isoformat()}",
+        query={"eo:cloud_cover": {"lt": S2_NUBES_MAX}},
+        sortby=[{"field": "properties.datetime", "direction": "desc"}],
+        limit=MAX_ESCENAS,
+        max_items=MAX_ESCENAS,
+    ).items()
+    by_day: dict[str, list[pystac.Item]] = {}
+    for item in items:
+        by_day.setdefault(item.datetime.date().isoformat(), []).append(item)
+    return sorted(by_day.items(), reverse=True)
+
+
+def clear_share(items: list[pystac.Item], area: Area, grid: GeoBox, mask: np.ndarray) -> float:
+    """Share of the polygon with a clear pixel that day; no data (outside the swath) counts as not clear."""
+    scl = odc.stac.load(items, patch_url=sign, bands=["SCL"], geobox=grid, resampling="nearest", groupby="solar_day")
+    values = scl["SCL"].isel(time=0).values
+    return float(np.isin(values[mask], SCL_DESPEJADO).mean()) if mask.any() else 0.0
+
+
+def reflectance(items: list[pystac.Item], grid: GeoBox) -> dict[str, np.ndarray]:
+    """cargar_s2: reflectance 0–1.5 with the 04.00 baseline offset, plus the Scene Classification."""
+    data = odc.stac.load(
+        items, patch_url=sign, bands=["B02", "B03", "B04", "B08", "SCL"], geobox=grid,
+        resampling={"SCL": "nearest", "*": "bilinear"}, groupby="solar_day", pool=LECTURAS,
+    ).isel(time=0)
+    baseline = str(items[0].properties.get("s2:processing_baseline", "00.00"))
+    offset = 1000 if baseline >= "04.00" else 0
+    out = {band: np.clip((data[band].values.astype("float32") - offset) / 10000, 0, 1.5) for band in ("B02", "B03", "B04", "B08")}
+    out["SCL"] = data["SCL"].values
+    return out
+
+
+def clearest_recent(
+    area: Area, date_from: date, date_to: date, catalog: pystac_client.Client | None = None
+) -> Escena | None:
+    """The newest date of the window with ≥ 90 % of the polygon clear, or None."""
+    catalog = catalog or open_catalog()
+    candidates = scenes_by_date(catalog, area, date_from, date_to)[:MAX_FECHAS]
+    scl_grid = area.grid(RESOLUCION_SCL)
+    scl_mask = area.mask(scl_grid)
+    chosen: tuple[str, list[pystac.Item], float] | None = None
+    with ThreadPoolExecutor(max_workers=LOTE) as pool:
+        for start in range(0, len(candidates), LOTE):
+            batch = candidates[start : start + LOTE]
+            shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
+            # Newest first: the first one over the threshold in this batch wins.
+            found = next(((day, items, share) for (day, items), share in zip(batch, shares, strict=True) if share >= DESPEJE_MINIMO), None)
+            if found:
+                chosen = found
+                break
+    if chosen is None:
+        return None
+    day, items, share = chosen
+    grid = area.grid(RESOLUCION_IMAGEN)
+    bands = reflectance(items, grid)
+    return Escena(
+        date=day,
+        clear_share=round(share, 3),
+        red=bands["B04"],
+        green=bands["B03"],
+        blue=bands["B02"],
+        nir=bands["B08"],
+        clear=np.isin(bands["SCL"], SCL_DESPEJADO),
+        water=bands["SCL"] == 6,
+        grid=grid,
+    )
+
+
+def stretch(bands: list[np.ndarray], clear: np.ndarray) -> list[np.ndarray]:
+    """rgb_uint8: each band stretched between its 2nd and 98th percentiles over clear pixels."""
+    out = []
+    for band in bands:
+        values = band[clear] if clear.any() else band[np.isfinite(band)]
+        low, high = np.nanpercentile(values, [2, 98]) if values.size else (0.0, 0.3)
+        out.append(np.clip((np.nan_to_num(band) - low) / max(high - low, 1e-6) * 255, 0, 255).astype("float32"))
+    return out
+
+
+def scene_layers(scene: Escena, area: Area, suffix: str = "") -> tuple[Capa, Capa, dict[str, bytes]]:
+    """True colour and NDVI of one scene, and their GeoTIFF files."""
+    mask = area.mask(scene.grid)
+    rgb = stretch([scene.red, scene.green, scene.blue], scene.clear & mask)
+    colour_png, bounds = rgb_png(rgb, scene.grid, area)
+    ndvi = scene.ndvi
+
+    def paint_ndvi(values: np.ndarray) -> np.ndarray:
+        rgba = np.zeros(values.shape + (4,), dtype="uint8")
+        rgba[..., :3] = ramp(BRBG, (np.nan_to_num(values) + 1) / 2)
+        rgba[..., 3] = 255
+        return rgba
+
+    ndvi_png, _ = layer_png(ndvi, scene.grid, area, paint_ndvi, resampling="bilinear")
+    outside = ~mask
+    colour_tif = np.where(outside[None], 0, np.stack(rgb)).astype("uint8")
+    files = {
+        f"color_real{suffix}.tif": geotiff(colour_tif, scene.grid, nodata=0),
+        f"ndvi{suffix}.tif": geotiff(np.where(outside, np.nan, ndvi).astype("float32"), scene.grid),
+    }
+    name = " anterior" if suffix else ""
+    return (
+        Capa(f"color_real{suffix}", f"Color real{name}", "color_real", colour_png, bounds),
+        Capa(f"ndvi{suffix}", f"NDVI{name}", "ndvi", ndvi_png, bounds),
+        files,
+    )
+
+
+def ndvi_change(before: Escena, after: Escena, area: Area) -> dict:
+    """NdviChangeData: mean NDVI of both dates and the land that lost or gained more than 0.1.
+    Only pixels clear on both dates count, and water (SCL 6 on either) is left out."""
+    land = area.mask(after.grid) & before.clear & after.clear & ~before.water & ~after.water
+    a, b = before.ndvi[land], after.ndvi[land]
+    delta = b - a
+    px = RESOLUCION_IMAGEN**2 / 1e6
+    return {
+        "kind": "comparacion_ndvi",
+        "before": {"date": before.date, "mean": round(float(a.mean()), 2) if a.size else None},
+        "after": {"date": after.date, "mean": round(float(b.mean()), 2) if b.size else None},
+        "lossKm2": round(float((delta < -CAMBIO_NDVI).sum() * px), 2),
+        "gainKm2": round(float((delta > CAMBIO_NDVI).sum() * px), 2),
+        "areaKm2": round(float(land.sum() * px), 2),
+    }
+
+
+def optical_products(
+    area: Area,
+    date_from: date,
+    date_to: date,
+    compare: tuple[date, date] | None = None,
+    catalog: pystac_client.Client | None = None,
+) -> list[Producto] | None:
+    """IMG and NDVI from the newest clear scene, with the earlier one when CU-05 asks for it.
+    None when the period has no clear scene: both products are `no_disponible` and refunded."""
+    catalog = catalog or open_catalog()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        recent = pool.submit(clearest_recent, area, date_from, date_to, catalog)
+        earlier = pool.submit(clearest_recent, area, compare[0], compare[1], catalog) if compare else None
+        scene = recent.result()
+        before = earlier.result() if earlier else None
+    if scene is None:
+        return None
+
+    colour, ndvi_layer, files = scene_layers(scene, area)
+    image = Producto(
+        product="IMG", task="opticalRecent", source=FUENTE, resolution_m=RESOLUCION_IMAGEN, data_date=scene.date,
+        data=None, layers=[colour], files={k: v for k, v in files.items() if k.startswith("color_real")},
+    )
+    ndvi = Producto(
+        product="NDVI", task="opticalRecent", source=FUENTE, resolution_m=RESOLUCION_IMAGEN, data_date=scene.date,
+        data=None, layers=[ndvi_layer], files={k: v for k, v in files.items() if k.startswith("ndvi")},
+    )
+    if compare:
+        if before is None:
+            image.message = ndvi.message = SIN_ESCENA_ANTERIOR
+        else:
+            old_colour, old_ndvi, old_files = scene_layers(before, area, "_anterior")
+            image.comparison = {"dataDate": before.date, "layers": [old_colour]}
+            ndvi.comparison = {"dataDate": before.date, "layers": [old_ndvi]}
+            image.files.update({k: v for k, v in old_files.items() if k.startswith("color_real")})
+            ndvi.files.update({k: v for k, v in old_files.items() if k.startswith("ndvi")})
+            ndvi.data = ndvi_change(before, scene, area)
+    return [image, ndvi]

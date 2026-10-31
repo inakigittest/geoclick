@@ -18,6 +18,8 @@ from .parametros import STAC_URL
 
 # GDAL settings for reading COGs over HTTP (no directory listings, merged range requests).
 odc.stac.configure_rio(cloud_defaults=True)
+# Files read at the same time by one load: Europe is ~200 ms away, so reads wait mostly on the network.
+LECTURAS = 8
 
 
 def open_catalog() -> pystac_client.Client:
@@ -45,7 +47,7 @@ def load_static(
     if not items:
         raise LookupError(f"Sin datos de {collection} para el área")
     data = odc.stac.load(
-        items, patch_url=sign, bands=[band], geobox=grid, resampling=resampling, groupby="solar_day"
+        items, patch_url=sign, bands=[band], geobox=grid, resampling=resampling, groupby="solar_day", pool=LECTURAS
     )
     layer = data[band].max("time").astype("float32")
     # The date of the data (resultado.fecha_dato): the end of what the newest item covers.

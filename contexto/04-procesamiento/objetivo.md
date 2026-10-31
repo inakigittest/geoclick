@@ -38,11 +38,36 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 |---|---|---|
 | 4.0 ✅ | Base del paquete: área (polígono → UTM, grilla de 20 m), lectura parcial de COG de Planetary Computer con URL firmadas, parámetros del notebook en un solo lugar; Python 3.12 con uv | Lee el DEM de Pichiquillaipe 25 km² y da 0 a 184 m (§8) |
 | 4.1 ✅ | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
-| 4.2 | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
+| 4.2 ✅ | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
 | 4.3 | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
 | 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.2: Imagen y NDVI
+
+- `geoclick_proc/optico.py`. **Escena (autor, 31-10-2026):** la fecha más reciente del período cuyos píxeles
+  despejados (SCL en {2, 4, 5, 6, 7}) cubren **≥ 90 % del polígono**, entre las escenas con nubes de tesela
+  < 30 %. Se revisa el SCL a 20 m de 8 fechas a la vez, de la más nueva a la más vieja, hasta 24 fechas; si
+  ninguna llega, IMG y NDVI quedan `no_disponible` («Sin imágenes despejadas en esas fechas; no se cobró»).
+- **IMG:** color real B04/B03/B02, estiramiento p2–p98 sobre los píxeles despejados (`rgb_uint8` del notebook).
+  **NDVI:** (B08 − B04)/(B08 + B04) con la leyenda BrBG −1 a 1; las nubes, sombras y nieve quedan transparentes
+  (no tienen NDVI). Reflectancia con el desfase de la línea base 04.00, como `cargar_s2`.
+- **A 10 m** (resolución nativa de esas bandas; el notebook usaba 20 m porque analizaba). Propuesta.
+- **Comparación (CU-05):** la escena despejada de la ventana anterior, con las mismas reglas y escalas; cada
+  producto lleva `comparison` y NDVI trae `NdviChangeData` (medias y km² con caída o alza > 0,1, solo en
+  píxeles despejados en ambas fechas y sin agua, SCL 6). Si la ventana anterior no tiene escena, se entrega la
+  reciente con el aviso «Sin imagen despejada en el período de comparación».
+- **Resolución informada** en todos los productos: la mayor entre la del dato y la de entrega (DEM 30 m,
+  cobertura 20 m, imagen y NDVI 10 m). Propuesta.
+- Rendimiento: lectura con 8 hilos (`odc.stac.load(pool=8)`, también en Terreno) y búsqueda de una sola página
+  (50 escenas). Óptico: 7,6 a 10 s desde Chile (antes 13 a 16 s); Terreno: unos 6 s en frío, 0,3 s con la
+  conexión ya abierta. K1 se mide en Vercel (4.6). Color real: unos 750 KB por PNG para 32 km² a 10 m; si
+  pesa en los tiempos, se evalúa WebP.
+- Verificado con datos reales: Santiago (3,4 km², último año → 14-10-2026), Pichiquillaipe en invierno
+  (21-07-2026) y el valle del Maipo comparado con 2023 (15-10-2023 → 14-10-2026: NDVI medio 0,44 → 0,48,
+  6,8 km² ganaron y 1,2 perdieron vegetación).
+- Pruebas: 27 (20 locales, 7 con datos reales).
 
 ## Paso 4.1: Terreno
 
@@ -88,6 +113,4 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 
 ## Propuestas por confirmar en su paso
 
-- **Imagen y NDVI:** escena más reciente del período con ≥ 90 % de píxeles despejados (SCL en {2, 4, 5, 6, 7})
-  dentro del polígono, entre las de nubes de tesela < 30 % (umbral del notebook).
 - **Clima del período:** serie en el centroide del polígono (el reanálisis tiene celdas de 10 a 25 km).

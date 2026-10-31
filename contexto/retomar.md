@@ -15,7 +15,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 y 4.1 ✅; sigue 4.2 (`04-procesamiento/objetivo.md`) |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 a 4.2 ✅; sigue 4.3 (`04-procesamiento/objetivo.md`) |
 
 Pruebas al cierre: 80 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -30,11 +30,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 4, paso 4.2:** Imagen y NDVI en `procesamiento/geoclick_proc/`: la escena despejada más reciente
-  del período (propuesta: ≥ 90 % de píxeles despejados por SCL dentro del polígono, entre las de nubes de tesela
-  < 30 %), color real con estiramiento p2–p98 y NDVI con leyenda BrBG −1 a 1; también la escena de comparación
-  (CU-05) y `NdviChangeData`. Confirmar la propuesta con el autor. Paquete: `python -m uv run pytest` en
-  `procesamiento/` (uv está en el Python 3.11 del usuario: `python -m uv`).
+- **Objetivo 4, paso 4.3:** clima del período (TEMP, PRECIP) en `procesamiento/geoclick_proc/`: serie diaria y
+  mensual de Open-Meteo (ERA5) en el centroide del polígono, con NASA POWER de respaldo y los reintentos del
+  notebook; `MonthlySeries` para el frontend. Revisar las celdas 10 y 11 del notebook. Paquete:
+  `python -m uv run pytest` en `procesamiento/` (uv está en el Python 3.11 del usuario: `python -m uv`).
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
