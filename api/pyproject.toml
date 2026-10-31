@@ -1,0 +1,21 @@
+[project]
+name = "geoclick-api"
+version = "0.1.0"
+description = "API de consultas de GeoClick! (FastAPI en Vercel)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.162.0",
+    "httpx==0.28.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "uvicorn==0.54.0",
+]
+
+[tool.vercel]
+entrypoint = "main:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
