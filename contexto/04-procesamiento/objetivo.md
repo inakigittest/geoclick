@@ -42,7 +42,38 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 | 4.3 ✅ | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 ✅ | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 ✅ | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
-| 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+| 4.6 ✅ | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.6: los resultados en pantalla, y K1
+
+- **API** (`api/geoclick_api/resultados.py`): `GET /api/consultas/{id}` lee, para cada producto entregado, su
+  `producto.json` del bucket privado (con la clave secreta, después de leer la consulta con el token de la
+  persona: la RLS ya prueba que es suya) y **firma sus capas por una hora** en una sola solicitud a Storage.
+  Cada producto suma `dataDate`, `source`, `resolutionM`, `data`, `layers` (con `url` firmada, límites, leyenda,
+  rango y clases), `comparison` y `message`. Si un `producto.json` no se lee, el producto queda solo con su
+  estado; si la firma falla, llegan las cifras sin mapas. Los GeoTIFF aún no se exponen.
+- **Frontend**: la pantalla Resultado ya muestra las capas reales sin cambios (la API responde con la forma de
+  `Query`). «Tabla CSV» en modo `api` arma la tabla desde las cifras entregadas, con las mismas tablas del modo
+  de ejemplo (`web/src/domain/tables.ts`, movidas desde el mock). Textos corregidos: la nota «Imagen de ejemplo
+  de Esri» solo aparece con datos de ejemplo, y «Descargar reporte PDF» explica que el reporte todavía no existe
+  (objetivo 6) y ofrece las tablas, en vez de pedir que se intente de nuevo.
+- **Región:** `"regions": ["gru1"]` en `vercel.json`: la API y el worker corren en São Paulo, junto a Supabase
+  (`x-vercel-id`: `gru1::gru1`), como fija el informe.
+- **Verificado en el sitio publicado** con una cuenta temporal: capa de color real cargada desde la URL firmada
+  de Storage (565 × 471 px), NDVI con su leyenda −1 a 1, pendiente, cobertura con sus clases y elevación; cada
+  una con fuente y fecha («Sentinel-2 L2A · captura del 14-10-2026 · 10 m»); `terreno_resumen.csv` descargado.
+  Capturas a 1440, 768 y 390 revisadas, sin desborde.
+- **K1** (consulta rápida de 25 km², Terreno + Imágenes, sin caché, `consulta.tiempo_resp_ms`, en `gru1`):
+
+  | La Serena | Valparaíso | Santiago | Concepción | Temuco | Puerto Montt |
+  |---|---|---|---|---|---|
+  | 13,2 s | **16,2 s** | 12,7 s | 10,4 s | 11,5 s | 10,6 s |
+
+  Cinco de seis bajo 15 s, mediana unos 12 s; con seis muestras el P95 es la peor (16,2 s): **K1 (≤ 15 s) aún no
+  se cumple**. Por tarea (respuestas del worker): Terreno 5,3 a 7,4 s; Imagen y NDVI 10,3 a 12,8 s; el resto
+  (cola, llamada, arranque, liquidación) 2 a 4 s. El cuello de botella es la tarea óptica.
+- Pruebas: 68 de la API (5 nuevas), 140 unitarias en `web/` (1 nueva), 79 de interfaz. Todo lo de prueba se borró
+  (6 consultas, 24 resultados, 84 archivos, 12 mensajes archivados, la cuenta).
 
 ## Paso 4.5: la activación
 
@@ -186,5 +217,12 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
   25 km² da 0 a 184 m sobre 26,5 km², como la Tabla 30** (4,8 s desde Chile).
 - Las advertencias de obsolescencia de odc-geo y planetary-computer (código de terceros) se filtran en pytest.
 
-## Propuestas por confirmar en su paso
+## Para más adelante
+
+- **K1:** bajar la tarea óptica (10–13 s). Ideas, en orden: medir cada fase en Vercel (búsqueda, revisión de
+  nubes, lectura de bandas, PNG, subida); subir los archivos en paralelo; reusar el cliente del catálogo entre
+  invocaciones; WebP en vez de PNG para el color real (750 KB a 1 MB por capa); menos fechas por lote de nubes.
+  La prueba de carga CP-12 (20 consultas simultáneas) es del objetivo 7.
+- Exponer los GeoTIFF para descargar (URL firmadas), junto con el reporte PDF del objetivo 6.
+- Catálogo de respaldo (Copernicus Data Space) para Planetary Computer.
 

@@ -1,7 +1,7 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivos 1 (frontend), 2 (Supabase) y **3 (API) terminados**: una consulta se crea
-desde la interfaz y queda en cola con sus créditos reservados; falta procesarla (objetivo 4).
+Última sesión: 31-10-2026. Objetivos 1 a 4 terminados: una consulta rápida (Terreno, Imágenes, Clima del
+período) se crea en el sitio, se procesa sola y muestra sus capas reales. K1 aún no cumple (P95 16,2 s).
 Sitio publicado en https://geoclick-three.vercel.app (app + API con Vercel Services), en `origin/main`, contra el
 proyecto de Supabase `rnaoiwxdrccsqdhhplqb` (Postgres 17.6, PostGIS 3.3.7). La cuenta de administrador del
 autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/objetivo.md`.
@@ -15,9 +15,9 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 a 4.5 ✅; sigue 4.6 (`04-procesamiento/objetivo.md`) |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.6 (`04-procesamiento/objetivo.md`); **siguiente: decidir con el autor** si se baja K1 ahora o se pasa al objetivo 5 |
 
-Pruebas al cierre: 92 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
+Pruebas al cierre: 92 de base (`npm run db:test` en la raíz), 140 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
 contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 21. Procesamiento: 51 pruebas (`python -m uv run pytest` en `procesamiento/`).
@@ -30,12 +30,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 4, paso 4.6:** la API entrega capas y datos: `GET /api/consultas/{id}` lee `producto.json` de cada
-  resultado (bucket privado `resultados`) y devuelve `layers` con URL firmadas, `data`, `dataDate`, `source`,
-  `resolutionM`, `comparison` y `message`; la pantalla Resultado los muestra (los archivos para descargar,
-  también firmados). Vercel a `gru1` (São Paulo) según el informe; medir K1 (P95 ≤ 15 s a 25 km²) en el sitio
-  publicado; capturas a 1440/768/390. La consulta ya se procesa sola (pg_net + pg_cron, `WORKER_SECRET` en
-  Vercel, Vault y `api/.env.local`).
+- **Decidir con el autor:** (a) un paso 4.7 para bajar K1 (la tarea óptica tarda 10–13 s; ideas en
+  `04-procesamiento/objetivo.md`, «Para más adelante»), o (b) pasar al **objetivo 5** (worker histórico:
+  inundaciones, aluviones e incendios, clima histórico; necesita Vercel Pro por los 800 s, y caché o plan pagado
+  de Open-Meteo). El objetivo 7 incluye la prueba de carga CP-12.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
