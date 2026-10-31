@@ -1,0 +1,113 @@
+"""The worker's way into Supabase: PostgREST and Storage over HTTP with the secret key.
+
+The worker's SQL functions (supabase/migrations/…001900_worker.sql) do the writes that must be
+atomic; Storage holds the files of each result in the private `resultados` bucket.
+"""
+
+from datetime import date
+from typing import Any
+
+import httpx
+
+from .area import Area
+from .config import Settings
+from .worker import Consulta, Tarea
+
+TIMEOUT_S = 20.0
+BUCKET = "resultados"
+
+
+class SupabaseError(Exception):
+    pass
+
+
+class Supabase:
+    def __init__(self, settings: Settings, client: httpx.Client) -> None:
+        if not settings.configured:
+            raise SupabaseError("Faltan SUPABASE_URL y SUPABASE_SECRET_KEY.")
+        self._url = settings.supabase_url
+        # New Supabase keys go in the apikey header; the gateway turns them into the service role.
+        self._headers = {"apikey": settings.supabase_secret_key or ""}
+        self._client = client
+
+    def _check(self, response: httpx.Response, what: str) -> httpx.Response:
+        if response.status_code >= 300:
+            raise SupabaseError(f"{what}: {response.status_code} {response.text[:200]}")
+        return response
+
+    def rpc(self, name: str, args: dict[str, Any]) -> Any:
+        response = self._client.post(f"{self._url}/rest/v1/rpc/{name}", json=args, headers=self._headers, timeout=TIMEOUT_S)
+        return self._check(response, name).json()
+
+    def select(self, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        response = self._client.get(f"{self._url}/rest/v1/{table}", params=params, headers=self._headers, timeout=TIMEOUT_S)
+        return self._check(response, table).json()
+
+    def upload(self, path: str, data: bytes, content_type: str) -> None:
+        response = self._client.post(
+            f"{self._url}/storage/v1/object/{BUCKET}/{path}",
+            content=data,
+            headers={**self._headers, "Content-Type": content_type, "x-upsert": "true"},
+            timeout=TIMEOUT_S,
+        )
+        self._check(response, f"storage {path}")
+
+    def remove(self, paths: list[str]) -> None:
+        response = self._client.request(
+            "DELETE", f"{self._url}/storage/v1/object/{BUCKET}", json={"prefixes": paths}, headers=self._headers, timeout=TIMEOUT_S
+        )
+        self._check(response, "storage delete")
+
+
+class SupabaseBackend:
+    """worker.Backend on Supabase."""
+
+    def __init__(self, supabase: Supabase) -> None:
+        self._db = supabase
+
+    def take(self, cola: str, seconds: int) -> Tarea | None:
+        rows = self._db.rpc("tomar_tareas", {"p_cola": cola, "p_cantidad": 1, "p_segundos": seconds})
+        if not rows:
+            return None
+        row = rows[0]
+        return Tarea(msg_id=row["msg_id"], intentos=row["intentos"], consulta_id=row["consulta_id"], tarea=row["tarea_codigo"])
+
+    def archive(self, cola: str, msg_id: int) -> None:
+        self._db.rpc("archivar_tarea", {"p_cola": cola, "p_msg_id": msg_id})
+
+    def query(self, consulta_id: str) -> Consulta | None:
+        rows = self._db.select("consulta", {
+            "id": f"eq.{consulta_id}",
+            "select": "id,area,fecha_desde,fecha_hasta,comparar_desde,comparar_hasta,creditos_cobrados",
+        })
+        if not rows:
+            return None
+        row = rows[0]
+        compare = None
+        if row["comparar_desde"] and row["comparar_hasta"]:
+            compare = (date.fromisoformat(row["comparar_desde"]), date.fromisoformat(row["comparar_hasta"]))
+        return Consulta(
+            id=row["id"],
+            area=Area.from_geojson(row["area"]),
+            date_from=date.fromisoformat(row["fecha_desde"]),
+            date_to=date.fromisoformat(row["fecha_hasta"]),
+            compare=compare,
+            settled=row["creditos_cobrados"] is not None,
+        )
+
+    def cached(self, clave: str) -> str | None:
+        rows = self._db.select("resultado", {"clave_cache": f"eq.{clave}", "expira_en": "gt.now()", "select": "id"})
+        return rows[0]["id"] if rows else None
+
+    def upload(self, path: str, data: bytes, content_type: str) -> None:
+        self._db.upload(path, data, content_type)
+
+    def complete(self, consulta_id: str, tarea: str, productos: list[dict]) -> dict | None:
+        return self._db.rpc("completar_tarea", {"p_consulta": consulta_id, "p_tarea": tarea, "p_productos": productos})
+
+    def provider_blocked(self, name: str) -> bool:
+        rows = self._db.select("proveedor", {"nombre": f"eq.{name}", "bloqueado_hasta": "gt.now()", "select": "id"})
+        return bool(rows)
+
+    def record_provider(self, name: str, ok: bool) -> None:
+        self._db.rpc("registrar_proveedor", {"p_nombre": name, "p_ok": ok})

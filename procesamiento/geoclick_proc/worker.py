@@ -1,0 +1,228 @@
+"""The worker of the fast queue (P2 steps 7 and 8): one task at a time, until the queue is empty or
+the time runs out.
+
+Per task: the cache first (the same area, product and dates within 30 days); otherwise the
+product is computed, its files go to Storage and the database records it. A provider error
+leaves the message to come back after its visibility timeout, up to three attempts; then the
+products are no_disponible and their credits go back. The last task of a query settles it.
+"""
+
+import hashlib
+import json
+import time
+import traceback
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Protocol
+
+from .area import Area
+from .clima import SIN_CLIMA, climate_products
+from .optico import SIN_ESCENA, optical_products
+from .salidas import Capa, Producto
+from .terreno import load_terrain, terrain_products
+
+COLA_RAPIDA = "consultas_rapidas"
+# Seconds a taken task stays hidden: more than a fast task takes, less than a function's 300 s.
+VISIBILIDAD_S = 120
+MAX_INTENTOS = 3
+PLANETARY_COMPUTER = "Microsoft Planetary Computer"
+SIN_PROVEEDOR = "El proveedor de datos no respondió; no se cobró."
+# The cache key changes if the way a product is computed changes.
+VERSION_CACHE = 1
+
+TIPOS = {".png": "image/png", ".tif": "image/tiff", ".csv": "text/csv", ".json": "application/json"}
+
+
+@dataclass
+class Tarea:
+    msg_id: int
+    intentos: int
+    consulta_id: str
+    tarea: str
+
+
+@dataclass
+class Consulta:
+    id: str
+    area: Area
+    date_from: date
+    date_to: date
+    compare: tuple[date, date] | None
+    settled: bool
+
+
+class Backend(Protocol):
+    def take(self, cola: str, seconds: int) -> Tarea | None: ...
+    def archive(self, cola: str, msg_id: int) -> None: ...
+    def query(self, consulta_id: str) -> Consulta | None: ...
+    def cached(self, clave: str) -> str | None: ...
+    def upload(self, path: str, data: bytes, content_type: str) -> None: ...
+    def complete(self, consulta_id: str, tarea: str, productos: list[dict]) -> dict | None: ...
+    def provider_blocked(self, name: str) -> bool: ...
+    def record_provider(self, name: str, ok: bool) -> None: ...
+
+
+# Task -> its products, the provider it reads, and how it is computed (None: nothing to deliver).
+Compute = Callable[[Consulta], list[Producto] | None]
+TAREAS: dict[str, tuple[tuple[str, ...], str, str]] = {
+    "terrain": (("DEM", "COB"), PLANETARY_COMPUTER, SIN_ESCENA),
+    "opticalRecent": (("IMG", "NDVI"), PLANETARY_COMPUTER, SIN_ESCENA),
+    "climateSeries": (("TEMP", "PRECIP"), "Open-Meteo", SIN_CLIMA),
+}
+CALCULOS: dict[str, Compute] = {
+    "terrain": lambda q: terrain_products(load_terrain(q.area)),
+    "opticalRecent": lambda q: optical_products(q.area, q.date_from, q.date_to, q.compare),
+    "climateSeries": lambda q: climate_products(q.area, q.date_from, q.date_to),
+}
+
+
+def cache_key(product: str, consulta: Consulta) -> str:
+    """resultado.clave_cache: area + product + the dates the product depends on."""
+    task = next(name for name, (products, _, _) in TAREAS.items() if product in products)
+    key: dict[str, Any] = {
+        "v": VERSION_CACHE,
+        "producto": product,
+        "area": [[round(x, 6), round(y, 6)] for x, y in consulta.area.polygon.exterior.coords],
+    }
+    # Terrain does not change with the dates; the images also depend on the comparison window.
+    if task != "terrain":
+        key["fechas"] = [consulta.date_from.isoformat(), consulta.date_to.isoformat()]
+    if task == "opticalRecent" and consulta.compare:
+        key["comparar"] = [consulta.compare[0].isoformat(), consulta.compare[1].isoformat()]
+    return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
+
+
+def provider_of(producto: Producto, default: str) -> str:
+    return "NASA POWER" if producto.source.startswith("NASA POWER") else default
+
+
+def layer_entry(layer: Capa, path: str) -> dict:
+    entry = {"id": layer.id, "name": layer.name, "legend": layer.legend, "bounds": layer.bounds, "path": path}
+    if layer.range is not None:
+        entry["range"] = layer.range
+    if layer.classes is not None:
+        entry["classes"] = layer.classes
+    return entry
+
+
+def store(backend: Backend, clave: str, producto: Producto) -> str:
+    """Uploads the product's PNG layers and files and its JSON (what the API reads in 4.6)."""
+
+    def put(name: str, data: bytes) -> str:
+        path = f"{clave}/{name}"
+        backend.upload(path, data, TIPOS[name[name.rfind(".") :]])
+        return path
+
+    layers = [layer_entry(layer, put(f"{layer.id}.png", layer.png)) for layer in producto.layers]
+    comparison = None
+    if producto.comparison:
+        comparison = {
+            "dataDate": producto.comparison["dataDate"],
+            "layers": [layer_entry(layer, put(f"{layer.id}.png", layer.png)) for layer in producto.comparison["layers"]],
+        }
+    files = [{"name": name, "path": put(name, data)} for name, data in producto.files.items()]
+    manifest = {
+        "product": producto.product,
+        "task": producto.task,
+        "source": producto.source,
+        "resolutionM": producto.resolution_m,
+        "dataDate": producto.data_date,
+        "data": producto.data,
+        "message": producto.message,
+        "layers": layers,
+        "comparison": comparison,
+        "files": files,
+    }
+    return put("producto.json", json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
+
+
+def unavailable(products: tuple[str, ...], message: str) -> list[dict]:
+    return [{"producto": code, "estado": "no_disponible", "mensaje": message} for code in products]
+
+
+def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCULOS) -> str:
+    """Processes one task; returns what happened, for the logs and the tests."""
+    if task.tarea not in TAREAS:
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "tarea_desconocida"
+    products, provider, empty_message = TAREAS[task.tarea]
+    consulta = backend.query(task.consulta_id)
+    if consulta is None or consulta.settled:
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "descartada"
+    if task.intentos > MAX_INTENTOS:
+        # Taken again and again without an answer (the function died each time): give up and refund.
+        backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "no_disponible"
+
+    keys = {code: cache_key(code, consulta) for code in products}
+    cached = {code: backend.cached(key) for code, key in keys.items()}
+    if all(cached.values()):
+        backend.complete(consulta.id, task.tarea, [{"producto": code, "estado": "desde_cache", "resultado_id": cached[code]} for code in products])
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "cache"
+
+    if provider == PLANETARY_COMPUTER and backend.provider_blocked(provider):
+        # Tabla 33: an open circuit and no backup provider yet (Copernicus Data Space comes later).
+        backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "no_disponible"
+
+    try:
+        delivered = calculos[task.tarea](consulta)
+    except Exception:
+        traceback.print_exc()
+        if provider == PLANETARY_COMPUTER:
+            backend.record_provider(provider, False)
+        if task.intentos < MAX_INTENTOS:
+            # Not archived: it comes back after VISIBILIDAD_S with one more attempt.
+            return "reintento"
+        backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "no_disponible"
+
+    if provider == PLANETARY_COMPUTER:
+        backend.record_provider(provider, True)
+    if delivered is None:
+        backend.complete(consulta.id, task.tarea, unavailable(products, empty_message))
+        backend.archive(COLA_RAPIDA, task.msg_id)
+        return "no_disponible"
+
+    records = []
+    for producto in delivered:
+        key = keys[producto.product]
+        records.append({
+            "producto": producto.product,
+            "estado": "listo",
+            "resultado": {"clave": key, "ruta": store(backend, key, producto), "fecha_dato": producto.data_date, "proveedor": provider_of(producto, provider)},
+            "mensaje": producto.message,
+        })
+    backend.complete(consulta.id, task.tarea, records)
+    backend.archive(COLA_RAPIDA, task.msg_id)
+    return "listo"
+
+
+@dataclass
+class Resumen:
+    tareas: list[dict] = field(default_factory=list)
+
+
+def drain(backend: Backend, budget_s: float, clock: Callable[[], float] = time.monotonic) -> Resumen:
+    """Takes fast tasks one by one until the queue is empty or `budget_s` has gone by."""
+    started = clock()
+    summary = Resumen()
+    while clock() - started < budget_s:
+        task = backend.take(COLA_RAPIDA, VISIBILIDAD_S)
+        if task is None:
+            break
+        t0 = clock()
+        try:
+            outcome = run_task(backend, task)
+        except Exception:
+            # Storage or the database failed: logged, and the task comes back after its timeout.
+            traceback.print_exc()
+            outcome = "error"
+        summary.tareas.append({"consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1)})
+    return summary

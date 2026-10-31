@@ -1,0 +1,229 @@
+import json
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from shapely.geometry import box
+
+import main
+from geoclick_proc import worker
+from geoclick_proc.area import Area
+from geoclick_proc.config import Settings, load_settings
+from geoclick_proc.salidas import Capa, Producto
+from geoclick_proc.worker import Consulta, Tarea, cache_key, drain, run_task
+
+AREA = Area(box(-70.64, -33.4466, -70.62, -33.43))
+
+
+def consulta(**changes) -> Consulta:
+    base = dict(id="c1", area=AREA, date_from=date(2025, 10, 16), date_to=date(2026, 10, 15), compare=None, settled=False)
+    return Consulta(**{**base, **changes})
+
+
+class FakeBackend:
+    def __init__(self, queries: dict[str, Consulta] | None = None, tasks: list[Tarea] | None = None) -> None:
+        self.queries = queries if queries is not None else {"c1": consulta()}
+        self.tasks = list(tasks or [])
+        self.archived: list[int] = []
+        self.completed: list[tuple[str, str, list[dict]]] = []
+        self.files: dict[str, tuple[bytes, str]] = {}
+        self.cache: dict[str, str] = {}
+        self.blocked: set[str] = set()
+        self.provider_log: list[tuple[str, bool]] = []
+
+    def take(self, cola, seconds):
+        return self.tasks.pop(0) if self.tasks else None
+
+    def archive(self, cola, msg_id):
+        self.archived.append(msg_id)
+
+    def query(self, consulta_id):
+        return self.queries.get(consulta_id)
+
+    def cached(self, clave):
+        return self.cache.get(clave)
+
+    def upload(self, path, data, content_type):
+        self.files[path] = (data, content_type)
+
+    def complete(self, consulta_id, tarea, productos):
+        self.completed.append((consulta_id, tarea, productos))
+
+    def provider_blocked(self, name):
+        return name in self.blocked
+
+    def record_provider(self, name, ok):
+        self.provider_log.append((name, ok))
+
+
+def terrain_result(q: Consulta) -> list[Producto]:
+    layer = Capa("elevacion", "Elevación", "elevacion", b"png", [[-33.45, -70.64], [-33.43, -70.62]], range=[500.0, 600.0])
+    return [
+        Producto("DEM", "terrain", "Copernicus DEM GLO-30", 30, "2021-04-22", {"kind": "terreno"}, [layer], {"elevacion.tif": b"tif"}),
+        Producto("COB", "terrain", "ESA WorldCover v200", 20, "2021-12-31", {"kind": "cobertura", "classes": []}),
+    ]
+
+
+def task(tarea: str = "terrain", intentos: int = 1, msg_id: int = 7, consulta_id: str = "c1") -> Tarea:
+    return Tarea(msg_id=msg_id, intentos=intentos, consulta_id=consulta_id, tarea=tarea)
+
+
+def test_a_delivered_task_stores_its_files_and_records_its_products():
+    backend = FakeBackend()
+    assert run_task(backend, task(), {"terrain": terrain_result}) == "listo"
+    (consulta_id, tarea, products), = backend.completed
+    assert (consulta_id, tarea) == ("c1", "terrain")
+    dem = products[0]
+    key = cache_key("DEM", consulta())
+    assert dem["producto"] == "DEM" and dem["estado"] == "listo"
+    assert dem["resultado"] == {"clave": key, "ruta": f"{key}/producto.json", "fecha_dato": "2021-04-22", "proveedor": "Microsoft Planetary Computer"}
+    assert backend.files[f"{key}/elevacion.png"][1] == "image/png"
+    assert backend.files[f"{key}/elevacion.tif"][1] == "image/tiff"
+    manifest = json.loads(backend.files[f"{key}/producto.json"][0])
+    assert manifest["layers"] == [{"id": "elevacion", "name": "Elevación", "legend": "elevacion", "bounds": [[-33.45, -70.64], [-33.43, -70.62]], "path": f"{key}/elevacion.png", "range": [500.0, 600.0]}]
+    assert manifest["files"] == [{"name": "elevacion.tif", "path": f"{key}/elevacion.tif"}]
+    assert (manifest["source"], manifest["dataDate"], manifest["resolutionM"]) == ("Copernicus DEM GLO-30", "2021-04-22", 30)
+    assert backend.archived == [7]
+    assert backend.provider_log == [("Microsoft Planetary Computer", True)]
+
+
+def test_nothing_to_deliver_is_no_disponible_with_its_reason():
+    backend = FakeBackend()
+    assert run_task(backend, task("opticalRecent"), {"opticalRecent": lambda q: None}) == "no_disponible"
+    products = backend.completed[0][2]
+    assert [(p["producto"], p["estado"]) for p in products] == [("IMG", "no_disponible"), ("NDVI", "no_disponible")]
+    assert products[0]["mensaje"] == "Sin imágenes despejadas en esas fechas; no se cobró."
+    assert backend.archived == [7]
+
+
+def test_a_cached_result_is_reused_without_computing():
+    backend = FakeBackend()
+    backend.cache = {cache_key("DEM", consulta()): "r-dem", cache_key("COB", consulta()): "r-cob"}
+
+    def must_not_run(q):
+        raise AssertionError("computed despite the cache")
+
+    assert run_task(backend, task(), {"terrain": must_not_run}) == "cache"
+    assert backend.completed[0][2] == [
+        {"producto": "DEM", "estado": "desde_cache", "resultado_id": "r-dem"},
+        {"producto": "COB", "estado": "desde_cache", "resultado_id": "r-cob"},
+    ]
+    assert backend.files == {}
+
+
+def test_the_cache_key_follows_what_each_product_depends_on():
+    later = consulta(date_from=date(2020, 1, 1))
+    # Terrain does not depend on the dates; the images and the climate do.
+    assert cache_key("DEM", consulta()) == cache_key("DEM", later)
+    assert cache_key("IMG", consulta()) != cache_key("IMG", later)
+    assert cache_key("TEMP", consulta()) != cache_key("TEMP", later)
+    compared = consulta(compare=(date(2023, 8, 17), date(2023, 10, 15)))
+    assert cache_key("NDVI", consulta()) != cache_key("NDVI", compared)
+    assert cache_key("TEMP", consulta()) == cache_key("TEMP", compared)
+    assert cache_key("DEM", consulta()) != cache_key("COB", consulta())
+
+
+def test_a_provider_error_is_retried_and_after_three_attempts_refunded():
+    def broken(q):
+        raise ConnectionError("Planetary Computer no responde")
+
+    backend = FakeBackend()
+    assert run_task(backend, task(intentos=1), {"terrain": broken}) == "reintento"
+    assert backend.archived == [] and backend.completed == []
+    assert run_task(backend, task(intentos=3), {"terrain": broken}) == "no_disponible"
+    assert backend.completed[0][2][0]["mensaje"] == "El proveedor de datos no respondió; no se cobró."
+    assert backend.archived == [7]
+    assert backend.provider_log == [("Microsoft Planetary Computer", False)] * 2
+
+
+def test_a_task_that_keeps_coming_back_is_given_up():
+    backend = FakeBackend()
+    assert run_task(backend, task(intentos=4), {"terrain": terrain_result}) == "no_disponible"
+    assert backend.files == {}
+
+
+def test_an_open_circuit_skips_the_provider():
+    backend = FakeBackend()
+    backend.blocked = {"Microsoft Planetary Computer"}
+    assert run_task(backend, task(), {"terrain": terrain_result}) == "no_disponible"
+    assert backend.files == {}
+
+
+def test_the_climate_backup_is_recorded_as_its_provider():
+    def nasa(q):
+        return [Producto("TEMP", "climateSeries", "NASA POWER (MERRA-2)", None, "2026-10-25", {"kind": "serie_mensual"}),
+                Producto("PRECIP", "climateSeries", "NASA POWER (MERRA-2)", None, "2026-10-25", {"kind": "serie_mensual"})]
+
+    backend = FakeBackend()
+    assert run_task(backend, task("climateSeries"), {"climateSeries": nasa}) == "listo"
+    assert {p["resultado"]["proveedor"] for p in backend.completed[0][2]} == {"NASA POWER"}
+    assert backend.provider_log == []
+
+
+def test_a_deleted_or_settled_query_is_just_archived():
+    backend = FakeBackend(queries={"c2": consulta(id="c2", settled=True)})
+    assert run_task(backend, task(consulta_id="c1")) == "descartada"
+    assert run_task(backend, task(consulta_id="c2", msg_id=8)) == "descartada"
+    assert run_task(backend, task("radarHistory", msg_id=9)) == "tarea_desconocida"
+    assert backend.archived == [7, 8, 9] and backend.completed == []
+
+
+def test_drain_stops_when_the_queue_is_empty_or_time_runs_out(monkeypatch):
+    monkeypatch.setitem(worker.CALCULOS, "terrain", terrain_result)
+    backend = FakeBackend(tasks=[task(msg_id=1), task(msg_id=2)])
+    assert [t["resultado"] for t in drain(backend, 240).tareas] == ["listo", "listo"]
+
+    ticks = iter([0, 0, 1, 300, 300])
+    backend = FakeBackend(tasks=[task(msg_id=1), task(msg_id=2)])
+    assert len(drain(backend, 240, clock=lambda: next(ticks)).tareas) == 1
+    assert len(backend.tasks) == 1
+
+
+def test_drain_survives_a_storage_failure(monkeypatch):
+    monkeypatch.setitem(worker.CALCULOS, "terrain", terrain_result)
+    backend = FakeBackend(tasks=[task(msg_id=1)])
+
+    def failing_upload(path, data, content_type):
+        raise OSError("Storage caído")
+
+    backend.upload = failing_upload
+    assert [t["resultado"] for t in drain(backend, 240).tareas] == ["error"]
+    assert backend.archived == []
+
+
+# --- the web endpoint -------------------------------------------------------------------
+
+
+def test_the_endpoint_needs_its_secret(monkeypatch):
+    settings = Settings(supabase_url="https://x.supabase.co", supabase_secret_key="sb_secret_x", worker_secret="s3cret", version="abc1234")
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    ran: list[bool] = []
+    monkeypatch.setattr(main, "drain", lambda backend, budget: ran.append(True) or worker.Resumen())
+    with TestClient(main.app) as client:
+        assert client.post("/worker/rapida").status_code == 401
+        assert client.post("/worker/rapida", headers={"X-Worker-Secret": "otro"}).status_code == 401
+        assert client.post("/worker/rapida", headers={"X-Worker-Secret": "s3cret"}).json() == {"tareas": []}
+        assert client.get("/worker/health").json() == {"estado": "ok", "configurado": True, "version": "abc1234"}
+    assert ran == [True]
+
+
+def test_without_a_secret_the_worker_refuses(monkeypatch):
+    settings = Settings(supabase_url="https://x.supabase.co", supabase_secret_key="sb_secret_x", worker_secret=None, version="local")
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    with TestClient(main.app) as client:
+        assert client.post("/worker/rapida", headers={"X-Worker-Secret": ""}).status_code == 503
+
+
+def test_settings_prefer_the_environment_then_the_first_file(tmp_path):
+    first, second = tmp_path / "a.env", tmp_path / "b.env"
+    first.write_text("WORKER_SECRET=del_primero\n", encoding="utf-8")
+    second.write_text("WORKER_SECRET=del_segundo\nSUPABASE_URL=https://y.supabase.co/\nSUPABASE_SECRET_KEY=k\n", encoding="utf-8")
+    settings = load_settings(env={}, files=(first, second))
+    assert (settings.worker_secret, settings.supabase_url, settings.configured) == ("del_primero", "https://y.supabase.co", True)
+    assert load_settings(env={"WORKER_SECRET": "del_entorno"}, files=(first, second)).worker_secret == "del_entorno"
+
+
+@pytest.fixture(autouse=True)
+def clean_settings_cache():
+    yield
+    main.get_settings.cache_clear()

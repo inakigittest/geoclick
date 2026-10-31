@@ -457,6 +457,136 @@ describe('the work queues (step 3.2)', () => {
   })
 })
 
+describe('the worker of the fast queue (step 4.4)', () => {
+  interface Task {
+    msg_id: number
+    intentos: number
+    consulta_id: string
+    tarea_codigo: string
+  }
+
+  /** Takes every waiting fast task and keeps those of one query. */
+  async function take(consulta: string) {
+    const { rows } = await service<Task>(`select * from tomar_tareas('consultas_rapidas', 100, 120)`)
+    return rows.filter((row) => row.consulta_id === consulta)
+  }
+
+  const complete = (consulta: string, tarea: string, productos: object[]) =>
+    service<{ estado: string; creditos_cobrados: number | null }>('select * from completar_tarea($1, $2, $3)', [consulta, tarea, JSON.stringify(productos)])
+
+  const result = (clave: string, proveedor = 'Microsoft Planetary Computer') => ({ clave, ruta: `${clave}/producto.json`, fecha_dato: '2021-04-22', proveedor })
+
+  it('the results bucket is private', async () => {
+    const { rows } = await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'resultados'`)
+    expect(rows).toEqual([{ public: false }])
+  })
+
+  it('taking a task hides it, counts the attempt and marks the query procesando', async () => {
+    const id = await activePerson()
+    const consulta = (await reserve(id, ['TERRENO', 'IMAGENES'])).rows[0].id
+    const tasks = await take(consulta)
+    expect(tasks.map((task) => [task.tarea_codigo, task.intentos])).toEqual([['terrain', 1], ['opticalRecent', 1]])
+    expect(await take(consulta)).toEqual([])
+    const { rows } = await db.query<{ estado: string }>('select estado from consulta where id = $1', [consulta])
+    expect(rows[0].estado).toBe('procesando')
+
+    await service('select archivar_tarea($1, $2)', ['consultas_rapidas', tasks[0].msg_id])
+    const archived = await db.query('select 1 from pgmq.a_consultas_rapidas where msg_id = $1', [tasks[0].msg_id])
+    expect(archived.rows).toHaveLength(1)
+  })
+
+  it('the last task settles: delivered tasks are charged, failed ones refunded', async () => {
+    const id = await activePerson()
+    const consulta = (await reserve(id, ['TERRENO', 'IMAGENES'])).rows[0].id
+    expect((await profile(id)).saldo_creditos).toBe(50)
+
+    const first = await complete(consulta, 'terrain', [
+      { producto: 'DEM', estado: 'listo', resultado: result(`clave-dem-${consulta}`) },
+      { producto: 'COB', estado: 'listo', resultado: result(`clave-cob-${consulta}`) },
+    ])
+    // The images are still pending: nothing settled yet.
+    expect(first.rows[0]).toMatchObject({ creditos_cobrados: null })
+
+    const last = await complete(consulta, 'opticalRecent', [
+      { producto: 'IMG', estado: 'no_disponible', mensaje: 'Sin imágenes despejadas en esas fechas; no se cobró.' },
+      { producto: 'NDVI', estado: 'no_disponible', mensaje: 'Sin imágenes despejadas en esas fechas; no se cobró.' },
+    ])
+    expect(last.rows[0]).toMatchObject({ estado: 'parcial', creditos_cobrados: 20 })
+    expect((await profile(id)).saldo_creditos).toBe(80)
+
+    const products = await db.query<{ codigo: string; estado: string; ruta: string | null; mensaje_error: string | null }>(
+      `select p.codigo, cp.estado, r.ruta_storage as ruta, cp.mensaje_error from consulta_producto cp
+       join producto p on p.id = cp.producto_id left join resultado r on r.id = cp.resultado_id
+       where cp.consulta_id = $1 order by p.id`,
+      [consulta],
+    )
+    expect(products.rows.map((row) => [row.codigo, row.estado, row.ruta !== null])).toEqual([
+      ['IMG', 'no_disponible', false],
+      ['NDVI', 'no_disponible', false],
+      ['DEM', 'listo', true],
+      ['COB', 'listo', true],
+    ])
+    expect(products.rows[0].mensaje_error).toMatch(/no se cobró/)
+
+    // Completing again after the settlement changes nothing.
+    await complete(consulta, 'terrain', [{ producto: 'DEM', estado: 'no_disponible' }])
+    expect((await profile(id)).saldo_creditos).toBe(80)
+    await expectLedgersBalanced()
+  })
+
+  it('a cached result is reused without a new row, and the query is completada', async () => {
+    const id = await activePerson()
+    const first = (await reserve(id, ['TERRENO'])).rows[0].id
+    await complete(first, 'terrain', [
+      { producto: 'DEM', estado: 'listo', resultado: result(`clave-dem-cache-${first}`) },
+      { producto: 'COB', estado: 'listo', resultado: result(`clave-cob-cache-${first}`) },
+    ])
+    const cached = await db.query<{ id: string; codigo: string }>(
+      `select r.id, p.codigo from resultado r join producto p on p.id = r.producto_id where r.clave_cache like $1`,
+      [`%cache-${first}`],
+    )
+    const second = (await reserve(id, ['TERRENO'])).rows[0].id
+    const done = await complete(
+      second,
+      'terrain',
+      cached.rows.map((row) => ({ producto: row.codigo, estado: 'desde_cache', resultado_id: row.id })),
+    )
+    expect(done.rows[0]).toMatchObject({ estado: 'completada', creditos_cobrados: 20 })
+    const count = await db.query<{ n: number }>(`select count(*)::int as n from resultado where clave_cache like $1`, [`%cache-${first}`])
+    expect(count.rows[0].n).toBe(2)
+  })
+
+  it('a product of another task is refused', async () => {
+    const id = await activePerson()
+    const consulta = (await reserve(id, ['TERRENO'])).rows[0].id
+    expect(await rejection(() => complete(consulta, 'terrain', [{ producto: 'IMG', estado: 'listo' }]))).toMatchObject({ code: 'producto_ajeno' })
+  })
+
+  it('three failures in a row open a provider for 5 minutes; a success closes it (Tabla 33)', async () => {
+    const record = (ok: boolean) =>
+      service<{ estado: string; fallos_seguidos: number; bloqueado: boolean }>(
+        `select estado, fallos_seguidos, bloqueado_hasta > now() + interval '4 minutes' as bloqueado from registrar_proveedor('NASA POWER', $1)`,
+        [ok],
+      ).then(({ rows }) => rows[0])
+    expect(await record(false)).toEqual({ estado: 'degradado', fallos_seguidos: 1, bloqueado: null })
+    await record(false)
+    expect(await record(false)).toEqual({ estado: 'no_disponible', fallos_seguidos: 3, bloqueado: true })
+    expect(await record(true)).toEqual({ estado: 'operativo', fallos_seguidos: 0, bloqueado: null })
+  })
+
+  it('only the service role runs the worker\'s functions', async () => {
+    const id = await activePerson()
+    for (const sql of [
+      `select * from tomar_tareas('consultas_rapidas')`,
+      `select archivar_tarea('consultas_rapidas', 1)`,
+      `select completar_tarea('00000000-0000-4000-8000-000000000000', 'terrain', '[]')`,
+      `select registrar_proveedor('NASA POWER', true)`,
+    ]) {
+      expect(await errorOf(() => as(id, sql)), sql).toMatch(/permission denied/)
+    }
+  })
+})
+
 describe('settling a query (P2 step 8)', () => {
   const cases: { services: ServiceCode[]; failed: TaskId[]; estado: string }[] = [
     { services: ['TERRENO', 'IMAGENES'], failed: [], estado: 'completada' },

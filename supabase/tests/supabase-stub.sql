@@ -46,3 +46,13 @@ set search_path = public, extensions;
 
 -- Supabase creates it empty; migrations add the tables Realtime should broadcast.
 create publication supabase_realtime;
+
+-- Storage keeps its buckets here; the migrations only add rows.
+create schema if not exists storage;
+create table storage.buckets (
+  id text primary key,
+  name text not null unique,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);

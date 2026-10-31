@@ -1,0 +1,43 @@
+"""GeoClick! worker (objective 4). On Vercel it is the `worker` service: /worker/* lands here.
+
+Supabase calls POST /worker/rapida when a query is queued and every minute as a sweep (step 4.5),
+with the shared secret in X-Worker-Secret. Each call drains the fast queue for up to 240 s of the
+function's 300.
+"""
+
+import secrets
+from functools import lru_cache
+
+import httpx
+from fastapi import FastAPI, Header, HTTPException
+
+from geoclick_proc.config import Settings, load_settings
+from geoclick_proc.supabase import Supabase, SupabaseBackend
+from geoclick_proc.worker import drain
+
+PRESUPUESTO_S = 240
+
+app = FastAPI(title="GeoClick! worker", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return load_settings()
+
+
+@app.get("/worker/health")
+def health() -> dict:
+    settings = get_settings()
+    return {"estado": "ok", "configurado": settings.configured and bool(settings.worker_secret), "version": settings.version}
+
+
+@app.post("/worker/rapida")
+def fast_queue(x_worker_secret: str | None = Header(default=None)) -> dict:
+    settings = get_settings()
+    if not settings.configured or not settings.worker_secret:
+        raise HTTPException(503, "El worker no está configurado.")
+    if not x_worker_secret or not secrets.compare_digest(x_worker_secret, settings.worker_secret):
+        raise HTTPException(401, "Secreto inválido.")
+    with httpx.Client() as client:
+        summary = drain(SupabaseBackend(Supabase(settings, client)), PRESUPUESTO_S)
+    return {"tareas": summary.tareas}
