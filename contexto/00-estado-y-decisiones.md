@@ -10,7 +10,8 @@ Actualizado: 31-10-2026 (semana 11 del cronograma).
   Ver la evaluación en `01-frontend/objetivo.md`.
 - **Supabase:** proyecto `rnaoiwxdrccsqdhhplqb` con las migraciones del objetivo 2; la base real parte vacía.
 - **Vercel:** https://geoclick-three.vercel.app, publica cada push a `main`, conectado a Supabase. Con
-  Vercel Services: la app y la API FastAPI (`/api/*`, por ahora `/api/health`) en el mismo proyecto.
+  Vercel Services: la app y la API FastAPI (`/api/*`) en el mismo proyecto. Las consultas se crean de verdad
+  y quedan en cola (objetivo 3); falta procesarlas (objetivos 4 y 5).
 - **Cuenta de administrador del autor** creada en la base real (rol `admin`).
 
 ## Estructura del repositorio
@@ -94,6 +95,7 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Colas (paso 3.2):** pgmq 1.5.1 con `consultas_rapidas` y `consultas_historicas`; un mensaje por tarea de la cotización en la cola de su grupo, enviado por un trigger en la misma transacción que la reserva; las roles de la API no tienen acceso al esquema `pgmq` (`03-api/objetivo.md`) | Propuesta |
 | 31-10-2026 | **CU-17 (paso 3.3):** antes de cobrar, la API busca en Planetary Computer al menos una escena en el período por tarea satelital (Sentinel-2 L2A con nubes de tesela < 80 % para imagen reciente y aluviones/incendios; Sentinel-1 RTC para inundaciones; Sentinel-2 en la ventana de comparación). Sin escenas: 422 con `sin_imagenes` y no se cobra; catálogo caído tras un reintento: 503 y no se cobra. Elegir la escena despejada sobre el área es del worker | Propuesta |
 | 31-10-2026 | **API de consultas (paso 3.3):** `POST /api/consultas` revisa primero en la base (`revisar_consulta`), luego STAC, luego reserva; `GET /api/consultas/{id}` lee con el token de la persona para que decida la RLS (la de otro = 404, igual que inexistente). Respuestas con la forma de `Query` del frontend; saldo y tope = 402, cuenta inactiva = 403, problemas = 422 con `issues` (`03-api/objetivo.md`) | Propuesta |
+| 31-10-2026 | **Frontend con la API (paso 3.4):** crear y leer una consulta por la API; historial desde Supabase bajo RLS; estado por Realtime sobre `consulta` y `consulta_producto` (cada cambio recarga la consulta por la API); Vite reenvía `/api` a la API publicada en local; los ids de consulta se muestran con 8 caracteres | Propuesta |
 | 31-10-2026 | Las pruebas de base cargan el SQL oficial de pgmq 1.5.1 en PGlite en vez de `create extension` (PGlite no la trae; pgmq es SQL puro) | Propuesta |
 | 31-10-2026 | **Fondo de relieve** (curvas de nivel del autor, `referencias/patrones_relieve.zip`): el mosaico claro, en WebP (50 KB, `web/public/fondos/relieve-claro.webp`), es el fondo del sitio público y del marco de la app (`bg-relief`). Datos, mapa, tablas y formularios siguen sobre blanco; el ítem activo de la barra lateral pasa a blanco; el pie de página queda transparente con una línea arriba. Los patrones oscuros quedan sin usar (no hay modo oscuro) | Autor (eligió dónde) |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |

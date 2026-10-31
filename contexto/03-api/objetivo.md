@@ -30,7 +30,39 @@ queda **en cola** con sus créditos reservados y sin resultados (decisión del a
 | 3.1 ✅ | La API reconoce al usuario: valida el token de Supabase y lee su perfil | Pruebas de token válido, vencido, ajeno y sin sesión |
 | 3.2 ✅ | Cola con pgmq (Supabase Queues): una cola rápida y otra histórica; reservar y encolar en la misma transacción | Pruebas de base: reservar deja la consulta y su mensaje, o ninguna de las dos cosas |
 | 3.3 ✅ | `POST /api/consultas` (validación, disponibilidad en STAC, reserva y encolado) y `GET /api/consultas/{id}` | CP-03, CP-04, CP-05 y CP-13 contra la API; mismos rechazos y precios que la interfaz |
-| 3.4 | El frontend crea consultas con la API; historial y estado desde Supabase, con Realtime | Recorrido en el sitio publicado: la consulta queda en cola, aparece en Historial y descuenta del saldo |
+| 3.4 ✅ | El frontend crea consultas con la API; historial y estado desde Supabase, con Realtime | Recorrido en el sitio publicado: la consulta queda en cola, aparece en Historial y descuenta del saldo |
+
+## Paso 3.4: el frontend con la API
+
+- **Nueva consulta** crea con `POST /api/consultas`, con el `access_token` de supabase-js en `Authorization`
+  (`web/src/services/api/apiBackend.ts`). Mismo origen: en Vercel `/api/*` va al servicio `api`; en local, Vite
+  reenvía `/api` a la API publicada (`GEOCLICK_API=http://127.0.0.1:8000` para una local), en `npm run dev` y
+  en `vite preview`.
+- **Errores** (`apiFailure`): 422 `solicitud_invalida` y 402 saldo/tope → `QueryRejectedError` con la misma
+  forma que el mock; 401 → `AuthError('sin_sesion')`; 403 `cuenta_inactiva` → `AuthError('cuenta_pendiente')`;
+  el resto muestra la frase de la API. Nueva consulta ya no dice «el servidor no aceptó»: muestra cada problema
+  con las mismas frases del formulario (`components/query/issueMessages.ts`), y `sin_imagenes` dice la fuente,
+  las fechas y la tarea.
+- **Resultado** lee con `GET /api/consultas/{id}`; un id que no es UUID (enlaces viejos del modo ejemplo) es
+  «no encontrada». **Realtime** (IEventos): canal sobre `consulta` (`id=eq.…`) y `consulta_producto`
+  (`consulta_id=eq.…`); cada cambio recarga la consulta por la API. Migración `…001800` agrega las dos tablas
+  a `supabase_realtime`; Realtime aplica la RLS.
+- **Historial** sale de Supabase bajo RLS (las propias), con la misma traducción fila → `Query` que usa la API
+  (`toQuery`).
+- Mientras ningún worker la tome, los productos de una consulta `pendiente` dicen «En cola».
+- Los identificadores se muestran cortos (8 caracteres, `formatQueryId`): el UUID entero partía el título y la
+  columna del historial. Los enlaces usan el id completo.
+- Pruebas: 139 unitarias en `web/` (15 nuevas: fila → `Query`, errores de la API, frases de rechazo,
+  `createQuery`/`getQuery` con `fetch` simulado, Realtime con un cliente falso, id corto), 79 de interfaz
+  (modo ejemplo, sin cambios), 80 de base (la publicación de Realtime).
+- **Verificado en el sitio publicado** con una cuenta creada por la interfaz (registro + pago simulado):
+  Nueva consulta (Imágenes + Terreno, 3,4 km², último año) → resultado «En cola» en 2,8 s; un cambio de estado
+  en la base llegó a la página abierta por Realtime en 0,8 s, sin recargar; la consulta aparece en Historial
+  y el saldo quedó en 50; dos días sin escenas muestran «No hay escenas de Sentinel-2 L2A entre 12-10-2026 y
+  13-10-2026 para «Imagen Sentinel-2 y NDVI». Amplía las fechas; no se cobró.». Capturas a 1440, 768 y 390
+  revisadas. Cuenta, consulta y mensajes borrados.
+- Pendiente menor: «Descargar reporte PDF» se ofrece aunque la consulta no haya terminado (avisa que el reporte
+  llega al terminar); se revisa con el reporte en el objetivo 6.
 
 ## Paso 3.3: crear y leer una consulta
 

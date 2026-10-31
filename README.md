@@ -21,8 +21,9 @@ npm test        # pruebas (Vitest)
 npm run build
 ```
 
-`VITE_DATOS=mock` usa datos de ejemplo y `VITE_DATOS=api` se conecta a Supabase (es el modo del sitio
-publicado). Los pagos siguen simulados.
+`VITE_DATOS=mock` usa datos de ejemplo y `VITE_DATOS=api` se conecta a Supabase y a la API (es el modo del
+sitio publicado). En local, Vite reenvía `/api` a la API publicada; para usar una local:
+`GEOCLICK_API=http://127.0.0.1:8000 npm run dev`. Los pagos siguen simulados.
 
 ## API (FastAPI)
 
