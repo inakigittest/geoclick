@@ -20,9 +20,28 @@ workers y Storage con resultados reales (objetivos 4 y 5), pgmq (colas, con la A
 | 2.1 ✅ | Políticas RLS por rol (usuario, `admin_org`, `admin`; `anon` lee el catálogo) | 29 pruebas de base (CP-13 y matriz tabla × rol); aplicado en Supabase y asesor de seguridad y rendimiento sin hallazgos |
 | 2.2 ✅ | Funciones SQL de saldo (RPC transaccionales): alta y compra, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual, cotización en SQL con la fórmula de `domain/effort.ts`; **datos de referencia** (adelantados del 2.4) | 57 pruebas de base: cotización igual a la del frontend en 1.302 combinaciones, liquidación igual a `settle()`, saldo = suma de movimientos; aplicado en Supabase, asesor sin hallazgos |
 | 2.3 ✅ | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | 69 pruebas de base: 9 áreas de borde iguales al navegador, CP-05 de punta a punta; aplicado en Supabase, asesor sin hallazgos |
-| 2.4 | Cuentas de ejemplo (las de rol: usuario, admin. de organización con su bolsa e integrantes, admin. de GeoClick!) con su historial, en `seed.sql` | Las mismas cuentas y saldos que el mock |
+| 2.4 ✅ | Cuentas: **las de ejemplo quedan solo en el modo de datos de ejemplo**; la base real parte vacía y el autor crea su propia cuenta de administrador | Decisión del autor (31-10-2026); procedimiento abajo |
 | 2.5 | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js; el mock sigue para las pruebas | Pruebas de interfaz en verde con datos de ejemplo; recorrido manual contra Supabase |
 | 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Sitio publicado con la portada y la app contra Supabase |
+
+## Paso 2.4: cuentas en la base real
+
+Decisión del autor: las cuentas de ejemplo (contraseña pública en `/ingresar`) no se crean en Supabase, porque
+en el sitio publicado cualquiera podría entrar como administrador. Con `VITE_DATOS=api` la app no muestra
+«Cuentas de ejemplo» ni «Datos de ejemplo · ver como» (paso 2.5).
+
+**Crear la cuenta de administrador** (una vez, cuando la app ya esté conectada en el paso 2.5):
+
+1. Crear una cuenta normal desde la app (`/crear-cuenta`) con el correo propio, y pagar el paquete x en la
+   pasarela simulada para activarla.
+2. Darle el rol desde la raíz del repo (solo quien tiene acceso al proyecto puede hacerlo; ningún dato del
+   formulario puede dar este rol):
+
+   ```
+   npx supabase db query --linked "update public.perfil set rol = 'admin' where correo = '<correo>'"
+   ```
+
+Un administrador de organización no necesita esto: es quien crea la cuenta de la organización.
 
 ## Paso 2.3: Chile continental en la base
 

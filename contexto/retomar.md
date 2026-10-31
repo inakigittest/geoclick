@@ -1,6 +1,6 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 a 2.3
+Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 a 2.4
 listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
 (Postgres 17.6, PostGIS 3.3.7). Detalle en `02-supabase/objetivo.md`.
 
@@ -12,8 +12,8 @@ listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsq
 | 2.1 Políticas RLS por rol | ✅ |
 | 2.2 Funciones de saldo y datos de referencia | ✅ |
 | 2.3 Límite de Chile continental en PostGIS | ✅ |
-| **2.4 Cuentas de ejemplo (`seed.sql`)** | **Siguiente** |
-| 2.5 Frontend conectado con supabase-js | |
+| 2.4 Cuentas: las de ejemplo solo en modo ejemplo; la base real parte vacía | ✅ |
+| **2.5 Frontend conectado con supabase-js** | **Siguiente** |
 | 2.6 Vercel | |
 
 Pruebas al cierre: 69 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
@@ -23,16 +23,22 @@ La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --li
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
 pasar el SQL directo en la línea, no desde un archivo temporal).
 
-## Paso 2.4, lo que hay que hacer
+## Paso 2.5, lo que hay que hacer
 
-- Las cuentas de ejemplo del mock con nombre de rol (Usuario, Admin. de organización, Admin. de GeoClick!,
-  Integrante 1 y 2, contraseña `geoclick2026`), su organización con bolsa, topes y movimientos, el historial
-  de consultas y las incidencias de ejemplo, con los mismos saldos que `web/src/services/mock/mockBackend.ts`.
-- **Decidir con el autor dónde viven:** `seed.sql` solo corre en una base local (`supabase db reset`, que
-  necesita Docker). Para el proyecto remoto hace falta crear los usuarios en Auth (panel, o la API de
-  administración con la clave de servicio) y luego cargar sus datos. Las cuentas de ejemplo en la base
-  real son públicas (la contraseña sale en `/ingresar`): conviene que no tengan permisos reales de admin.
-- Los saldos deben salir de movimientos (saldo = suma de movimientos), como prueban `saldo.test.ts`.
+- `@supabase/supabase-js` en `web/` y un servidor `api` que implemente los contratos de
+  `web/src/services/contracts.ts` con Supabase, al lado del mock; `VITE_DATOS=mock|api` elige
+  (`web/src/services/index.ts`). Variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (la clave
+  publicable; nunca la de servicio en el frontend). `.env.example` con los nombres, sin valores.
+- Conectar: Auth (registro con `options.data` para el disparador, ingreso, cierre, sesión), perfil y tipo de
+  usuario, saldo y movimientos, paquetes y órdenes (`crear_orden`, `confirmar_pago` desde la pasarela
+  simulada), organización (perfiles del equipo, bolsa, `asignar_creditos`, `fijar_tope_mensual`), catálogo
+  (lectura; edición del admin), soporte (incidencias propias, `confirmar_cierre_incidencia`), cotización.
+- Las consultas (crear, avance, resultados) siguen en el mock hasta la API (objetivo 3): en modo `api`, la
+  pantalla Nueva consulta debe decir que el procesamiento aún no está conectado, sin romper.
+- Con `api`: ocultar «Cuentas de ejemplo» y «Datos de ejemplo · ver como»; RUT al disparador sin puntos.
+- Mapear los rechazos (`message` = código, `details` = JSON) a los errores que ya usa el frontend.
+- Auth: confirmar correo desactivado en el proyecto (el alta paga de inmediato) o decidir con el autor.
+- Pruebas: las de interfaz siguen con el mock; prueba manual del recorrido contra Supabase.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
