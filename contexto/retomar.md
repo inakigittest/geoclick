@@ -12,13 +12,13 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.0 Esqueleto FastAPI, `GET /api/health`, Vercel Services en el mismo proyecto | ✅ |
 | 3.1 La API reconoce al usuario (token de Supabase y perfil), `GET /api/perfil` | ✅ |
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
-| 3.3 `POST /api/consultas` y `GET /api/consultas/{id}` | **Siguiente** |
-| 3.4 Frontend contra la API, con Realtime | |
+| 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
+| 3.4 Frontend contra la API, con Realtime | **Siguiente** |
 
-Pruebas al cierre: 76 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 34 de
+Pruebas al cierre: 79 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 63 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 17.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 18.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -28,9 +28,16 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Paso 3.3:** `POST /api/consultas` (validación, disponibilidad en STAC CU-17, reserva con
-  `reservar_consulta`, que ya encola) y `GET /api/consultas/{id}`; CP-03, CP-04, CP-05 y CP-13 contra la API.
-  Una cuenta `pendiente_pago` no puede crear consultas. Ver `03-api/objetivo.md`.
+- **Paso 3.4:** el frontend en modo `api` crea consultas con `POST /api/consultas` (token de supabase-js en
+  `Authorization`) y las lee con `GET /api/consultas/{id}`; historial y estado desde Supabase, con Realtime.
+  Mapear los rechazos (402 saldo/tope, 422 `issues`, 403, 503) a `QueryRejection` y agregar `sin_imagenes` a
+  `RequestIssue` con su texto. Hecho cuando: en el sitio publicado la consulta queda en cola, aparece en
+  Historial y descuenta del saldo. Lleva capturas. Ver `03-api/objetivo.md`.
+- Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
+  `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
+  imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
+  token. Al terminar: borrar los mensajes de la cola por `message ->> 'consulta'` y luego las cuentas; la base
+  debe quedar con el perfil admin del autor, 1 orden y 1 movimiento.
 - Para revisar las colas en la base real: `select * from pgmq.metrics_all()`. Si una prueba deja mensajes,
   borrarlos por `message ->> 'consulta'` antes de borrar la cuenta.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
