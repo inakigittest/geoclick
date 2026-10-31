@@ -19,10 +19,25 @@ workers y Storage con resultados reales (objetivos 4 y 5), pgmq (colas, con la A
 | 2.0 ✅ | CLI de Supabase en el repo (`supabase/config.toml`), migración base: las 12 tablas del Anexo A con PostGIS, más orden de pago, estado de la cuenta y el catálogo de tareas y servicios; RLS activado en todas las tablas sin políticas; pruebas en PGlite | 13 pruebas de base en verde (`npm run db:test`) |
 | 2.1 ✅ | Políticas RLS por rol (usuario, `admin_org`, `admin`; `anon` lee el catálogo) | 29 pruebas de base (CP-13 y matriz tabla × rol); aplicado en Supabase y asesor de seguridad y rendimiento sin hallazgos |
 | 2.2 ✅ | Funciones SQL de saldo (RPC transaccionales): alta y compra, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual, cotización en SQL con la fórmula de `domain/effort.ts`; **datos de referencia** (adelantados del 2.4) | 57 pruebas de base: cotización igual a la del frontend en 1.302 combinaciones, liquidación igual a `settle()`, saldo = suma de movimientos; aplicado en Supabase, asesor sin hallazgos |
-| 2.3 | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | CP-03, CP-04 y CP-05 en SQL |
+| 2.3 ✅ | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | 69 pruebas de base: 9 áreas de borde iguales al navegador, CP-05 de punta a punta; aplicado en Supabase, asesor sin hallazgos |
 | 2.4 | Cuentas de ejemplo (las de rol: usuario, admin. de organización con su bolsa e integrantes, admin. de GeoClick!) con su historial, en `seed.sql` | Las mismas cuentas y saldos que el mock |
 | 2.5 | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js; el mock sigue para las pruebas | Pruebas de interfaz en verde con datos de ejemplo; recorrido manual contra Supabase |
 | 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Sitio publicado con la portada y la app contra Supabase |
+
+## Paso 2.3: Chile continental en la base
+
+- `privado.limite_chile` guarda las dos regiones del frontend (`web/src/data/chileContinental.json`):
+  `permitida` (tierra + 12 millas de mar, sin Argentina, Bolivia ni Perú) y `tierra` (sin islas oceánicas).
+  La migración la genera `procesamiento/limites/migracion_sql.py` desde ese mismo archivo: navegador y base
+  usan un solo límite. Si el límite cambia, se regenera el JSON con `chile_continental.py` y se escribe una
+  migración nueva con `migracion_sql.py` (cambiando el nombre de la tabla destino o con un `truncate` previo).
+- `privado.problemas_area(área, km²)` da los mismos rechazos que `validateArea`: `fuera_de_chile` con los
+  km² fuera (si pasan del 1 % del área, por la simplificación de unos 400 m del borde) y `sin_tierra` (solo
+  mar). `reservar_consulta` los suma a los de la solicitud.
+- Casos probados contra el navegador: Santiago, Pichiquillaipe con su mar, Arica, Puerto Williams (aceptados);
+  Mendoza, un área que cruza los Andes en Paso Los Libertadores, mar abierto y Rapa Nui (fuera de Chile);
+  mar dentro de las 12 millas frente a Valparaíso (sin tierra). Los km² fuera difieren menos de 3 % entre
+  PostGIS (elipsoide) y el navegador (esfera).
 
 ## Paso 2.2: funciones de saldo
 

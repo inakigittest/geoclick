@@ -1,6 +1,6 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 a 2.2
+Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 a 2.3
 listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
 (Postgres 17.6, PostGIS 3.3.7). Detalle en `02-supabase/objetivo.md`.
 
@@ -11,27 +11,28 @@ listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsq
 | 2.0 CLI de Supabase, migración base (12 tablas + agregados), pruebas en PGlite | ✅ |
 | 2.1 Políticas RLS por rol | ✅ |
 | 2.2 Funciones de saldo y datos de referencia | ✅ |
-| **2.3 Límite de Chile continental en PostGIS** | **Siguiente** |
-| 2.4 Cuentas de ejemplo (`seed.sql`) | |
+| 2.3 Límite de Chile continental en PostGIS | ✅ |
+| **2.4 Cuentas de ejemplo (`seed.sql`)** | **Siguiente** |
 | 2.5 Frontend conectado con supabase-js | |
 | 2.6 Vercel | |
 
-Pruebas al cierre: 57 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
+Pruebas al cierre: 69 de base (`npm run db:test` en la raíz), 123 unitarias y 79 de interfaz en `web/`.
 Asesor de Supabase (`npx supabase db advisors --linked`) sin hallazgos.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
-nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar).
+nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
+pasar el SQL directo en la línea, no desde un archivo temporal).
 
-## Paso 2.3, lo que hay que hacer
+## Paso 2.4, lo que hay que hacer
 
-- Cargar el límite de Chile continental (tierra + 12 millas, sin islas oceánicas ni países vecinos) desde
-  `web/src/data/chileContinental.json` (lo genera `procesamiento/limites/chile_continental.py`) en una
-  tabla PostGIS, por migración.
-- `reservar_consulta` debe rechazar un área fuera de Chile continental con los códigos que ya usa
-  `domain/areaValidation.ts` (revisar cuáles: fuera de Chile, cruza la frontera, solo mar…).
-- Pruebas: CP-03, CP-04 y CP-05 en SQL, con las mismas áreas que las pruebas de interfaz
-  (`web/e2e/helpers.ts`) y casos en la frontera (Arica, Puerto Williams, Rapa Nui, Mendoza).
-- PostGIS remoto es 3.3: usar solo funciones que existan ahí.
+- Las cuentas de ejemplo del mock con nombre de rol (Usuario, Admin. de organización, Admin. de GeoClick!,
+  Integrante 1 y 2, contraseña `geoclick2026`), su organización con bolsa, topes y movimientos, el historial
+  de consultas y las incidencias de ejemplo, con los mismos saldos que `web/src/services/mock/mockBackend.ts`.
+- **Decidir con el autor dónde viven:** `seed.sql` solo corre en una base local (`supabase db reset`, que
+  necesita Docker). Para el proyecto remoto hace falta crear los usuarios en Auth (panel, o la API de
+  administración con la clave de servicio) y luego cargar sus datos. Las cuentas de ejemplo en la base
+  real son públicas (la contraseña sale en `/ingresar`): conviene que no tengan permisos reales de admin.
+- Los saldos deben salir de movimientos (saldo = suma de movimientos), como prueban `saldo.test.ts`.
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 
