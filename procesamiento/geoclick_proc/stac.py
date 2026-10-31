@@ -47,4 +47,12 @@ def load_static(
     data = odc.stac.load(
         items, patch_url=sign, bands=[band], geobox=grid, resampling=resampling, groupby="solar_day"
     )
-    return data[band].max("time").astype("float32")
+    layer = data[band].max("time").astype("float32")
+    # The date of the data (resultado.fecha_dato): the end of what the newest item covers.
+    layer.attrs["fecha_dato"] = max(data_date(item) for item in items)
+    return layer
+
+
+def data_date(item: pystac.Item) -> str:
+    end = item.properties.get("end_datetime") or item.properties.get("datetime")
+    return str(end)[:10]

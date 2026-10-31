@@ -25,5 +25,7 @@ filterwarnings = [
     "ignore::PendingDeprecationWarning:odc.geo",
     "ignore::DeprecationWarning:odc.geo",
     "ignore::DeprecationWarning:planetary_computer",
+    # The tests open the PNG layers to check them; a PNG has no geotransform by design.
+    "ignore::rasterio.errors.NotGeoreferencedWarning",
 ]
 markers = ["red: lee datos reales de Planetary Computer (necesita internet; se omite con -m 'not red')"]

@@ -37,12 +37,35 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
 | 4.0 ✅ | Base del paquete: área (polígono → UTM, grilla de 20 m), lectura parcial de COG de Planetary Computer con URL firmadas, parámetros del notebook en un solo lugar; Python 3.12 con uv | Lee el DEM de Pichiquillaipe 25 km² y da 0 a 184 m (§8) |
-| 4.1 | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
+| 4.1 ✅ | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
 | 4.2 | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
 | 4.3 | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
 | 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.1: Terreno
+
+- `geoclick_proc/terreno.py`: `load_terrain` lee DEM (bilineal) y WorldCover 2.0.0 (vecino más cercano) en
+  paralelo sobre la grilla de 20 m; pendiente como el notebook; `terrain_summary` y `cover_summary` arman las
+  tablas `terreno_resumen`, `pendiente_clases` (cortes [0, 5, 15, 25, 35, 90)) y `cobertura`.
+  **Sobre el polígono dibujado**; sin máscara, sobre toda la grilla, como el notebook.
+- `terrain_products` entrega los dos productos del frontend: **DEM** (`TerrainData` + `areaKm2` y `steepKm2`;
+  capas de elevación, con su rango, y de pendiente) y **COB** (`CoverData`; capa con las clases presentes),
+  con fuente, resolución de origen (30 y 10 m), fecha del dato (2021-04-22 y 2021-12-31, del catálogo) y
+  GeoTIFF en UTM con deflate (`elevacion.tif`, `pendiente.tif`, `cobertura.tif`), sin dato fuera del polígono.
+- `geoclick_proc/salidas.py`: `Producto` y `Capa` (la forma de `ProductResult` y `RasterLayer`); cada capa se
+  reproyecta a EPSG:4326, se pinta y queda transparente fuera del polígono; límites `[[sur, oeste], [norte,
+  este]]` para el `ImageOverlay` de Leaflet.
+- `geoclick_proc/leyendas.py`: los colores de `web/src/domain/legends.ts` (viridis, BrBG, WorldCover, clases de
+  pendiente); una prueba lee `legends.ts` y falla si se desalinean.
+- **Reproduce los tres reportes al metro**: Pichiquillaipe 25 y 81 km² y San José de Maipo (superficie,
+  elevación, pendiente mediana, km² sobre 25°, las cinco clases de pendiente y cada clase de cobertura).
+  San José de Maipo imprime su bbox con 4 decimales; su tamaño es el cuadrado del notebook de radio 8 km y el
+  redondeo fija el centro en (−33,642, −70,352) con ±0,00003°: con ese cuadrado coincide exacto.
+- Tiempos: 3 a 5 s por área (lectura desde Planetary Computer, Europa), 0,2 s para armar productos. Capas de
+  un polígono de 32 km²: 22 a 56 KB en PNG; GeoTIFF de 13 a 285 KB.
+- Pruebas: 18 (13 locales, 5 con datos reales), `python -m uv run pytest` en `procesamiento/`.
 
 ## Paso 4.0: la base del paquete
 

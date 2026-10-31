@@ -4,10 +4,12 @@ import time
 
 import numpy as np
 import pytest
+from shapely.geometry import Polygon
 
 from geoclick_proc.area import Area
 from geoclick_proc.parametros import DEM
 from geoclick_proc.stac import load_static, open_catalog
+from geoclick_proc.terreno import cover_summary, load_terrain, terrain_products, terrain_summary
 
 pytestmark = pytest.mark.red
 
@@ -27,3 +29,74 @@ def test_pichiquillaipe_25_km2_elevation_is_0_to_184_m():
     assert round(float(np.nanmin(dem))) == 0
     assert round(float(np.nanmax(dem))) == 184
     assert dem.size * 400 / 1e6 == pytest.approx(26.5, abs=0.15)
+
+
+# --- the terrain tables of the three reports (section 1, "Terreno") ------------------------
+
+SLOPE_LABELS = ("0–5°", "5–15°", "15–25°", "25–35°", "Más de 35°")
+
+
+def tables(area: Area) -> tuple[dict, dict]:
+    terreno = load_terrain(area)
+    summary = terrain_summary(terreno.dem, terreno.slope)
+    cover = {row["code"]: row["km2"] for row in cover_summary(terreno.cover)["classes"]}
+    return summary, cover
+
+
+@pytest.mark.parametrize(
+    ("radius_km", "report"),
+    [
+        (
+            2.5,
+            {"area": 26.522, "max": 184.2, "steep": 0.331, "slopes": (20.014, 4.813, 1.365, 0.317, 0.014),
+             "cover": {80: 17.37, 10: 7.084, 30: 1.931, 50: 0.082, 60: 0.029, 90: 0.023, 20: 0.002}},
+        ),
+        (
+            4.5,
+            {"area": 85.933, "max": 640.8, "steep": 3.086, "slopes": (57.266, 18.615, 6.966, 2.364, 0.722),
+             "cover": {80: 48.34, 10: 31.916, 30: 5.369, 50: 0.209, 60: 0.068, 90: 0.024, 40: 0.003, 20: 0.003}},
+        ),
+    ],
+    ids=["25 km²", "81 km²"],
+)
+def test_pichiquillaipe_terrain_is_the_reports(radius_km, report):
+    """reporte_Pichiquillaipe_25_km2.pdf and _81_km2.pdf: same area, so the same figures to the metre."""
+    summary, cover = tables(Area.square(*PICHIQUILLAIPE, radius_km))
+    assert summary["areaKm2"] == report["area"]
+    assert summary["elevationM"] == {"min": 0, "median": 0, "max": report["max"]}
+    assert summary["slopeMedianDeg"] == 0
+    assert summary["steepKm2"] == report["steep"]
+    assert tuple(row["km2"] for row in summary["slopeClasses"]) == report["slopes"]
+    assert {code: km2 for code, km2 in cover.items() if km2 > 0} == report["cover"]
+
+
+def test_san_jose_de_maipo_terrain_is_the_reports():
+    """reporte_San_José_de_Maipo-2.pdf prints its bbox with 4 decimals: (-70.4386, -33.7141, -70.2654,
+    -33.5699). Its size is the notebook's square of radius 8 km, and rounding pins the centre to within
+    0.00003° of (-33.642, -70.352). That square gives the report's table to the metre."""
+    area = Area.square(-33.642, -70.352, 8)
+    assert tuple(round(value, 4) for value in area.bbox) == (-70.4386, -33.7141, -70.2654, -33.5699)
+    summary, cover = tables(area)
+    assert summary["areaKm2"] == 264.062
+    assert summary["elevationM"] == {"min": 802.5, "median": 1683.1, "max": 2837.8}
+    assert summary["slopeMedianDeg"] == 26.7
+    assert summary["steepKm2"] == 147.816
+    assert tuple(row["km2"] for row in summary["slopeClasses"]) == (9.792, 34.02, 72.434, 102.662, 45.154)
+    assert cover == {30: 110.373, 20: 102.876, 60: 28.34, 10: 19.732, 50: 1.57, 80: 0.808, 40: 0.363}
+
+
+def test_a_drawn_polygon_gives_both_products_clipped_to_it():
+    """Part of the San José de Maipo valley, drawn as a pentagon: the product as the worker will store it."""
+    area = Area(Polygon([(-70.38, -33.62), (-70.33, -33.61), (-70.31, -33.65), (-70.35, -33.67), (-70.39, -33.65)]))
+    dem, cover = terrain_products(load_terrain(area))
+    assert (dem.product, dem.task, dem.source, dem.resolution_m, dem.data_date) == ("DEM", "terrain", "Copernicus DEM GLO-30", 30, "2021-04-22")
+    assert (cover.product, cover.source, cover.data_date) == ("COB", "ESA WorldCover v200", "2021-12-31")
+    # Figures over the polygon, not its bounding box.
+    assert dem.data["areaKm2"] == pytest.approx(area.km2, rel=0.01)
+    assert sum(row["km2"] for row in cover.data["classes"]) == pytest.approx(area.km2, rel=0.01)
+    assert [layer.id for layer in dem.layers] == ["elevacion", "pendiente"]
+    assert dem.layers[0].range == [dem.data["elevationM"]["min"], dem.data["elevationM"]["max"]]
+    assert cover.layers[0].classes == [row["code"] for row in cover.data["classes"]]
+    assert set(dem.files) == {"elevacion.tif", "pendiente.tif"} and set(cover.files) == {"cobertura.tif"}
+    # Small enough to serve as map layers (the report expected about 0.7 MB per layer at 81 km²).
+    assert all(len(layer.png) < 500_000 for layer in dem.layers + cover.layers)

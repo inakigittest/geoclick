@@ -74,7 +74,8 @@ class Area:
         return GeoBox.from_bbox(bounds, resolution=resolution)
 
     def mask(self, grid: GeoBox) -> np.ndarray:
-        """True on the grid cells whose centre lies inside the polygon."""
+        """True on the grid cells whose centre lies inside the polygon (UTM work grid or EPSG:4326 layer)."""
+        polygon = self.polygon if grid.crs.epsg == 4326 else self.polygon_utm
         return rasterize(
-            [(self.polygon_utm, 1)], out_shape=grid.shape, transform=grid.affine, fill=0, dtype="uint8"
+            [(polygon, 1)], out_shape=grid.shape, transform=grid.affine, fill=0, dtype="uint8"
         ).astype(bool)
