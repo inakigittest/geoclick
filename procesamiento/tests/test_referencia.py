@@ -133,3 +133,42 @@ def test_the_maipo_valley_compared_with_2023():
     assert change["kind"] == "comparacion_ndvi" and change["before"]["date"] == image.comparison["dataDate"]
     # Mountain scrub and the town: a plausible mean NDVI, and most of the polygon compared.
     assert 0.2 < change["after"]["mean"] < 0.7 and change["areaKm2"] > 0.8 * area.km2
+
+
+# --- climate (step 4.3): the reports' 1991–2020 normals at the notebook's centre point -----------
+
+
+def test_the_climate_normals_are_the_reports():
+    """Pichiquillaipe: 3,277 mm and 10.7 °C a year. Only one place: Open-Meteo's free tier weighs each
+    request by its days and variables, and two 30-year requests in one minute exceed its limit. San José
+    de Maipo's 686 mm was checked the same way on 31-10-2026 (contexto/04-procesamiento/objetivo.md)."""
+    from datetime import date
+
+    from geoclick_proc.clima import daily_series
+
+    # Thirty years of daily data take longer than the fast query's 8 s.
+    serie = daily_series(Area.square(*PICHIQUILLAIPE, 2.5), date(1991, 1, 1), date(2020, 12, 31), timeout_s=60)
+    assert serie.source == "ERA5/ERA5-Land vía Open-Meteo"
+    years: dict[str, list[float]] = {}
+    for day, value in zip(serie.days, serie.precip_mm, strict=True):
+        if value is not None:
+            years.setdefault(day[:4], []).append(value)
+    # The notebook's normal: mean of the yearly totals of years with 360 days or more.
+    annual = [sum(values) for values in years.values() if len(values) >= 360]
+    assert round(sum(annual) / len(annual)) == 3277
+    temps = [value for value in serie.temp_mean_c if value is not None]
+    assert round(sum(temps) / len(temps), 1) == 10.7
+
+
+def test_the_climate_of_a_period_as_the_frontend_reads_it():
+    from datetime import date
+
+    from geoclick_proc.clima import climate_products
+
+    temp, precip = climate_products(Area.square(*PICHIQUILLAIPE, 2.5), date(2025, 1, 1), date(2025, 12, 31))
+    assert precip.source == "ERA5/ERA5-Land vía Open-Meteo"
+    assert [m["month"] for m in precip.data["months"]] == [f"2025-{month:02d}" for month in range(1, 13)]
+    # The rainiest point of the three: about 2,000 to 4,500 mm a year.
+    assert 2000 < sum(m["value"] for m in precip.data["months"]) < 4500
+    assert all(-5 < m["value"] < 25 for m in temp.data["months"])
+    assert precip.data_date == "2025-12-31"

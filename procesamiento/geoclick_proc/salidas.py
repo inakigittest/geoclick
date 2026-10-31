@@ -36,7 +36,7 @@ class Producto:
     product: str
     task: str
     source: str
-    resolution_m: float
+    resolution_m: float | None
     data_date: str
     data: dict | None
     layers: list[Capa] = field(default_factory=list)

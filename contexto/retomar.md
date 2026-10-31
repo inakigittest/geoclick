@@ -15,7 +15,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 a 4.2 ✅; sigue 4.3 (`04-procesamiento/objetivo.md`) |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 a 4.3 ✅; sigue 4.4 (`04-procesamiento/objetivo.md`) |
 
 Pruebas al cierre: 80 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -30,10 +30,13 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 4, paso 4.3:** clima del período (TEMP, PRECIP) en `procesamiento/geoclick_proc/`: serie diaria y
-  mensual de Open-Meteo (ERA5) en el centroide del polígono, con NASA POWER de respaldo y los reintentos del
-  notebook; `MonthlySeries` para el frontend. Revisar las celdas 10 y 11 del notebook. Paquete:
-  `python -m uv run pytest` en `procesamiento/` (uv está en el Python 3.11 del usuario: `python -m uv`).
+- **Objetivo 4, paso 4.4:** el worker. Servicio `worker` de Vercel con raíz `procesamiento/` (FastAPI, endpoint
+  protegido por secreto); toma tareas de `consultas_rapidas` mediante funciones SQL propias (`service_role` no
+  ve `pgmq`); por tarea: revisar la caché (`resultado`, misma área, producto y fechas, 30 días), si no, correr
+  `terrain_products`, `optical_products` o `climate_products`, subir PNG, GeoTIFF, CSV y JSON a un bucket privado
+  de Storage, escribir `resultado` y `consulta_producto`, borrar el mensaje; al terminar la última tarea,
+  `liquidar_consulta` con las tareas fallidas. Tabla 33 y circuit breaker en `proveedor`. Las pruebas de red de
+  `procesamiento/` no deben correrse dos veces en un minuto (cuota de Open-Meteo).
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su

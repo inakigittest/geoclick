@@ -39,10 +39,31 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 | 4.0 ✅ | Base del paquete: área (polígono → UTM, grilla de 20 m), lectura parcial de COG de Planetary Computer con URL firmadas, parámetros del notebook en un solo lugar; Python 3.12 con uv | Lee el DEM de Pichiquillaipe 25 km² y da 0 a 184 m (§8) |
 | 4.1 ✅ | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
 | 4.2 ✅ | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
-| 4.3 | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
+| 4.3 ✅ | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
 | 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.3: Clima del período
+
+- `geoclick_proc/clima.py`: serie diaria en el **centroide del polígono** (para el cuadrado del notebook es su
+  punto central) desde Open-Meteo (ERA5/ERA5-Land, modelo predeterminado, `timezone=America/Santiago`) y, si no
+  responde o no trae valores, NASA POWER (MERRA-2; −999 = sin dato). Termina 6 días antes de hoy.
+- Reintento de la Tabla 33 (8 s; uno tras 1 s ante timeout, 5xx o 429) en vez de los 4 reintentos con esperas
+  de hasta 65 s del notebook, que bajaba 45 años de una vez. La espera es un parámetro: 30 años tardan más de 8 s.
+- Productos **TEMP** (media mensual de `temperature_2m_mean`, °C) y **PRECIP** (suma mensual, mm) como
+  `MonthlySeries`; cada uno con su serie diaria en CSV con BOM (`temperatura_diaria.csv` con media, máxima y
+  mínima; `precipitacion_diaria.csv`). Fecha del dato: el último día con lluvia. Sin proveedores: `no_disponible`.
+- **Reproduce los promedios 1991–2020 del informe**: Pichiquillaipe 3.277 mm y 10,7 °C, San José de Maipo
+  686 mm (este último verificado una vez; las pruebas solo piden uno, ver abajo). Un año de serie: 1,2 s.
+- **Hallazgos:**
+  - Open-Meteo pondera cada solicitud por sus días y variables: dos pedidos de 30 años con 4 variables en el
+    mismo minuto superan el límite gratuito («Minutely API request limit exceeded»). Un período de la consulta
+    rápida pesa poco; el clima histórico (objetivo 5, unos 45 años) cabría apenas uno por minuto: habrá que
+    guardar en caché por celda del modelo o usar el plan pagado que el informe prevé para la operación comercial.
+  - El respaldo NASA POWER puede diferir mucho: en Pichiquillaipe dio 1.278 mm al año contra 3.277 de ERA5.
+    Cada producto declara su fuente, así que el resultado no se presenta como si fuera el mismo.
+- Pruebas: 37 (25 locales, 12 con datos reales).
 
 ## Paso 4.2: Imagen y NDVI
 
@@ -113,4 +134,3 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 
 ## Propuestas por confirmar en su paso
 
-- **Clima del período:** serie en el centroide del polígono (el reanálisis tiene celdas de 10 a 25 km).
