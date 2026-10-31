@@ -1,0 +1,50 @@
+"""Planetary Computer: the catalog opened unsigned, each file signed just before it is read (§6.1).
+
+Signing at read time avoids the HTTP 403 when a SAS token (about 45 minutes) expires during a
+long scan. odc-stac reads only the window of the grid from each Cloud-Optimized GeoTIFF.
+"""
+
+from collections.abc import Callable
+
+import odc.stac
+import planetary_computer
+import pystac
+import pystac_client
+import xarray as xr
+from odc.geo.geobox import GeoBox
+
+from .area import Area
+from .parametros import STAC_URL
+
+# GDAL settings for reading COGs over HTTP (no directory listings, merged range requests).
+odc.stac.configure_rio(cloud_defaults=True)
+
+
+def open_catalog() -> pystac_client.Client:
+    return pystac_client.Client.open(STAC_URL)
+
+
+def sign(url: str) -> str:
+    """A fresh signature; an old one in the URL is replaced."""
+    return planetary_computer.sign_url(url.split("?")[0])
+
+
+def load_static(
+    catalog: pystac_client.Client,
+    collection: str,
+    band: str,
+    area: Area,
+    grid: GeoBox,
+    resampling: str = "bilinear",
+    keep: Callable[[pystac.Item], bool] | None = None,
+) -> xr.DataArray:
+    """A layer that does not change over time (DEM, land cover, historical water), mosaicked on the grid."""
+    items = list(catalog.search(collections=[collection], bbox=area.bbox).items())
+    if keep:
+        items = [item for item in items if keep(item)] or items
+    if not items:
+        raise LookupError(f"Sin datos de {collection} para el área")
+    data = odc.stac.load(
+        items, patch_url=sign, bands=[band], geobox=grid, resampling=resampling, groupby="solar_day"
+    )
+    return data[band].max("time").astype("float32")

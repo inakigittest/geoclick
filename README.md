@@ -38,6 +38,17 @@ python -m venv .venv
 La clave secreta de Supabase va en `api/.env.local` (ver `api/.env.example`, fuera de git) y en Vercel como
 variable Sensitive. Nunca en `web/` ni con prefijo `VITE_`.
 
+## Procesamiento (`procesamiento/`)
+
+Python 3.12 con [uv](https://docs.astral.sh/uv/) (`python -m pip install --user uv`):
+
+```bash
+cd procesamiento
+python -m uv sync                       # crea .venv con las versiones de uv.lock
+python -m uv run pytest                 # pruebas; las marcadas `red` leen Planetary Computer
+python -m uv run pytest -m "not red"    # sin internet
+```
+
 ## Publicación (Vercel)
 
 Un solo proyecto con [Vercel Services](https://vercel.com/docs/services), definido en `vercel.json`: el servicio

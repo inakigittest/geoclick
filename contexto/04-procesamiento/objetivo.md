@@ -36,13 +36,32 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
-| 4.0 | Base del paquete: área (polígono → UTM, grilla de 20 m), lectura parcial de COG de Planetary Computer con URL firmadas, parámetros del notebook en un solo lugar; Python 3.12 con uv | Lee el DEM de Pichiquillaipe 25 km² y da 0 a 184 m (§8) |
+| 4.0 ✅ | Base del paquete: área (polígono → UTM, grilla de 20 m), lectura parcial de COG de Planetary Computer con URL firmadas, parámetros del notebook en un solo lugar; Python 3.12 con uv | Lee el DEM de Pichiquillaipe 25 km² y da 0 a 184 m (§8) |
 | 4.1 | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
 | 4.2 | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
 | 4.3 | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
 | 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.0: la base del paquete
+
+- `procesamiento/pyproject.toml` con Python 3.12 (`.python-version`) y `uv.lock`: las mismas versiones en local
+  y en Vercel. Dependencias directas fijadas: numpy 2.5.4, xarray 2026.9.0, odc-stac y odc-geo 0.5.3,
+  pystac-client 0.9.1, planetary-computer 1.0.0, rasterio 1.5.2, pyproj 3.8.0, shapely 2.2.0 (69 paquetes con
+  las transitivas; 251 MB instalados en Windows, bajo el límite de 500 MB).
+- uv 0.13.6 instalado con `pip --user`; Python 3.12.16 de uv, aparte del 3.11 del equipo.
+- `geoclick_proc/parametros.py`: los parámetros de §7 en un solo lugar.
+- `geoclick_proc/area.py`: `Area` desde el GeoJSON del polígono (o el cuadrado del notebook, `Area.square`,
+  para los casos de referencia); zona UTM del centro; grilla de 20 m sobre el bbox (`crear_grilla`); máscara
+  del polígono sobre la grilla (centro de celda dentro).
+- `geoclick_proc/stac.py`: catálogo sin firmar, firma justo antes de leer, `load_static` (`cargar_estatico`)
+  con lectura parcial de los COG y la configuración de GDAL para la nube de odc-stac.
+- Pruebas (`python -m uv run pytest` en `procesamiento/`; `-m "not red"` sin internet): zona UTM de
+  Pichiquillaipe (32718) y San José de Maipo (32719), tamaño del cuadrado, grilla de 20 m que cubre 26,5 km²,
+  máscara de un cuadrado y de su mitad, solo polígonos válidos; y con datos reales: **el DEM de Pichiquillaipe
+  25 km² da 0 a 184 m sobre 26,5 km², como la Tabla 30** (4,8 s desde Chile).
+- Las advertencias de obsolescencia de odc-geo y planetary-computer (código de terceros) se filtran en pytest.
 
 ## Propuestas por confirmar en su paso
 

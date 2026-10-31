@@ -1,0 +1,29 @@
+[project]
+name = "geoclick-procesamiento"
+version = "0.1.0"
+description = "Procesamiento geoespacial de GeoClick!, extraído del notebook de pruebas (worker en Vercel)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy==2.5.4",
+    "xarray==2026.9.0",
+    "odc-stac==0.5.3",
+    "odc-geo==0.5.3",
+    "pystac-client==0.9.1",
+    "planetary-computer==1.0.0",
+    "rasterio==1.5.2",
+    "pyproj==3.8.0",
+    "shapely==2.2.0",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # odc-geo still uses APIs that newer affine and shapely deprecate; not ours to change.
+    "ignore::PendingDeprecationWarning:odc.geo",
+    "ignore::DeprecationWarning:odc.geo",
+    "ignore::DeprecationWarning:planetary_computer",
+]
+markers = ["red: lee datos reales de Planetary Computer (necesita internet; se omite con -m 'not red')"]

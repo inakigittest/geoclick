@@ -15,7 +15,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: pasos en `04-procesamiento/objetivo.md`; sigue 4.0 |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 ✅; sigue 4.1 (`04-procesamiento/objetivo.md`) |
 
 Pruebas al cierre: 80 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -30,9 +30,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 4, paso 4.0:** base del paquete `procesamiento/` (área → UTM y grilla de 20 m, lectura parcial de
-  COG de Planetary Computer con URL firmadas, parámetros del notebook) con Python 3.12 de uv. Hecho cuando lee
-  el DEM de Pichiquillaipe 25 km² y da 0 a 184 m. Decisiones y pasos en `04-procesamiento/objetivo.md`.
+- **Objetivo 4, paso 4.1:** Terreno (DEM, COB) en `procesamiento/geoclick_proc/`: elevación, pendiente y sus
+  clases, cobertura por clase; PNG en EPSG:4326 con límites y GeoTIFF. Hecho cuando reproduce las cifras de
+  Pichiquillaipe y San José de Maipo (§8). Paquete: `python -m uv run pytest` en `procesamiento/` (uv está en
+  el Python 3.11 del usuario: `python -m uv`).
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
