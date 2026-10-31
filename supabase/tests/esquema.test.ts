@@ -73,6 +73,13 @@ describe('migrations', () => {
     const { rows } = await asRole(db, 'service_role', null, 'select id from perfil')
     expect(rows).toHaveLength(1)
   })
+
+  it('Realtime broadcasts a query and its products, and nothing else (IEventos)', async () => {
+    const { rows } = await db.query<{ tablename: string }>(
+      `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename`,
+    )
+    expect(rows.map((row) => row.tablename)).toEqual(['consulta', 'consulta_producto'])
+  })
 })
 
 describe('area of a query', () => {

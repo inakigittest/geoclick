@@ -1,4 +1,5 @@
 import { createClient, type PostgrestError, type SupabaseClient } from '@supabase/supabase-js'
+import type { Polygon } from 'geojson'
 import { computeKpis } from '../../domain/kpis'
 import { SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
@@ -11,15 +12,23 @@ import type {
   Member,
   PaymentOrder,
   ProductCode,
+  ProductResult,
+  ProductStatus,
   Profile,
   Provider,
+  Query,
+  QueryRequest,
+  Quote,
   Role,
+  ServiceCode,
   UserType,
 } from '../../domain/types'
 import {
   AuthError,
+  QueryRejectedError,
   RequestRejectedError,
   SignUpRejectedError,
+  type QueryRejection,
   type AdminApi,
   type AuthApi,
   type Backend,
@@ -167,6 +176,100 @@ function toIncident(row: Row<'incidencia'>): Incident {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const QUERY_COLUMNS =
+  'id, area, area_km2, fecha_desde, fecha_hasta, comparar_desde, comparar_hasta, servicios, estado, cotizacion, ' +
+  'creditos_reservados, creditos_cobrados, creada_en, terminada_en, consulta_producto(estado, mensaje_error, producto(codigo, tarea_codigo))'
+
+export type QueryRow = Pick<
+  Row<'consulta'>,
+  | 'id'
+  | 'area_km2'
+  | 'fecha_desde'
+  | 'fecha_hasta'
+  | 'comparar_desde'
+  | 'comparar_hasta'
+  | 'servicios'
+  | 'estado'
+  | 'creditos_reservados'
+  | 'creditos_cobrados'
+  | 'creada_en'
+  | 'terminada_en'
+> & {
+  // PostgREST hands PostGIS geometry back as GeoJSON.
+  area: Polygon
+  cotizacion: unknown
+  consulta_producto: { estado: ProductStatus; mensaje_error: string | null; producto: { codigo: string; tarea_codigo: string } | null }[]
+}
+
+/** `consulta` and its products as the frontend's Query: the same shape the API answers with. */
+export function toQuery(row: QueryRow): Query {
+  const quote = row.cotizacion as Quote
+  const byCode = new Map(row.consulta_producto.filter((item) => item.producto).map((item) => [item.producto!.codigo, item]))
+  // In the quote's order, task by task, as the screens list them.
+  const products: ProductResult[] = quote.lines.flatMap((line) =>
+    line.products.flatMap((code) => {
+      const item = byCode.get(code)
+      if (!item) return []
+      return [{ product: code, task: line.task, status: item.estado, ...(item.mensaje_error && { message: item.mensaje_error }) }]
+    }),
+  )
+  const request: QueryRequest = {
+    areaKm2: Number(row.area_km2),
+    dateFrom: row.fecha_desde,
+    dateTo: row.fecha_hasta,
+    services: row.servicios as ServiceCode[],
+    ...(row.comparar_desde && row.comparar_hasta && { compare: { dateFrom: row.comparar_desde, dateTo: row.comparar_hasta } }),
+  }
+  return {
+    id: row.id,
+    request,
+    area: row.area,
+    status: row.estado,
+    quote,
+    reservedCredits: row.creditos_reservados,
+    chargedCredits: row.creditos_cobrados,
+    products,
+    createdAt: row.creada_en,
+    finishedAt: row.terminada_en,
+  }
+}
+
+interface ApiErrorDetail {
+  codigo: string
+  mensaje: string
+  issues?: QueryIssue[]
+  missingCredits?: number
+  remainingThisMonth?: number
+}
+
+type QueryIssue = Extract<QueryRejection, { reason: 'solicitud_invalida' }>['issues'][number]
+
+/**
+ * An API error as the errors the screens already know: QueryRejectedError for the
+ * request and the balance (CU-11, CU-17, CU-18), AuthError for the session.
+ */
+export function apiFailure(status: number, body: unknown): Error {
+  if (status === 401) return new AuthError('sin_sesion')
+  const detail = (body as { detail?: unknown } | null)?.detail
+  if (!detail || typeof detail !== 'object' || !('codigo' in detail)) return new Error(`La API respondió ${status}`)
+  const { codigo, mensaje, issues, missingCredits, remainingThisMonth } = detail as ApiErrorDetail
+  switch (codigo) {
+    case 'solicitud_invalida':
+      return new QueryRejectedError({ reason: 'solicitud_invalida', issues: issues ?? [] })
+    case 'saldo_insuficiente':
+      return new QueryRejectedError({ reason: 'saldo', check: { ok: false, reason: 'saldo_insuficiente', missingCredits: missingCredits ?? 0 } })
+    case 'tope_mensual':
+      return new QueryRejectedError({ reason: 'saldo', check: { ok: false, reason: 'tope_mensual', remainingThisMonth: remainingThisMonth ?? 0 } })
+    case 'cuenta_inactiva':
+      return new AuthError('cuenta_pendiente')
+    default:
+      // The API's sentence is written to be shown (catalog down, try again...).
+      return new RequestRejectedError(mensaje)
+  }
+}
+
 // --- the backend ----------------------------------------------------------------
 
 export function createBackendOn(supabase: Client): Backend {
@@ -306,22 +409,65 @@ export function createBackendOn(supabase: Client): Backend {
     },
   }
 
-  // Queries are created, processed and read through the API and its workers (objectives 3 to 5).
-  const notYet = 'El procesamiento de consultas todavía no está conectado: llega con la API. Mientras tanto, se prueba con datos de ejemplo.'
+  /** The FastAPI service, on the same origin: Vercel routes /api/* to it, Vite proxies it in development. */
+  async function callApi(path: string, init: RequestInit = {}): Promise<Response> {
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) throw new AuthError('sin_sesion')
+    return fetch(path, { ...init, headers: { ...init.headers, 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } })
+  }
+
+  async function failure(response: Response): Promise<Error> {
+    return apiFailure(response.status, await response.json().catch(() => null))
+  }
+
+  // The API creates and reads a query (objective 3); its products arrive with the workers (objectives 4 and 5).
   const queries: QueriesApi = {
-    async createQuery() {
-      throw new RequestRejectedError(notYet)
+    async createQuery({ area, request }) {
+      const response = await callApi('/api/consultas', { method: 'POST', body: JSON.stringify({ area, request }) })
+      if (!response.ok) throw await failure(response)
+      return (await response.json()) as Query
     },
-    async getQuery() {
-      return null
+    async getQuery(id) {
+      // Old links of the sample data (q-0001) are not ids here.
+      if (!UUID.test(id)) return null
+      const response = await callApi(`/api/consultas/${id}`)
+      if (response.status === 404) return null
+      if (!response.ok) throw await failure(response)
+      return (await response.json()) as Query
     },
     async listQueries() {
-      return []
+      const me = await requireProfile()
+      // RLS also shows an admin everyone's queries; History lists the person's own.
+      const rows = must(await supabase.from('consulta').select(QUERY_COLUMNS).eq('perfil_id', me.id).order('creada_en', { ascending: false }))
+      return (rows as unknown as QueryRow[]).map(toQuery)
     },
   }
+
   const events: EventsApi = {
-    subscribeToQuery: () => () => {},
+    /** Supabase Realtime on the query and its products (RLS applies); each change reloads it whole. */
+    subscribeToQuery(id, onChange) {
+      if (!UUID.test(id)) return () => {}
+      let closed = false
+      const reload = () => {
+        queries
+          .getQuery(id)
+          .then((query) => !closed && query && onChange(query))
+          .catch(() => {})
+      }
+      const channel = supabase
+        .channel(`consulta:${id}`)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'consulta', filter: `id=eq.${id}` }, reload)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'consulta_producto', filter: `consulta_id=eq.${id}` }, reload)
+        .subscribe()
+      return () => {
+        closed = true
+        void supabase.removeChannel(channel)
+      }
+    },
   }
+
+  const notYet = 'El reporte estará disponible cuando la consulta termine de procesarse.'
   const storage: StorageApi = {
     async getReportUrl() {
       throw new RequestRejectedError(notYet)

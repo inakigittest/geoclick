@@ -157,7 +157,7 @@ def test_cp03_a_3_km2_area_in_chile_is_queued_pending():
 
 
 def test_cp04_a_normal_user_with_30_km2_is_told_why_and_nothing_else_runs():
-    database = FakeDatabase(issues=[{"code": "area_excede_tipo", "maxKm2": 25, "areaKm2": 30.1, "canUpgrade": True}])
+    database = FakeDatabase(issues=[{"code": "area_excede_tipo", "limitKm2": 25, "upgradeTo": "avanzado"}])
     catalog = FakeCatalog()
     with client_for(database, catalog) as client:
         response = client.post("/api/consultas", json=new_query())

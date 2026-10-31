@@ -3,25 +3,10 @@ import type { IsoDate, Quote } from '../../domain/types'
 import { formatDate } from '../../utils/dates'
 import { formatCredits, formatInteger } from '../../utils/format'
 import { Button, LinkButton } from '../ui/Button'
+import { requestIssueMessage } from './issueMessages'
 
 const factorFormat = new Intl.NumberFormat('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const yearsFormat = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 })
-
-function requestMessage(issue: RequestIssue): string | null {
-  switch (issue.code) {
-    case 'periodo_corto':
-      return `Inundaciones, aluviones e incendios necesitan al menos ${issue.minYears} año de período.`
-    case 'fechas_invalidas':
-      return 'La fecha de inicio debe ser anterior a la de término.'
-    case 'comparacion_invalida':
-      return 'La fecha de comparación debe ser anterior al final del período.'
-    case 'comparacion_sin_imagenes':
-      return 'La comparación necesita el servicio de imágenes.'
-    default:
-      // Area and empty-selection issues are shown where they arise.
-      return null
-  }
-}
 
 /** What made a line cost what it costs, in plain words. */
 function factors(line: Quote['lines'][number], years: number): string[] {
@@ -45,7 +30,7 @@ interface QuoteSummaryProps {
 
 /** Step 4 of the first query: the price with its reasons, the balance after, and the one action. */
 export function QuoteSummary({ quote, comparison, requestIssues, balanceCheck, submitting, submitError, onSubmit }: QuoteSummaryProps) {
-  const messages = requestIssues.map(requestMessage).filter((text): text is string => text !== null)
+  const messages = requestIssues.map(requestIssueMessage).filter((text): text is string => text !== null)
   const canSubmit = quote !== null && messages.length === 0 && balanceCheck?.ok === true && !submitting
 
   return (

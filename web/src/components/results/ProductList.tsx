@@ -10,6 +10,7 @@ const STATUS: Record<ProductStatus, { label: string; className: string }> = {
   desde_cache: { label: 'Listo, desde la caché', className: 'text-positive' },
   no_disponible: { label: 'No disponible', className: 'text-negative' },
 }
+const QUEUED = { label: 'En cola', className: 'text-muted' }
 
 /** The services a query asked for, the full report split back into its parts. */
 function servicesOf(query: Query): ServiceCode[] {
@@ -36,7 +37,8 @@ export function ProductList({ query, activeLayer, onSelectLayer, onDownloadTable
             </h3>
             <ul className="divide-y divide-rule">
               {products.map((product) => {
-                const status = STATUS[product.status]
+                // Until a worker takes the query, its products wait in the queue.
+                const status = product.status === 'pendiente' && query.status === 'pendiente' ? QUEUED : STATUS[product.status]
                 const delivered = product.status === 'listo' || product.status === 'desde_cache'
                 return (
                   <li key={product.product} className="flex flex-col gap-1.5 py-2.5">

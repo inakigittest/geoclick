@@ -43,3 +43,6 @@ alter default privileges in schema public grant all on sequences to anon, authen
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
 set search_path = public, extensions;
+
+-- Supabase creates it empty; migrations add the tables Realtime should broadcast.
+create publication supabase_realtime;

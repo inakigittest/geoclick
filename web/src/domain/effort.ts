@@ -66,6 +66,8 @@ export type RequestIssue =
   | { code: 'comparacion_invalida' }
   /** Set by the API when the catalog has a product of the service switched off (CU-09). */
   | { code: 'servicio_no_disponible'; service: ServiceCode }
+  /** Set by the API: the STAC catalog has no scene for the task in that window (CU-17). Nothing is charged. */
+  | { code: 'sin_imagenes'; task: TaskId; source: string; dateFrom: IsoDate; dateTo: IsoDate; comparison: boolean }
 
 /**
  * Checks what the client can know before asking the API (CU-11). Whether the

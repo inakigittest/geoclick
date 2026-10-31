@@ -7,6 +7,7 @@ import { MapSidebar } from '../components/map/MapSidebar'
 import { MapView, type DrawShape, type MapViewHandle } from '../components/map/MapView'
 import { compareWindow, type CompareChoice } from '../components/query/compare'
 import { ComparePicker } from '../components/query/ComparePicker'
+import { queryRejectionMessage } from '../components/query/issueMessages'
 import { PeriodPicker, type Period } from '../components/query/PeriodPicker'
 import { QuoteSummary } from '../components/query/QuoteSummary'
 import { ServicePicker } from '../components/query/ServicePicker'
@@ -117,7 +118,7 @@ export function ExplorerPage() {
     } catch (error) {
       setSubmitError(
         error instanceof QueryRejectedError
-          ? 'El servidor no aceptó la consulta. Revisa el área, el período y tu saldo.'
+          ? queryRejectionMessage(error.rejection)
           : error instanceof RequestRejectedError
             ? error.message
             : 'No se pudo crear la consulta. Intenta de nuevo en un momento.',
