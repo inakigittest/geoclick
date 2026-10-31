@@ -15,7 +15,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **Siguiente**: proponer sus pasos al autor |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: pasos en `04-procesamiento/objetivo.md`; sigue 4.0 |
 
 Pruebas al cierre: 80 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -30,12 +30,9 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 4 (paquete `procesamiento/` + worker de consulta rápida, T09–T11):** antes de escribir código,
-  proponer al autor sus pasos a partir de `CONTEXTO_PROTOTIPO_GEOCLICK.md` §3 (riesgos 1, 3 y 4) y §6:
-  extraer del notebook DEM, COB, IMG/NDVI y TEMP/PRECIP; cómo se activa el worker (la API encola y lo llama,
-  cron de respaldo o `pg_net`); cómo lee la cola (funciones propias, `service_role` no ve `pgmq`); caché en
-  `resultado`, PNG + GeoTIFF en Storage, liquidación con `liquidar_consulta`; tamaño del paquete en Vercel y
-  plan Pro (800 s) vs gratuito; catálogo de respaldo (Copernicus Data Space).
+- **Objetivo 4, paso 4.0:** base del paquete `procesamiento/` (área → UTM y grilla de 20 m, lectura parcial de
+  COG de Planetary Computer con URL firmadas, parámetros del notebook) con Python 3.12 de uv. Hecho cuando lee
+  el DEM de Pichiquillaipe 25 km² y da 0 a 184 m. Decisiones y pasos en `04-procesamiento/objetivo.md`.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su

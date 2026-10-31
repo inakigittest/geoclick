@@ -1,0 +1,51 @@
+# Objetivo 4: paquete `procesamiento/` y worker de consulta rápida
+
+Tareas del informe: **T09** (cola, workers y caché), **T10** y **T11** (productos rápidos).
+Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §3 (arquitectura y riesgos 1, 3 y 4), §4 (P2 pasos 7 y 8, Tabla 33),
+§6 (lo que hace el notebook), §7 (parámetros) y §8 (resultados de referencia).
+
+## Alcance
+
+Una consulta de **Terreno** (DEM, COB), **Imágenes** (IMG, NDVI, y la comparación de CU-05) o **Clima del
+período** (TEMP, PRECIP) pasa de «En cola» a «Completada» con sus capas reales en el mapa, cada una con fecha y
+fuente (CP-06), NDVI con leyenda −1 a 1 (CP-07), cobrando solo lo entregado. Meta K1: percentil 95 ≤ 15 s con
+25 km² y ≤ 30 s con 81 km².
+
+Fuera de este objetivo: las tareas históricas (`radarHistory`, `opticalSeasons`, `climateHistory`; objetivo 5)
+y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consultas_historicas`.
+
+## Decisiones (31-10-2026, autor)
+
+- **El worker es un servicio aparte de Vercel** (`worker`, raíz `procesamiento/`, con sus propias dependencias
+  geoespaciales), en el mismo proyecto y dominio. La API sigue liviana.
+- **Activación con pg_net + pg_cron:** Supabase llama al worker apenas se encola la consulta (pg_net, después
+  del commit) y cada minuto hace un barrido de respaldo (pg_cron). Un secreto compartido protege la llamada.
+- **Python 3.12 en local con uv**, igual que Vercel; no toca el Python 3.11 del equipo.
+
+## Decisiones del informe que se aplican aquí
+
+- Vercel en `gru1` (São Paulo), junto a Supabase `sa-east-1`. Hoy el proyecto corre en `iad1`: se cambia en 4.6.
+- Leer solo la porción del área desde los COG de Planetary Computer, firmando cada URL justo antes de leerla.
+- Archivos en Storage privado (30 días) y URL firmadas; la caché es `resultado` (misma área, producto y fechas).
+- Reintento y circuit breaker de la Tabla 33; sin proveedores, el producto queda `no_disponible` y se devuelven
+  sus créditos.
+- Plan Hobby: funciones de hasta 300 s y 2 GB, paquete Python de 500 MB (documentación de Vercel, 24-08-2026).
+  Alcanza para la consulta rápida; el análisis histórico (objetivo 5) necesitará Pro (800 s).
+
+## Pasos
+
+| Paso | Contenido | Hecho cuando |
+|---|---|---|
+| 4.0 | Base del paquete: área (polígono → UTM, grilla de 20 m), lectura parcial de COG de Planetary Computer con URL firmadas, parámetros del notebook en un solo lugar; Python 3.12 con uv | Lee el DEM de Pichiquillaipe 25 km² y da 0 a 184 m (§8) |
+| 4.1 | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
+| 4.2 | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
+| 4.3 | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
+| 4.4 | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
+| 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
+| 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Propuestas por confirmar en su paso
+
+- **Imagen y NDVI:** escena más reciente del período con ≥ 90 % de píxeles despejados (SCL en {2, 4, 5, 6, 7})
+  dentro del polígono, entre las de nubes de tesela < 30 % (umbral del notebook).
+- **Clima del período:** serie en el centroide del polígono (el reanálisis tiene celdas de 10 a 25 km).
