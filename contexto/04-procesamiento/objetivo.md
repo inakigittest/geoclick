@@ -41,8 +41,31 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 | 4.2 ✅ | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
 | 4.3 ✅ | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 ✅ | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
-| 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
+| 4.5 ✅ | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
 | 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.5: la activación
+
+- Migración `…002000_activacion_worker.sql`: activa `pg_net` (0.20.4) y `pg_cron` (1.6.4).
+  `privado.llamar_worker` lee la URL y el secreto de **Vault** y hace un `net.http_post` a `/worker/rapida`
+  con `X-Worker-Secret` (sale después del commit: una reserva que se deshace no llama a nadie; espera hasta
+  290 s); sin configuración no llama. `privado.encolar_consulta` ahora llama **una vez por tarea rápida**, así
+  las tareas de una consulta corren en invocaciones separadas, en paralelo. `privado.barrer_cola_rapida` llama
+  si hay una tarea rápida visible; `pg_cron` la corre cada minuto (`geoclick-barrido-cola-rapida`).
+  `public.configurar_worker(url, secreto)` (solo `service_role`) crea o reemplaza los dos secretos de Vault.
+- **El secreto `WORKER_SECRET`** (64 caracteres) se generó en `api/.env.local` sin mostrarse; el autor lo copió a
+  Vercel (Sensitive, Production y Preview) y un script lo guardó en Vault leyéndolo del archivo.
+- Pruebas de base: PGlite no trae Vault, pg_net ni pg_cron; `supabase-stub.sql` los imita registrando las
+  llamadas y los trabajos. 5 pruebas nuevas (sin configurar no llama; solo https y secreto largo, solo
+  `service_role`; una llamada por tarea rápida con el secreto y ninguna por las históricas; una reserva
+  rechazada no llama; el barrido solo con tareas visibles y su horario). 92 en total.
+- **Verificado en el sitio publicado**, sin llamar al worker a mano: Terreno + Imágenes de 3,4 km² en Santiago →
+  `procesando` a los 3,7 s, dos llamadas en paralelo (Terreno 7,1 s, Imágenes 10,7 s), **completada** con 50
+  créditos y `tiempo_resp_ms` 17.749 (incluye el arranque en frío del worker y Vercel aún en `iad1`; K1 se mide
+  en 4.6). Todo lo de prueba se borró.
+- Incidente: Vercel no recibió el aviso de un push (`1ee6ca3` estaba en GitHub y no se desplegó); un commit
+  vacío lo volvió a disparar. Si el sitio no muestra la versión nueva tras unos minutos, revisar
+  **Deployments** en Vercel.
 
 ## Paso 4.4: el worker
 
