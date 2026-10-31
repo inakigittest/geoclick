@@ -9,7 +9,9 @@ Actualizado: 31-10-2026 (semana 11 del cronograma).
 - **Boceto del frontend** (`primera iteración/`, copiado sin cambios a `web/` en el primer commit).
   Ver la evaluación en `01-frontend/objetivo.md`.
 - **Supabase:** proyecto `rnaoiwxdrccsqdhhplqb` con las migraciones del objetivo 2; la base real parte vacía.
-- **Vercel:** https://geoclick-three.vercel.app, publica cada push a `main`, conectado a Supabase.
+- **Vercel:** https://geoclick-three.vercel.app, publica cada push a `main`, conectado a Supabase. Con
+  Vercel Services: la app y la API FastAPI (`/api/*`, por ahora `/api/health`) en el mismo proyecto.
+- **Cuenta de administrador del autor** creada en la base real (rol `admin`).
 
 ## Estructura del repositorio
 
@@ -86,6 +88,8 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | «Confirm email» desactivado en Supabase mientras se usa su correo gratuito (pocos envíos por hora); **Resend** como servidor de correo, con dominio verificado, después del 2.6, y entonces se reactiva | Autor |
 | 31-10-2026 | Las marcas de tiempo se muestran con la fecha y hora de Chile (`America/Santiago`), no la del navegador ni UTC | Propuesta |
 | 31-10-2026 | **Cuentas de ejemplo solo en el modo de datos de ejemplo**; la base real parte vacía y el autor crea su cuenta de administrador (registro normal + `update perfil set rol = 'admin'`) | Autor (opción 1 de 3) |
+| 31-10-2026 | **Objetivo 3:** la API va en el mismo proyecto de Vercel con Vercel Services; la clave secreta solo en Vercel (Sensitive) y en `api/.env.local`; las consultas quedan en cola hasta el objetivo 4 (`03-api/objetivo.md`) | Autor |
+| 31-10-2026 | Vercel Services: preset **Services** y Root Directory vacío en el panel; los builds de cada servicio van en `vercel.json`, no en el panel | Hallazgo |
 | 30-10-2026 | Mock con varias cuentas y sesión: tres cuentas de ejemplo (contraseña `geoclick2026`, visible solo con datos de ejemplo); las cuentas nuevas duran hasta recargar la página; cada cuenta ve solo sus consultas y movimientos | Propuesta |
 
 ## Preguntas abiertas para el autor

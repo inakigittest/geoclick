@@ -21,7 +21,27 @@ npm test        # pruebas (Vitest)
 npm run build
 ```
 
-Por ahora el frontend funciona con datos de ejemplo y pagos simulados; no se conecta a ningún servicio real.
+`VITE_DATOS=mock` usa datos de ejemplo y `VITE_DATOS=api` se conecta a Supabase (es el modo del sitio
+publicado). Los pagos siguen simulados.
+
+## API (FastAPI)
+
+```bash
+cd api
+python -m venv .venv
+.venv/Scripts/python -m pip install fastapi==0.162.0 httpx==0.28.1 pytest==9.2.0 uvicorn==0.54.0
+.venv/Scripts/python -m pytest              # pruebas
+.venv/Scripts/python -m uvicorn main:app    # http://127.0.0.1:8000/api/health
+```
+
+La clave secreta de Supabase va en `api/.env.local` (ver `api/.env.example`, fuera de git) y en Vercel como
+variable Sensitive. Nunca en `web/` ni con prefijo `VITE_`.
+
+## Publicación (Vercel)
+
+Un solo proyecto con [Vercel Services](https://vercel.com/docs/services), definido en `vercel.json`: el servicio
+`web` (Vite) atiende el sitio y el servicio `api` (FastAPI) atiende `/api/*`. Cada push a `main` publica en
+https://geoclick-three.vercel.app.
 
 ## Base de datos (Supabase)
 

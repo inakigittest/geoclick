@@ -1,24 +1,23 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivos 1 (frontend) y **2 (Supabase) terminados**; sitio publicado en
-https://geoclick-three.vercel.app, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
-(Postgres 17.6, PostGIS 3.3.7). Detalle en `02-supabase/objetivo.md`.
+Última sesión: 31-10-2026. Objetivos 1 (frontend) y 2 (Supabase) terminados; **objetivo 3 (API) en curso**.
+Sitio publicado en https://geoclick-three.vercel.app (app + API con Vercel Services), en `origin/main`, contra el
+proyecto de Supabase `rnaoiwxdrccsqdhhplqb` (Postgres 17.6, PostGIS 3.3.7). La cuenta de administrador del
+autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/objetivo.md`.
 
-## Dónde estamos
+## Dónde estamos (objetivo 3)
 
 | Paso | Estado |
 |---|---|
-| 2.0 CLI de Supabase, migración base (12 tablas + agregados), pruebas en PGlite | ✅ |
-| 2.1 Políticas RLS por rol | ✅ |
-| 2.2 Funciones de saldo y datos de referencia | ✅ |
-| 2.3 Límite de Chile continental en PostGIS | ✅ |
-| 2.4 Cuentas: las de ejemplo solo en modo ejemplo; la base real parte vacía | ✅ |
-| 2.5 Frontend conectado con supabase-js (`VITE_DATOS=api`); consultas aún en el mock | ✅ |
-| 2.6 Vercel: https://geoclick-three.vercel.app, cada push a `main` publica | ✅ |
-| **Objetivo 3: API FastAPI** | **Siguiente**: proponer sus pasos al autor |
+| 3.0 Esqueleto FastAPI, `GET /api/health`, Vercel Services en el mismo proyecto | ✅ |
+| 3.1 La API reconoce al usuario (token de Supabase y perfil) | **Siguiente** |
+| 3.2 Colas pgmq; reservar y encolar en la misma transacción | |
+| 3.3 `POST /api/consultas` y `GET /api/consultas/{id}` | |
+| 3.4 Frontend contra la API, con Realtime | |
 
-Pruebas al cierre: 70 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`.
-Asesor de Supabase (`npx supabase db advisors --linked`) sin hallazgos.
+Pruebas al cierre: 70 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 12 de
+la API (`.venv/Scripts/python -m pytest` en `api/`). Asesor de Supabase (`npx supabase db advisors --linked`)
+sin hallazgos.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -26,11 +25,8 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 ## Lo que sigue
 
-- **Objetivo 3 (API FastAPI, T08 y T09):** antes de escribir código, proponer al autor los pasos (como se hizo
-  con el 2.0–2.6) a partir de `CONTEXTO_PROTOTIPO_GEOCLICK.md`: `POST /consultas`, `GET /consultas/{id}`,
-  `/api/health`, reserva y liquidación con la clave de servicio (solo en el servidor, variable Sensitive sin
-  `VITE_`), y dónde se publica (este proyecto de Vercel u otro desde el mismo repositorio).
-- **Cuenta de administrador del autor:** si no está creada, seguir `02-supabase/objetivo.md` (paso 2.4).
+- **Paso 3.1:** la API valida el token de Supabase del usuario y lee su perfil (pruebas de token válido,
+  vencido, ajeno y sin sesión). Ver `03-api/objetivo.md`.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
   con él se reactiva «Confirm email».
 
@@ -56,6 +52,8 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
   actualizado, commit y push a `main` (Vercel despliega desde ahí).
 - Comandos en `web/`: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint`.
 - Comandos en la raíz: `npm run db:test` (migraciones + pruebas en PGlite), `npx supabase …` (CLI).
+- API en `api/`: `.venv/Scripts/python -m pytest` y `.venv/Scripts/python -m uvicorn main:app`. La clave
+  secreta está en `api/.env.local` (la pegó el autor): no leer ni imprimir ese archivo; las pruebas lo usan.
 - Los pasos sin cambios de interfaz (2.0 a 2.4) no llevan capturas.
 - Modo `api` en local: `npm run dev` en `web/` lee `web/.env.development.local` (fuera de git). Las pruebas
   contra Supabase usan correos `geoclick.prueba.*@mailinator.com` y se borran al terminar
