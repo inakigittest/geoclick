@@ -1,16 +1,15 @@
 # Estado y decisiones
 
-Actualizado: 30-10-2026 (semana 11 del cronograma).
+Actualizado: 31-10-2026 (semana 11 del cronograma).
 
 ## Qué existe
 
 - Informe ES2 entregado, notebook probado y dos reportes PDF de Pichiquillaipe (25 y 81 km²).
-- **Repositorio git local** en esta carpeta (rama `main`). Falta crearlo en GitHub como `geoclick` y
-  subirlo; con eso se conecta Vercel.
+- **Repositorio** en GitHub: `inakigittest/geoclick`, rama `main`.
 - **Boceto del frontend** (`primera iteración/`, copiado sin cambios a `web/` en el primer commit).
   Ver la evaluación en `01-frontend/objetivo.md`.
-- **Proyecto Supabase** creado, vacío.
-- **Vercel:** sin proyecto; se crea al tener el repositorio en GitHub.
+- **Supabase:** proyecto `rnaoiwxdrccsqdhhplqb` con las migraciones del objetivo 2; la base real parte vacía.
+- **Vercel:** https://geoclick-three.vercel.app, publica cada push a `main`, conectado a Supabase.
 
 ## Estructura del repositorio
 
@@ -82,6 +81,7 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Funciones de saldo (paso 2.2):** RPC transaccionales para alta, órdenes y confirmación de pago, bolsa y topes, tipo de usuario, cierre de incidencias; reserva y liquidación solo por la API (rol de servicio). Los datos de referencia se adelantan del 2.4; el 2.4 queda para las cuentas de ejemplo | Propuesta |
 | 31-10-2026 | Mientras no haya pasarela real, toda orden es `simulado` y la persona puede confirmar sus propias órdenes simuladas; con Flow/Khipu, confirma solo la API tras verificar la firma | Propuesta |
 | 31-10-2026 | **Chile continental en PostGIS (paso 2.3):** la base usa el mismo límite que el navegador, generado desde `chileContinental.json`; mismos rechazos (`fuera_de_chile` con 1 % de tolerancia, `sin_tierra`), medidos sobre el elipsoide | Propuesta |
+| 31-10-2026 | **Sitio publicado (paso 2.6):** Vercel con raíz `web`, variables `VITE_*` no sensibles (son públicas por diseño), Site URL de Supabase apuntando a Vercel | Autor (creó el proyecto) |
 | 31-10-2026 | **Frontend contra Supabase (paso 2.5):** `VITE_DATOS=api` en el build publicado y en `npm run dev` local; el build de pruebas sigue con el mock. Crear y procesar consultas queda sin conectar hasta la API (objetivo 3), con un aviso al confirmar | Propuesta |
 | 31-10-2026 | «Confirm email» desactivado en Supabase mientras se usa su correo gratuito (pocos envíos por hora); **Resend** como servidor de correo, con dominio verificado, después del 2.6, y entonces se reactiva | Autor |
 | 31-10-2026 | Las marcas de tiempo se muestran con la fecha y hora de Chile (`America/Santiago`), no la del navegador ni UTC | Propuesta |

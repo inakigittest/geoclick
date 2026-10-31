@@ -1,7 +1,7 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivo 1 (frontend) terminado. **Objetivo 2 (Supabase): pasos 2.0 a 2.5
-listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
+Última sesión: 31-10-2026. Objetivos 1 (frontend) y **2 (Supabase) terminados**; sitio publicado en
+https://geoclick-three.vercel.app, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsqdhhplqb`
 (Postgres 17.6, PostGIS 3.3.7). Detalle en `02-supabase/objetivo.md`.
 
 ## Dónde estamos
@@ -14,7 +14,8 @@ listos**, en `origin/main` y aplicados en el proyecto de Supabase `rnaoiwxdrccsq
 | 2.3 Límite de Chile continental en PostGIS | ✅ |
 | 2.4 Cuentas: las de ejemplo solo en modo ejemplo; la base real parte vacía | ✅ |
 | 2.5 Frontend conectado con supabase-js (`VITE_DATOS=api`); consultas aún en el mock | ✅ |
-| **2.6 Vercel** | **Siguiente** |
+| 2.6 Vercel: https://geoclick-three.vercel.app, cada push a `main` publica | ✅ |
+| **Objetivo 3: API FastAPI** | **Siguiente**: proponer sus pasos al autor |
 
 Pruebas al cierre: 70 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`.
 Asesor de Supabase (`npx supabase db advisors --linked`) sin hallazgos.
@@ -23,18 +24,15 @@ La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --li
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
 pasar el SQL directo en la línea, no desde un archivo temporal).
 
-## Paso 2.6, lo que hay que hacer
+## Lo que sigue
 
-- Proyecto de Vercel enlazado al repositorio de GitHub, con directorio raíz `web/` (Vite: `npm run build`,
-  salida `dist`) y reescritura de todas las rutas a `index.html` (es un SPA con react-router).
-- Variables de entorno en Vercel: `VITE_DATOS=api`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (la
-  publicable). Sin la URL y la clave, el build `api` compila pero la app no arranca.
-- En Supabase (Authentication → URL Configuration): `Site URL` con la dirección de Vercel y las direcciones
-  de vista previa como redirecciones permitidas (sin pisar la configuración con `supabase config push`).
-- Revisar el sitio publicado: portada, alta con pago simulado, ingreso, Créditos; luego el autor crea su cuenta
-  de administrador (`02-supabase/objetivo.md`, paso 2.4).
-- Después del 2.6 (a decidir con el autor): Resend como servidor de correo de Supabase, que necesita un dominio
-  verificado; con él se reactiva «Confirm email».
+- **Objetivo 3 (API FastAPI, T08 y T09):** antes de escribir código, proponer al autor los pasos (como se hizo
+  con el 2.0–2.6) a partir de `CONTEXTO_PROTOTIPO_GEOCLICK.md`: `POST /consultas`, `GET /consultas/{id}`,
+  `/api/health`, reserva y liquidación con la clave de servicio (solo en el servidor, variable Sensitive sin
+  `VITE_`), y dónde se publica (este proyecto de Vercel u otro desde el mismo repositorio).
+- **Cuenta de administrador del autor:** si no está creada, seguir `02-supabase/objetivo.md` (paso 2.4).
+- **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
+  con él se reactiva «Confirm email».
 
 ## Decisiones vigentes (detalle en `00-estado-y-decisiones.md`)
 

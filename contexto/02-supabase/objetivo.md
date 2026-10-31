@@ -22,7 +22,24 @@ workers y Storage con resultados reales (objetivos 4 y 5), pgmq (colas, con la A
 | 2.3 ✅ | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | 69 pruebas de base: 9 áreas de borde iguales al navegador, CP-05 de punta a punta; aplicado en Supabase, asesor sin hallazgos |
 | 2.4 ✅ | Cuentas: **las de ejemplo quedan solo en el modo de datos de ejemplo**; la base real parte vacía y el autor crea su propia cuenta de administrador | Decisión del autor (31-10-2026); procedimiento abajo |
 | 2.5 ✅ | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, pagos simulados, organización, catálogo, soporte, con supabase-js; el mock sigue para las pruebas | 70 de base, 124 unitarias y 79 de interfaz (con el mock) en verde; recorrido de persona y organización contra Supabase y capturas del build `api` a 1440/768/390 |
-| 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Sitio publicado con la portada y la app contra Supabase |
+| 2.6 ✅ | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Publicado en https://geoclick-three.vercel.app contra Supabase; recorrido de alta, pago, Créditos, Historial, Soporte y Nueva consulta en el sitio publicado; capturas a 1440/768/390 |
+
+## Paso 2.6: el sitio publicado
+
+- **Dirección:** https://geoclick-three.vercel.app. Proyecto de Vercel enlazado a `inakigittest/geoclick`, con
+  directorio raíz `web` (Vite, `npm run build`, `dist`); cada push a `main` publica. `web/vercel.json` reescribe
+  todas las rutas a `index.html` (las rutas profundas como `/consultar` responden 200).
+- **Variables en Vercel** (no marcadas como Sensitive: las tres quedan en el código público por diseño):
+  `VITE_DATOS=api`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Vite las escribe en el código al compilar:
+  si se agregan o cambian, hay que hacer **Redeploy**. El nombre tiene que empezar con `VITE_`; sin el prefijo
+  la variable no llega al navegador (pasó con la clave en el primer intento).
+- **Cómo verificar que el sitio publicado está en modo `api`:** el código servido contiene el ref del proyecto
+  de Supabase y una clave `sb_publishable_`, y no contiene las cuentas de ejemplo ni `sb_secret_`.
+- **Supabase Auth** (Authentication → URL Configuration): Site URL = la dirección de Vercel;
+  `http://localhost:5173/**` como redirección permitida. Importa cuando se usen enlaces por correo.
+- **Pendiente para más adelante:** la API (objetivo 3) puede ir en otro proyecto de Vercel desde el mismo
+  repositorio o en este; se decide en el objetivo 3. Supabase gratis pausa el proyecto tras una semana sin uso:
+  entrar unos días antes de una presentación.
 
 ## Paso 2.5: el frontend contra Supabase
 
