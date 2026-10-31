@@ -40,9 +40,40 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 | 4.1 ✅ | Terreno (DEM, COB): elevación, pendiente y clases, cobertura por clase; PNG EPSG:4326 + límites y GeoTIFF | Cifras de Pichiquillaipe y San José de Maipo iguales a las del informe |
 | 4.2 ✅ | Imagen y NDVI: la escena despejada más reciente del período, y la de comparación (CU-05) | Color real y NDVI con su fecha en un área de prueba |
 | 4.3 ✅ | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
-| 4.4 | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
+| 4.4 ✅ | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
 | 4.6 | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.4: el worker
+
+- **Base** (migración `…001900_worker.sql`, todo solo para `service_role`): bucket privado `resultados` en
+  Storage (20 MB por archivo; PNG, TIFF, CSV, JSON; sin políticas: solo el servidor lee); `tomar_tareas`
+  (lee de pgmq con tiempo de ocultamiento y pasa la consulta a `procesando`); `archivar_tarea` (el mensaje
+  queda en `pgmq.a_<cola>`); `completar_tarea` (guarda productos y caché y, cuando no queda ningún producto
+  pendiente, liquida: se devuelve cada tarea cuyos productos quedaron todos `no_disponible`; bloquea la fila de
+  la consulta para que dos tareas que terminan juntas no se salten la liquidación; idempotente);
+  `registrar_proveedor` (circuit breaker de la Tabla 33: 3 fallos seguidos → bloqueado 5 minutos).
+- **`geoclick_proc/worker.py`**: una tarea a la vez hasta vaciar la cola o gastar 240 s. Por tarea: caché
+  (`resultado.clave_cache` = SHA-256 de producto + polígono + las fechas de las que depende: Terreno no depende
+  de las fechas, Imágenes también de la comparación; vigente 30 días); si no, calcula con 4.1–4.3, sube a
+  Storage `<clave>/<capa>.png`, los GeoTIFF/CSV y `<clave>/producto.json` (fuente, fecha, resolución, datos,
+  capas con límites y rutas, comparación, mensaje: lo que la API leerá en 4.6) y completa la tarea. Error de
+  proveedor: el mensaje vuelve tras 120 s, hasta 3 intentos; después `no_disponible` («El proveedor de datos no
+  respondió; no se cobró»). Circuito abierto de Planetary Computer: `no_disponible` (aún sin respaldo).
+- **Servicio `worker` de Vercel** (raíz `procesamiento/`, `main.py`): `GET /worker/health` y `POST
+  /worker/rapida` con `X-Worker-Secret` (sin `WORKER_SECRET` configurado responde 503). Lo geoespacial se
+  importa al procesar, no al arrancar.
+- **`libexpat.so.1` incluida** (autor, 31-10-2026): GDAL en las ruedas de rasterio la espera del sistema y el
+  entorno Python de Vercel (Amazon Linux 2023) no la trae; el worker fallaba al importar. Copia de
+  `expat-2.5.0-6.el9_8.7` de AlmaLinux 9 (glibc 2.34; las de Debian 12/13 exigen 2.36), MIT, con origen y
+  hashes en `procesamiento/geoclick_proc/vendor/README.md`; `geoclick_proc/__init__.py` la carga antes que
+  rasterio. Alternativa descartada por ahora: el worker como contenedor Docker.
+- **Verificado de punta a punta** (worker en local contra Supabase, Storage y Planetary Computer reales, consulta
+  creada en la API publicada): Terreno + Imágenes de 3,4 km² en Santiago → completada, 50 créditos, 20,6 s
+  (7,7 s Terreno + 12,0 s Imágenes, una tras otra); la misma consulta otra vez → desde la caché en 1,7 s, mismo
+  precio. En Vercel, `/worker/health` → `procesamiento: ok`. Todo lo de prueba se borró (14 archivos, 4
+  resultados, 4 mensajes archivados, la cuenta).
+- Pruebas: 87 de base (7 nuevas), 51 de `procesamiento/` (42 locales, 9 con red).
 
 ## Paso 4.3: Clima del período
 

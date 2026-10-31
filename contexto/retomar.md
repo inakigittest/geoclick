@@ -15,12 +15,12 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 a 4.3 ✅; sigue 4.4 (`04-procesamiento/objetivo.md`) |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | **En curso**: 4.0 a 4.4 ✅; sigue 4.5 (`04-procesamiento/objetivo.md`) |
 
-Pruebas al cierre: 80 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
+Pruebas al cierre: 87 de base (`npm run db:test` en la raíz), 139 unitarias y 79 de interfaz en `web/`, 63 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 19.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 20. Procesamiento: 51 pruebas (`python -m uv run pytest` en `procesamiento/`).
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -30,13 +30,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 4, paso 4.4:** el worker. Servicio `worker` de Vercel con raíz `procesamiento/` (FastAPI, endpoint
-  protegido por secreto); toma tareas de `consultas_rapidas` mediante funciones SQL propias (`service_role` no
-  ve `pgmq`); por tarea: revisar la caché (`resultado`, misma área, producto y fechas, 30 días), si no, correr
-  `terrain_products`, `optical_products` o `climate_products`, subir PNG, GeoTIFF, CSV y JSON a un bucket privado
-  de Storage, escribir `resultado` y `consulta_producto`, borrar el mensaje; al terminar la última tarea,
-  `liquidar_consulta` con las tareas fallidas. Tabla 33 y circuit breaker en `proveedor`. Las pruebas de red de
-  `procesamiento/` no deben correrse dos veces en un minuto (cuota de Open-Meteo).
+- **Objetivo 4, paso 4.5:** activación. Un secreto compartido (`WORKER_SECRET`): el autor lo pone en Vercel
+  (Sensitive) y Supabase lo guarda en Vault; pg_net llama a `POST /worker/rapida` con `X-Worker-Secret` al
+  encolar (un llamado por mensaje, así las tareas de una consulta corren en paralelo) y pg_cron barre cada
+  minuto. El worker ya está publicado (`/worker/health` → `procesamiento: ok`); sin el secreto responde 503.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
