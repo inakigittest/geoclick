@@ -9,7 +9,7 @@ import type { ProductResult } from '../domain/types'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { isMockData } from '../services'
 import { formatDate } from '../utils/dates'
-import { formatKm2 } from '../utils/format'
+import { formatKm2, formatQueryId } from '../utils/format'
 
 type Shown = 'ndvi' | 'color_real'
 
@@ -80,20 +80,20 @@ export function ComparePage() {
   const change = ndvi?.data?.kind === 'comparacion_ndvi' ? ndvi.data : undefined
 
   let blocker: string | null = null
-  if (!query) blocker = `No hay una consulta ${queryId} en tu cuenta.`
+  if (!query) blocker = `No hay una consulta ${formatQueryId(queryId)} en tu cuenta.`
   else if (!query.request.compare) blocker = 'Esta consulta no pidió comparación. En Nueva consulta, marca "Comparar con otro período" junto a las imágenes.'
   else if (product?.status === 'pendiente') blocker = 'La comparación aparece cuando lleguen las imágenes de los dos períodos.'
   else if (!product?.comparison || !product.layers) blocker = product?.message ?? 'No hubo imágenes para comparar en estas fechas. No se cobró.'
 
   return (
     <div className="flex flex-col gap-6 p-6 lg:p-8">
-      <title>{`Comparar períodos${query ? ` · ${query.id}` : ''} · GeoClick!`}</title>
+      <title>{`Comparar períodos${query ? ` · ${formatQueryId(query.id)}` : ''} · GeoClick!`}</title>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-[22px] font-semibold text-ink">Comparar períodos</h1>
           {query && (
             <p className="num text-sm text-muted">
-              Consulta {query.id} · {formatKm2(query.request.areaKm2)}
+              Consulta {formatQueryId(query.id)} · {formatKm2(query.request.areaKm2)}
             </p>
           )}
         </div>

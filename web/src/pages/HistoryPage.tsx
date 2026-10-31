@@ -7,7 +7,7 @@ import { SERVICES } from '../domain/pricing'
 import type { Query } from '../domain/types'
 import { useSession } from '../hooks/useSession'
 import { formatDate } from '../utils/dates'
-import { formatCredits, formatInteger, formatKm2 } from '../utils/format'
+import { formatCredits, formatInteger, formatKm2, formatQueryId } from '../utils/format'
 
 const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' })
 
@@ -78,7 +78,7 @@ export function HistoryPage() {
                 <tr key={query.id} className="border-t border-rule align-top">
                   <td className="py-3 pr-4">
                     <Link to={`/consultas/${query.id}`} className={link}>
-                      {query.id}
+                      {formatQueryId(query.id)}
                     </Link>
                     {/* Below md the hidden columns travel here as a second line. */}
                     <p className="num mt-0.5 text-[13px] text-muted md:hidden">

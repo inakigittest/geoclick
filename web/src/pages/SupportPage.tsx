@@ -7,6 +7,7 @@ import { MIN_INCIDENT_DESCRIPTION } from '../domain/support'
 import { useSession } from '../hooks/useSession'
 import { RequestRejectedError } from '../services/contracts'
 import { formatDate } from '../utils/dates'
+import { formatQueryId } from '../utils/format'
 
 const STATUS: Record<IncidentStatus, { label: string; className: string }> = {
   abierta: { label: 'Abierta', className: 'bg-pill-warning-bg text-pill-warning-ink' },
@@ -32,7 +33,7 @@ function IncidentItem({ incident, onConfirm, busy }: { incident: Incident; onCon
         <p className="text-[13px] text-muted">
           Consulta{' '}
           <Link to={`/consultas/${incident.queryId}`} className={link}>
-            {incident.queryId}
+            {formatQueryId(incident.queryId)}
           </Link>
         </p>
       )}
@@ -154,7 +155,7 @@ export function SupportPage() {
               <option value="">Ninguna</option>
               {queries.map((query) => (
                 <option key={query.id} value={query.id}>
-                  {query.id} · {formatDate(query.createdAt)}
+                  {formatQueryId(query.id)} · {formatDate(query.createdAt)}
                 </option>
               ))}
             </select>

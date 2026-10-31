@@ -14,7 +14,7 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useSession } from '../hooks/useSession'
 import { isMockData } from '../services'
 import { formatDate } from '../utils/dates'
-import { formatCredits, formatKm2 } from '../utils/format'
+import { formatCredits, formatKm2, formatQueryId } from '../utils/format'
 
 /** Which layer to show first when several have arrived: the picture of the place, then its data. */
 const LAYER_ORDER: ProductCode[] = ['IMG', 'NDVI', 'COB', 'DEM', 'INUND', 'ALUV', 'INCEN']
@@ -75,7 +75,7 @@ export function ResultsPage() {
       <div className="flex flex-col items-start gap-3 p-6 lg:p-8">
         <title>Consulta no encontrada · GeoClick!</title>
         <h1 className="text-[22px] font-semibold text-ink">Consulta no encontrada</h1>
-        <p className="text-sm text-muted">No hay una consulta {queryId} en tu cuenta.</p>
+        <p className="text-sm text-muted">No hay una consulta {formatQueryId(queryId)} en tu cuenta.</p>
         <LinkButton to="/consultar">Nueva consulta</LinkButton>
       </div>
     )
@@ -108,12 +108,12 @@ export function ResultsPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6 lg:p-8">
-      <title>{`Consulta ${query.id} · GeoClick!`}</title>
+      <title>{`Consulta ${formatQueryId(query.id)} · GeoClick!`}</title>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-[22px] font-semibold text-ink">Consulta {query.id}</h1>
+            <h1 className="text-[22px] font-semibold text-ink">Consulta {formatQueryId(query.id)}</h1>
             <QueryStatusPill status={query.status} />
           </div>
           <p className="num text-sm text-muted">

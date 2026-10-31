@@ -8,7 +8,7 @@ import { AREA_LIMIT_KM2, CREDIT_PACKAGES, DOUBLE_PRICE_ABOVE_KM2 } from '../doma
 import type { CreditMovement } from '../domain/types'
 import { useSession } from '../hooks/useSession'
 import { formatDate } from '../utils/dates'
-import { formatCredits, formatInteger } from '../utils/format'
+import { formatCredits, formatInteger, formatQueryId } from '../utils/format'
 
 const MOVEMENT_LABELS: Record<CreditMovement['type'], string> = {
   compra: 'Compra',
@@ -26,7 +26,7 @@ function MovementDetail({ movement }: { movement: MovementRow }) {
       <>
         {movement.type === 'devolucion' ? 'No entregado en ' : ''}
         <Link to={`/consultas/${movement.queryId}`} className={link}>
-          {movement.queryId}
+          {formatQueryId(movement.queryId)}
         </Link>
       </>
     )
