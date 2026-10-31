@@ -29,8 +29,8 @@ publicado). Los pagos siguen simulados.
 ```bash
 cd api
 python -m venv .venv
-.venv/Scripts/python -m pip install fastapi==0.162.0 httpx==0.28.1 pytest==9.2.0 uvicorn==0.54.0
-.venv/Scripts/python -m pytest              # pruebas
+.venv/Scripts/python -m pip install fastapi==0.162.0 httpx==0.28.1 "pyjwt[crypto]==2.15.1" cryptography==50.0.2 pytest==9.2.0 uvicorn==0.54.0
+.venv/Scripts/python -m pytest              # pruebas (GEOCLICK_PRUEBA_REAL=1 suma la de Supabase real)
 .venv/Scripts/python -m uvicorn main:app    # http://127.0.0.1:8000/api/health
 ```
 

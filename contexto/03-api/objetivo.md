@@ -27,10 +27,33 @@ queda **en cola** con sus créditos reservados y sin resultados (decisión del a
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
 | 3.0 ✅ | Esqueleto FastAPI en `api/` y `GET /api/health`, que prueba la base; Vercel Services en el mismo proyecto | `https://geoclick-three.vercel.app/api/health` responde OK y la app sigue igual; pytest en verde |
-| 3.1 | La API reconoce al usuario: valida el token de Supabase y lee su perfil | Pruebas de token válido, vencido, ajeno y sin sesión |
+| 3.1 ✅ | La API reconoce al usuario: valida el token de Supabase y lee su perfil | Pruebas de token válido, vencido, ajeno y sin sesión |
 | 3.2 | Cola con pgmq (Supabase Queues): una cola rápida y otra histórica; reservar y encolar en la misma transacción | Pruebas de base: reservar deja la consulta y su mensaje, o ninguna de las dos cosas |
 | 3.3 | `POST /api/consultas` (validación, disponibilidad en STAC, reserva y encolado) y `GET /api/consultas/{id}` | CP-03, CP-04, CP-05 y CP-13 contra la API; mismos rechazos y precios que la interfaz |
 | 3.4 | El frontend crea consultas con la API; historial y estado desde Supabase, con Realtime | Recorrido en el sitio publicado: la consulta queda en cola, aparece en Historial y descuenta del saldo |
+
+## Paso 3.1: quién llama
+
+- El frontend manda el `access_token` de la sesión de Supabase en `Authorization: Bearer …`.
+- El proyecto firma los tokens con **ES256** (llave asimétrica) y publica la llave pública en
+  `/auth/v1/.well-known/jwks.json`. La API verifica el token **sin otro secreto y sin consultar a Supabase en
+  cada petición** (`geoclick_api/auth.py`): firma, `exp`, `iss` = `<proyecto>/auth/v1`, `aud` y `role` =
+  `authenticated`, `sub` con forma de UUID. Rechaza HS256, `none` y llaves desconocidas.
+- Las llaves se guardan en caché 10 minutos; un `kid` desconocido (rotación) las vuelve a pedir, como máximo
+  cada 30 s. Si Supabase no responde y no hay caché: 503, no 401.
+- Después lee el perfil con la clave secreta (`perfil` + `tipo_usuario`). Un token sigue valiendo hasta que
+  vence (1 hora) aunque la persona cierre sesión: es el comportamiento normal de Supabase.
+- Errores con código estable en `detail.codigo` y un mensaje para mostrar: `sin_sesion`, `token_invalido`,
+  `sesion_vencida` (401, con `WWW-Authenticate: Bearer`); `sin_perfil`, `cuenta_suspendida` (403);
+  `sin_conexion`, `sin_configuracion` (503). Una cuenta `pendiente_pago` sí entra; crear consultas lo
+  revisa en el 3.3.
+- `GET /api/perfil` devuelve el perfil de quien llama (id, nombre, correo, tipo de cuenta, rol, estado,
+  organización, saldo, tipo de usuario y área máxima). Sirve para probar la sesión de punta a punta.
+- Pruebas: 34 en `api/tests/` (token válido, sin sesión, vencido, nueve formas de token ajeno o falsificado,
+  sin perfil, suspendida, pendiente, base o llaves caídas, caché y rotación de llaves, consulta del perfil).
+  `tests/test_real.py` crea una cuenta `geoclick.prueba.api.*@mailinator.com`, inicia sesión, llama a la
+  API y la borra; corre solo con `GEOCLICK_PRUEBA_REAL=1`.
+- Dependencias nuevas: `pyjwt[crypto]` 2.15.1 y `cryptography` 50.0.2.
 
 ## Paso 3.0: esqueleto y Vercel Services
 

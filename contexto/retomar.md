@@ -10,13 +10,13 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | Paso | Estado |
 |---|---|
 | 3.0 Esqueleto FastAPI, `GET /api/health`, Vercel Services en el mismo proyecto | ✅ |
-| 3.1 La API reconoce al usuario (token de Supabase y perfil) | **Siguiente** |
-| 3.2 Colas pgmq; reservar y encolar en la misma transacción | |
+| 3.1 La API reconoce al usuario (token de Supabase y perfil), `GET /api/perfil` | ✅ |
+| 3.2 Colas pgmq; reservar y encolar en la misma transacción | **Siguiente** |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}` | |
 | 3.4 Frontend contra la API, con Realtime | |
 
-Pruebas al cierre: 70 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 12 de
-la API (`.venv/Scripts/python -m pytest` en `api/`). Asesor de Supabase (`npx supabase db advisors --linked`)
+Pruebas al cierre: 70 de base (`npm run db:test` en la raíz), 124 unitarias y 79 de interfaz en `web/`, 34 de
+la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real). Asesor de Supabase (`npx supabase db advisors --linked`)
 sin hallazgos.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
@@ -27,8 +27,9 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Paso 3.1:** la API valida el token de Supabase del usuario y lee su perfil (pruebas de token válido,
-  vencido, ajeno y sin sesión). Ver `03-api/objetivo.md`.
+- **Paso 3.2:** colas con pgmq (Supabase Queues), una rápida y otra histórica; reservar los créditos y
+  encolar en la misma transacción (pruebas de base: queda la consulta y su mensaje, o ninguna de las dos).
+  Ver `03-api/objetivo.md`.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
   con él se reactiva «Confirm email».
 

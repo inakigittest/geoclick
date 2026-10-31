@@ -6,6 +6,9 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi==0.162.0",
     "httpx==0.28.1",
+    # Verifies Supabase session tokens (ES256) against the project's public keys.
+    "pyjwt[crypto]==2.15.1",
+    "cryptography==50.0.2",
 ]
 
 [dependency-groups]
