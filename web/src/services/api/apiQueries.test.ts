@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { queryRejectionMessage } from '../../components/query/issueMessages'
+import { tableFor } from '../../domain/tables'
 import type { Quote } from '../../domain/types'
 import { AuthError, QueryRejectedError, RequestRejectedError } from '../contracts'
 import { apiFailure, createBackendOn, toQuery, type QueryRow } from './apiBackend'
@@ -205,5 +206,23 @@ describe('queries through the API', () => {
     await vi.waitFor(() => expect(seen).toEqual(['procesando']))
     stop()
     expect(supabase.raw.removeChannel).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('downloading a product table through the API', () => {
+  it('builds the CSV from the figures the API delivered, like the mock', async () => {
+    const delivered = toQuery(row({ estado: 'completada' }))
+    delivered.products = delivered.products.map((p) =>
+      p.product === 'DEM'
+        ? { ...p, status: 'listo', data: { kind: 'terreno', elevationM: { min: 563.1, median: 580.5, max: 627.5 }, slopeMedianDeg: 2.8, slopeClasses: [{ label: '0–5°', km2: 2.667 }] } }
+        : p,
+    )
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, delivered)))
+    const backend = createBackendOn(fakeSupabase('jwt').client as never)
+    const file = await backend.storage.getTableUrl(ID, 'DEM')
+    expect(file?.fileName).toBe('terreno_resumen.csv')
+    expect(tableFor(delivered.products.find((p) => p.product === 'DEM')!)?.rows).toContainEqual(['elevacion_maxima', 627.5, 'm'])
+    // A product without figures (the image) has no table.
+    expect(await backend.storage.getTableUrl(ID, 'IMG')).toBeNull()
   })
 })

@@ -3,6 +3,7 @@ import type { Polygon } from 'geojson'
 import { computeKpis } from '../../domain/kpis'
 import { SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
+import { productTableFile } from '../../domain/tables'
 import { validateSignUp } from '../../domain/signup'
 import type {
   AccountType,
@@ -472,8 +473,10 @@ export function createBackendOn(supabase: Client): Backend {
     async getReportUrl() {
       throw new RequestRejectedError(notYet)
     },
-    async getTableUrl() {
-      return null
+    async getTableUrl(queryId, product) {
+      // Built from the figures the API delivered, like the mock's.
+      const result = (await queries.getQuery(queryId))?.products.find((p) => p.product === product)
+      return result ? productTableFile(result) : null
     },
   }
 

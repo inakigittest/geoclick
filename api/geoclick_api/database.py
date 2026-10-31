@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from .config import Settings
 
 TIMEOUT_S = 5.0
+BUCKET = "resultados"
 
 
 class Perfil(BaseModel):
@@ -76,6 +77,10 @@ class Database(Protocol):
 
     async def get_query(self, query_id: UUID, user_token: str) -> dict[str, Any] | None: ...
 
+    async def read_json(self, path: str) -> dict[str, Any]: ...
+
+    async def sign(self, paths: list[str], seconds: int) -> dict[str, str]: ...
+
 
 PROFILE_COLUMNS = (
     "id,nombre,correo,tipo_cuenta,rol,estado,organizacion_id,saldo_creditos,"
@@ -85,7 +90,7 @@ PROFILE_COLUMNS = (
 QUERY_COLUMNS = (
     "id,area,area_km2,fecha_desde,fecha_hasta,comparar_desde,comparar_hasta,servicios,estado,"
     "cotizacion,creditos_reservados,creditos_cobrados,creada_en,terminada_en,"
-    "consulta_producto(estado,mensaje_error,producto(codigo,tarea_codigo))"
+    "consulta_producto(estado,mensaje_error,producto(codigo,tarea_codigo),resultado(ruta_storage))"
 )
 
 
@@ -109,6 +114,7 @@ class SupabaseDatabase:
         if not settings.configured:
             raise ValueError("Faltan SUPABASE_URL y SUPABASE_SECRET_KEY (ver api/.env.example).")
         self._rest = f"{settings.supabase_url}/rest/v1"
+        self._storage = f"{settings.supabase_url}/storage/v1"
         # New Supabase keys go in the apikey header; the gateway turns them into the service role.
         self._headers = {"apikey": settings.supabase_secret_key or ""}
         self._client = client
@@ -179,3 +185,19 @@ class SupabaseDatabase:
             raise DatabaseError(f"consulta: estado {response.status_code}")
         rows = response.json()
         return rows[0] if rows else None
+
+    async def read_json(self, path: str) -> dict[str, Any]:
+        """A JSON file of the private bucket (a product's producto.json), read with the secret key."""
+        response = await self._client.get(f"{self._storage}/object/{BUCKET}/{path}", headers=self._headers, timeout=TIMEOUT_S)
+        if response.status_code != 200:
+            raise DatabaseError(f"storage {path}: estado {response.status_code}")
+        return response.json()
+
+    async def sign(self, paths: list[str], seconds: int) -> dict[str, str]:
+        """Signed URLs for files of the private bucket, valid `seconds`, in one request."""
+        response = await self._client.post(
+            f"{self._storage}/object/sign/{BUCKET}", json={"expiresIn": seconds, "paths": paths}, headers=self._headers, timeout=TIMEOUT_S
+        )
+        if response.status_code != 200:
+            raise DatabaseError(f"storage sign: estado {response.status_code}")
+        return {item["path"]: f"{self._storage}{item['signedURL']}" for item in response.json() if item.get("signedURL")}

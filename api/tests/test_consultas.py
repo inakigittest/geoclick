@@ -400,3 +400,118 @@ def test_a_rechazar_error_is_read_back():
     assert rejected is not None
     assert (rejected.code, rejected.data, rejected.hint) == ("saldo_insuficiente", {"missingCredits": 60}, "No tienes créditos suficientes.")
     assert rejection_of(httpx.Response(401, json={"message": "Invalid API key"})) is None
+
+
+# --- what a delivered product carries (step 4.6) -----------------------------------------------
+
+MANIFEST = {
+    "product": "DEM",
+    "task": "terrain",
+    "source": "Copernicus DEM GLO-30",
+    "resolutionM": 30,
+    "dataDate": "2021-04-22",
+    "data": {"kind": "terreno", "elevationM": {"min": 563.1, "median": 580.5, "max": 627.5}},
+    "message": None,
+    "layers": [
+        {"id": "elevacion", "name": "Elevación", "legend": "elevacion", "bounds": [[-33.45, -70.64], [-33.43, -70.62]], "path": "k1/elevacion.png", "range": [563.1, 627.5]},
+        {"id": "pendiente", "name": "Pendiente", "legend": "pendiente", "bounds": [[-33.45, -70.64], [-33.43, -70.62]], "path": "k1/pendiente.png"},
+    ],
+    "comparison": None,
+    "files": [{"name": "elevacion.tif", "path": "k1/elevacion.tif"}],
+}
+
+
+class DeliveringDatabase(FakeDatabase):
+    def __init__(self, manifests: dict[str, dict] | None = None, sign_fails: bool = False) -> None:
+        super().__init__()
+        self.manifests = manifests if manifests is not None else {"k1/producto.json": MANIFEST}
+        self.sign_fails = sign_fails
+        self.signed: list[list[str]] = []
+        row = stored_row(QUERY_ID)
+        row["estado"] = "completada"
+        for item in row["consulta_producto"]:
+            item["estado"] = "listo" if item["producto"]["codigo"] == "DEM" else "pendiente"
+            item["resultado"] = {"ruta_storage": "k1/producto.json"} if item["producto"]["codigo"] == "DEM" else None
+        self.visible["token-dueno"][QUERY_ID] = row
+
+    async def read_json(self, path):
+        if path not in self.manifests:
+            raise DatabaseError(f"storage {path}: estado 400")
+        return self.manifests[path]
+
+    async def sign(self, paths, seconds):
+        if self.sign_fails:
+            raise DatabaseError("storage sign: estado 500")
+        self.signed.append(paths)
+        assert seconds == 3600
+        return {path: f"https://x.supabase.co/storage/v1/object/sign/resultados/{path}?token=t" for path in paths}
+
+
+def test_a_delivered_product_brings_its_signed_layers_and_figures():
+    database = DeliveringDatabase()
+    with client_for(database) as client:
+        dem = next(p for p in client.get(f"/api/consultas/{QUERY_ID}").json()["products"] if p["product"] == "DEM")
+    assert dem["status"] == "listo"
+    assert (dem["source"], dem["dataDate"], dem["resolutionM"]) == ("Copernicus DEM GLO-30", "2021-04-22", 30)
+    assert dem["data"]["elevationM"]["max"] == 627.5
+    assert dem["layers"][0] == {
+        "id": "elevacion", "name": "Elevación", "legend": "elevacion", "bounds": [[-33.45, -70.64], [-33.43, -70.62]],
+        "range": [563.1, 627.5], "url": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.png?token=t",
+    }
+    assert "range" not in dem["layers"][1] and "message" not in dem and "comparison" not in dem
+    # All layers signed in one request; the GeoTIFF is not exposed yet.
+    assert database.signed == [["k1/elevacion.png", "k1/pendiente.png"]]
+
+
+def test_the_comparison_layers_are_signed_too():
+    manifest = {**MANIFEST, "comparison": {"dataDate": "2023-10-15", "layers": [{**MANIFEST["layers"][0], "id": "elevacion_anterior", "path": "k1/elevacion_anterior.png"}]}}
+    with client_for(DeliveringDatabase({"k1/producto.json": manifest})) as client:
+        dem = next(p for p in client.get(f"/api/consultas/{QUERY_ID}").json()["products"] if p["product"] == "DEM")
+    assert dem["comparison"]["dataDate"] == "2023-10-15"
+    assert dem["comparison"]["layers"][0]["url"].endswith("k1/elevacion_anterior.png?token=t")
+
+
+def test_an_unreadable_manifest_leaves_the_status_only():
+    with client_for(DeliveringDatabase(manifests={})) as client:
+        response = client.get(f"/api/consultas/{QUERY_ID}")
+    assert response.status_code == 200
+    dem = next(p for p in response.json()["products"] if p["product"] == "DEM")
+    assert dem == {"product": "DEM", "task": "terrain", "status": "listo"}
+
+
+def test_if_signing_fails_the_figures_still_arrive():
+    with client_for(DeliveringDatabase(sign_fails=True)) as client:
+        dem = next(p for p in client.get(f"/api/consultas/{QUERY_ID}").json()["products"] if p["product"] == "DEM")
+    assert dem["layers"] == [] and dem["data"]["kind"] == "terreno"
+
+
+def test_storage_reads_and_signs_with_the_secret_key():
+    from geoclick_api.config import Settings as ApiSettings
+    from geoclick_api.database import SupabaseDatabase
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith("/object/resultados/k1/producto.json"):
+            return httpx.Response(200, json=MANIFEST)
+        if request.url.path.endswith("/object/sign/resultados"):
+            body = json.loads(request.content)
+            return httpx.Response(200, json=[{"path": p, "signedURL": f"/object/sign/resultados/{p}?token=t", "error": None} for p in body["paths"]])
+        return httpx.Response(404)
+
+    async def run():
+        settings = ApiSettings(supabase_url="https://x.supabase.co", supabase_secret_key="sb_secret_prueba", version="v")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            database = SupabaseDatabase(settings, client)
+            manifest = await database.read_json("k1/producto.json")
+            signed = await database.sign(["k1/elevacion.png"], 3600)
+            with pytest.raises(DatabaseError):
+                await database.read_json("k1/otro.json")
+            return manifest, signed
+
+    manifest, signed = asyncio.run(run())
+    assert manifest["product"] == "DEM"
+    assert signed == {"k1/elevacion.png": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.png?token=t"}
+    assert all(request.headers["apikey"] == "sb_secret_prueba" for request in seen)
+    assert json.loads(seen[1].content) == {"expiresIn": 3600, "paths": ["k1/elevacion.png"]}

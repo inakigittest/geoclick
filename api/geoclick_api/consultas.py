@@ -16,6 +16,7 @@ from .database import Database, DatabaseError, Rejected, Request
 from .deps import get_catalog, get_database
 from .disponibilidad import missing_scenes
 from .errors import ApiError
+from .resultados import deliveries
 from .stac import Catalog, CatalogUnavailable
 
 router = APIRouter()
@@ -109,6 +110,7 @@ async def create_query(
     if row is None:
         raise unavailable()
     response.headers["Location"] = f"/api/consultas/{query_id}"
+    # Just created: nothing delivered yet.
     return query_of(row)
 
 
@@ -130,7 +132,7 @@ async def get_query(
     if row is None:
         raise ApiError(404, "consulta_no_existe", "No encontramos esa consulta.")
     response.headers["Cache-Control"] = "no-store"
-    return query_of(row)
+    return query_of(row, await deliveries(database, row))
 
 
 def rejection(rejected: Rejected) -> ApiError:
@@ -144,8 +146,9 @@ def rejection(rejected: Rejected) -> ApiError:
     return ApiError(422, rejected.code, rejected.hint or "La solicitud fue rechazada.", **rejected.data)
 
 
-def query_of(row: dict[str, Any]) -> dict[str, Any]:
-    """`consulta` and its products as the frontend's Query."""
+def query_of(row: dict[str, Any], results: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """`consulta` and its products as the frontend's Query; `results` adds what each delivered
+    product carries (layers with signed URLs, figures, date and source)."""
     quote = row["cotizacion"]
     statuses = {
         item["producto"]["codigo"]: item for item in row.get("consulta_producto") or []
@@ -160,6 +163,7 @@ def query_of(row: dict[str, Any]) -> dict[str, Any]:
             product: dict[str, Any] = {"product": code, "task": item["producto"]["tarea_codigo"], "status": item["estado"]}
             if item.get("mensaje_error"):
                 product["message"] = item["mensaje_error"]
+            product.update((results or {}).get(code, {}))
             products.append(product)
 
     request: dict[str, Any] = {
