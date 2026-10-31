@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
-from geoclick_api import health, perfil
+from geoclick_api import consultas, health, perfil
 
 
 @asynccontextmanager
@@ -26,3 +26,4 @@ app = FastAPI(
 )
 app.include_router(health.router)
 app.include_router(perfil.router)
+app.include_router(consultas.router)

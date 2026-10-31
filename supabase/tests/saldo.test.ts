@@ -334,6 +334,53 @@ describe('reserving a query', () => {
   })
 })
 
+describe('reviewing a request before the catalog (step 3.3)', () => {
+  interface Review {
+    issues: { code: string }[]
+    areaKm2: number
+    bbox?: number[]
+    tasks?: string[]
+  }
+
+  function review(user: string, services: ServiceCode[], options: { area?: object; from?: string; to?: string; compare?: [string, string] } = {}) {
+    return service<{ r: Review }>('select revisar_consulta($1, $2, $3, $4, $5, $6, $7) as r', [
+      user,
+      JSON.stringify(options.area ?? SANTIAGO_3KM2),
+      options.from ?? '2018-10-16',
+      options.to ?? '2026-10-15',
+      services,
+      options.compare?.[0] ?? null,
+      options.compare?.[1] ?? null,
+    ]).then(({ rows }) => rows[0].r)
+  }
+
+  it('gives the bounding box and the tasks, and writes nothing', async () => {
+    const id = await activePerson()
+    const before = await db.query<{ n: number }>('select count(*)::int as n from consulta')
+    const result = await review(id, ['IMAGENES', 'EVENTOS'])
+    expect(result.issues).toEqual([])
+    expect(result.areaKm2).toBeCloseTo(3.4, 0)
+    expect(result.bbox?.map((value) => Math.round(value * 10000) / 10000)).toEqual([-70.64, -33.4466, -70.62, -33.43])
+    expect(result.tasks).toEqual(['opticalRecent', 'radarHistory', 'opticalSeasons'])
+    expect((await db.query<{ n: number }>('select count(*)::int as n from consulta')).rows[0].n).toBe(before.rows[0].n)
+    expect((await profile(id)).saldo_creditos).toBe(100)
+  })
+
+  it('returns the same issues reservar_consulta would reject with', async () => {
+    const id = await activePerson()
+    expect((await review(id, ['IMAGENES'], { area: SANTIAGO_30KM2 })).issues.map((issue) => issue.code)).toEqual(['area_excede_tipo'])
+    const atSea = { type: 'Polygon', coordinates: [[[-72.5, -33.0], [-72.48, -33.0], [-72.48, -33.02], [-72.5, -33.02], [-72.5, -33.0]]] }
+    expect((await review(id, ['IMAGENES'], { area: atSea })).issues.map((issue) => issue.code)).toEqual(['fuera_de_chile'])
+    expect((await review(id, ['IMAGENES'], { area: { type: 'Point', coordinates: [-70.6, -33.4] } })).issues).toEqual([{ code: 'area_invalida' }])
+  })
+
+  it('an account that is not active is rejected, and only the service role may ask', async () => {
+    const pending = await signUp()
+    expect(await rejection(() => review(pending, ['IMAGENES']))).toMatchObject({ code: 'cuenta_inactiva' })
+    expect(await errorOf(() => as(pending, `select revisar_consulta($1, '{}'::jsonb, '2025-10-16', '2026-10-15', '{IMAGENES}')`, [pending]))).toMatch(/permission denied/)
+  })
+})
+
 describe('the work queues (step 3.2)', () => {
   /** The tasks waiting in a queue for one query, in the order they were sent. */
   async function queued(queue: 'consultas_rapidas' | 'consultas_historicas', consulta: string) {

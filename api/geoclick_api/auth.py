@@ -6,6 +6,7 @@ valid until it expires (1 hour by default) even if the person signs out meanwhil
 """
 
 import time
+from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
@@ -123,13 +124,20 @@ async def verify_token(token: str, keys: SigningKeys, settings: Settings) -> UUI
 bearer = HTTPBearer(auto_error=False, description="El access_token de la sesión de Supabase.")
 
 
-async def get_current_user(
+@dataclass(frozen=True)
+class Session:
+    perfil: Perfil
+    # Forwarded to PostgREST when the API reads as the person, so RLS applies.
+    token: str
+
+
+async def get_session(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     settings: Settings = Depends(get_settings),
     keys: SigningKeys | None = Depends(get_signing_keys),
     database: Database | None = Depends(get_database),
-) -> Perfil:
-    """The caller's profile. Every endpoint that needs a person depends on this."""
+) -> Session:
+    """The caller's profile and token. Every endpoint that needs a person depends on this."""
     if credentials is None:
         raise unauthorized("sin_sesion", "Ingresa a tu cuenta para continuar.")
     if keys is None or database is None:
@@ -143,4 +151,8 @@ async def get_current_user(
         raise ApiError(403, "sin_perfil", "Tu cuenta no tiene perfil en GeoClick!. Escríbenos a soporte.")
     if profile.estado == "suspendida":
         raise ApiError(403, "cuenta_suspendida", "Tu cuenta está suspendida. Escríbenos a soporte.")
-    return profile
+    return Session(perfil=profile, token=credentials.credentials)
+
+
+async def get_current_user(session: Session = Depends(get_session)) -> Perfil:
+    return session.perfil

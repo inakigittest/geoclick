@@ -1,6 +1,9 @@
 """IRepositorio on Supabase: PostgREST over HTTP with the secret key (server only)."""
 
-from typing import Literal, Protocol
+import json
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 import httpx
@@ -30,16 +33,75 @@ class DatabaseError(Exception):
     """The database did not answer as expected; the caller turns it into a 503."""
 
 
+class Rejected(Exception):
+    """A rejection raised by privado.rechazar: its code, its data and a sentence in Spanish."""
+
+    def __init__(self, code: str, data: dict[str, Any], hint: str) -> None:
+        super().__init__(code)
+        self.code = code
+        self.data = data
+        self.hint = hint
+
+
+@dataclass(frozen=True)
+class Request:
+    """A query as the frontend asks for it (NewQuery), in the database's terms."""
+
+    area: dict[str, Any]
+    date_from: date
+    date_to: date
+    services: list[str]
+    compare: tuple[date, date] | None = None
+
+    def rpc_args(self, user_id: UUID) -> dict[str, Any]:
+        return {
+            "p_perfil": str(user_id),
+            "p_area": self.area,
+            "p_desde": self.date_from.isoformat(),
+            "p_hasta": self.date_to.isoformat(),
+            "p_servicios": self.services,
+            "p_comparar_desde": self.compare[0].isoformat() if self.compare else None,
+            "p_comparar_hasta": self.compare[1].isoformat() if self.compare else None,
+        }
+
+
 class Database(Protocol):
     async def ping(self) -> bool: ...
 
     async def get_profile(self, user_id: UUID) -> Perfil | None: ...
+
+    async def review_query(self, user_id: UUID, request: Request) -> dict[str, Any]: ...
+
+    async def reserve_query(self, user_id: UUID, request: Request) -> UUID: ...
+
+    async def get_query(self, query_id: UUID, user_token: str) -> dict[str, Any] | None: ...
 
 
 PROFILE_COLUMNS = (
     "id,nombre,correo,tipo_cuenta,rol,estado,organizacion_id,saldo_creditos,"
     "tipo_usuario(codigo,area_max_km2)"
 )
+
+QUERY_COLUMNS = (
+    "id,area,area_km2,fecha_desde,fecha_hasta,comparar_desde,comparar_hasta,servicios,estado,"
+    "cotizacion,creditos_reservados,creditos_cobrados,creada_en,terminada_en,"
+    "consulta_producto(estado,mensaje_error,producto(codigo,tarea_codigo))"
+)
+
+
+def rejection_of(response: httpx.Response) -> Rejected | None:
+    """PostgREST hands a P0001 from privado.rechazar back as message, details and hint."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict) or body.get("code") != "P0001":
+        return None
+    try:
+        data = json.loads(body.get("details") or "{}")
+    except ValueError:
+        data = {}
+    return Rejected(body.get("message", ""), data if isinstance(data, dict) else {}, body.get("hint") or "")
 
 
 class SupabaseDatabase:
@@ -82,3 +144,38 @@ class SupabaseDatabase:
         row = rows[0]
         tipo = row.pop("tipo_usuario")
         return Perfil(**row, tipo_usuario=tipo["codigo"], area_max_km2=tipo["area_max_km2"])
+
+    async def _rpc(self, name: str, args: dict[str, Any]) -> Any:
+        try:
+            response = await self._client.post(f"{self._rest}/rpc/{name}", json=args, headers=self._headers, timeout=TIMEOUT_S)
+        except httpx.HTTPError as error:
+            raise DatabaseError(f"{name}: sin conexión") from error
+        if response.status_code == 200:
+            return response.json()
+        rejected = rejection_of(response)
+        if rejected:
+            raise rejected
+        raise DatabaseError(f"{name}: estado {response.status_code}")
+
+    async def review_query(self, user_id: UUID, request: Request) -> dict[str, Any]:
+        return await self._rpc("revisar_consulta", request.rpc_args(user_id))
+
+    async def reserve_query(self, user_id: UUID, request: Request) -> UUID:
+        row = await self._rpc("reservar_consulta", request.rpc_args(user_id))
+        return UUID(row["id"])
+
+    async def get_query(self, query_id: UUID, user_token: str) -> dict[str, Any] | None:
+        """Read as the person, not with the secret key: RLS decides what they may see (CP-13)."""
+        try:
+            response = await self._client.get(
+                f"{self._rest}/consulta",
+                params={"select": QUERY_COLUMNS, "id": f"eq.{query_id}"},
+                headers={**self._headers, "Authorization": f"Bearer {user_token}"},
+                timeout=TIMEOUT_S,
+            )
+        except httpx.HTTPError as error:
+            raise DatabaseError("consulta: sin conexión") from error
+        if response.status_code != 200:
+            raise DatabaseError(f"consulta: estado {response.status_code}")
+        rows = response.json()
+        return rows[0] if rows else None

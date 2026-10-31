@@ -7,6 +7,7 @@ from fastapi import Request
 
 from .config import Settings, load_settings
 from .database import Database, SupabaseDatabase
+from .stac import Catalog, StacCatalog
 
 
 @lru_cache
@@ -21,3 +22,8 @@ def get_database(request: Request) -> Database | None:
         return None
     client: httpx.AsyncClient = request.app.state.http
     return SupabaseDatabase(settings, client)
+
+
+def get_catalog(request: Request) -> Catalog:
+    client: httpx.AsyncClient = request.app.state.http
+    return StacCatalog(client)
