@@ -9,7 +9,7 @@ import { useSession } from '../hooks/useSession'
 import { formatDate } from '../utils/dates'
 import { formatCredits, formatInteger, formatKm2 } from '../utils/format'
 
-const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' })
 
 function servicesLabel(query: Query): string {
   return query.request.services.map((service) => SERVICES[service].label).join(', ')

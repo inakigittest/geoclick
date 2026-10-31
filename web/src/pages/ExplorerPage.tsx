@@ -16,7 +16,7 @@ import { checkBalance, quoteRequest, validateRequest } from '../domain/effort'
 import type { QueryRequest, ServiceCode } from '../domain/types'
 import { useSelectedArea } from '../hooks/useSelectedArea'
 import { useSession } from '../hooks/useSession'
-import { QueryRejectedError } from '../services/contracts'
+import { QueryRejectedError, RequestRejectedError } from '../services/contracts'
 import type { GeographicArea, GeographicCoordinates, NamedLocation } from '../types/geography'
 import { buildArea, toGeoJsonPolygon } from '../utils/area'
 import { lastYears, todayIso, yearsBefore } from '../utils/dates'
@@ -118,7 +118,9 @@ export function ExplorerPage() {
       setSubmitError(
         error instanceof QueryRejectedError
           ? 'El servidor no aceptó la consulta. Revisa el área, el período y tu saldo.'
-          : 'No se pudo crear la consulta. Intenta de nuevo en un momento.',
+          : error instanceof RequestRejectedError
+            ? error.message
+            : 'No se pudo crear la consulta. Intenta de nuevo en un momento.',
       )
       setSubmitting(false)
     }

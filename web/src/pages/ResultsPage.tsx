@@ -19,7 +19,7 @@ import { formatCredits, formatKm2 } from '../utils/format'
 /** Which layer to show first when several have arrived: the picture of the place, then its data. */
 const LAYER_ORDER: ProductCode[] = ['IMG', 'NDVI', 'COB', 'DEM', 'INUND', 'ALUV', 'INCEN']
 
-const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' })
 
 function download(url: string, fileName: string) {
   const link = document.createElement('a')

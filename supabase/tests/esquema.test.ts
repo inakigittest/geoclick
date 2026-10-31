@@ -163,3 +163,20 @@ describe('price parameters', () => {
     expect(await errorOf(() => db.exec('insert into parametro_precio (umbral_doble_km2) values (30)'))).toMatch(/duplicate key|check constraint/)
   })
 })
+
+describe('deleting an account', () => {
+  it('takes its queries, movements and reported incidents with it', async () => {
+    const user = '00000000-0000-4000-8000-0000000000de'
+    await db.exec(`
+      insert into auth.users (id, email) values ('${user}', 'borrar@example.cl');
+      insert into perfil (id, nombre, correo, tipo_cuenta, tipo_usuario_id) values ('${user}', 'Usuario', 'borrar@example.cl', 'persona', 1);
+      insert into movimiento_credito (perfil_id, tipo, creditos) values ('${user}', 'compra', 100);
+      insert into incidencia (perfil_id, origen, descripcion) values ('${user}', 'usuario', 'La capa no carga en el mapa');
+    `)
+    expect(await errorOf(() => db.exec(`delete from auth.users where id = '${user}'`))).toBeNull()
+    const { rows } = await db.query<{ n: number }>(
+      `select (select count(*) from perfil where id = '${user}') + (select count(*) from incidencia where perfil_id = '${user}') + (select count(*) from movimiento_credito where perfil_id = '${user}') as n`,
+    )
+    expect(Number(rows[0].n)).toBe(0)
+  })
+})

@@ -6,7 +6,7 @@ import { AREA_LIMIT_KM2, CREDIT_PACKAGES, DOUBLE_PRICE_ABOVE_KM2, SIGNUP_PACKAGE
 import { MIN_PASSWORD_LENGTH, validateSignUp, type SignUpField, type SignUpInput } from '../domain/signup'
 import type { AccountType, UserType } from '../domain/types'
 import { useSession } from '../hooks/useSession'
-import { SignUpRejectedError } from '../services/contracts'
+import { RequestRejectedError, SignUpRejectedError } from '../services/contracts'
 import { formatClp, formatCredits } from '../utils/format'
 
 interface Choice<T extends string> {
@@ -108,6 +108,8 @@ export function SignUpPage() {
     } catch (caught) {
       if (caught instanceof SignUpRejectedError) {
         setErrors(Object.fromEntries(caught.issues.map((issue) => [issue.field, issue.message])))
+      } else if (caught instanceof RequestRejectedError) {
+        setFailure(caught.message)
       } else {
         setFailure('No se pudo crear la cuenta. Intenta de nuevo en un momento.')
       }

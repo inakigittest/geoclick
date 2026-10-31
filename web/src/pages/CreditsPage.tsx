@@ -72,7 +72,7 @@ export function CreditsPage() {
         <p className="text-sm text-muted">Los créditos no vencen. Cada consulta cobra solo lo que entrega.</p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-6 rounded-lg border border-line p-5 sm:grid-cols-3">
+      <dl className="grid gap-6 rounded-lg border border-line p-5 sm:grid-cols-3">
         <div className="flex flex-col gap-1">
           <dt className="text-sm text-muted">Saldo</dt>
           <dd className="num whitespace-nowrap text-[28px] font-medium leading-none text-ink sm:text-[32px]">{formatCredits(balance)}</dd>

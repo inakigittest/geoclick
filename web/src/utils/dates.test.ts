@@ -29,6 +29,11 @@ describe('dates', () => {
     // 01:30 UTC on 31 Oct is still 30 Oct in Santiago.
     expect(todayIso(new Date('2026-10-31T01:30:00Z'))).toBe('2026-10-30')
   })
+
+  it('shows a timestamp on its date in Chile', () => {
+    expect(formatDate('2026-10-31T02:37:25.123+00:00')).toBe('30-10-2026')
+    expect(formatDate('2026-10-31T12:00:00Z')).toBe('31-10-2026')
+  })
 })
 
 describe('comparison windows', () => {

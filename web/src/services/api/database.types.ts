@@ -1,0 +1,1103 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.17"
+  }
+  public: {
+    Tables: {
+      consulta: {
+        Row: {
+          area: unknown
+          area_km2: number | null
+          comparar_desde: string | null
+          comparar_hasta: string | null
+          cotizacion: Json
+          creada_en: string
+          creditos_cobrados: number | null
+          creditos_reservados: number
+          estado: Database["public"]["Enums"]["estado_consulta"]
+          factor_area: number
+          fecha_desde: string
+          fecha_hasta: string
+          id: string
+          perfil_id: string
+          servicios: string[]
+          terminada_en: string | null
+          tiempo_resp_ms: number | null
+        }
+        Insert: {
+          area: unknown
+          area_km2?: number | null
+          comparar_desde?: string | null
+          comparar_hasta?: string | null
+          cotizacion: Json
+          creada_en?: string
+          creditos_cobrados?: number | null
+          creditos_reservados: number
+          estado?: Database["public"]["Enums"]["estado_consulta"]
+          factor_area: number
+          fecha_desde: string
+          fecha_hasta: string
+          id?: string
+          perfil_id: string
+          servicios: string[]
+          terminada_en?: string | null
+          tiempo_resp_ms?: number | null
+        }
+        Update: {
+          area?: unknown
+          area_km2?: number | null
+          comparar_desde?: string | null
+          comparar_hasta?: string | null
+          cotizacion?: Json
+          creada_en?: string
+          creditos_cobrados?: number | null
+          creditos_reservados?: number
+          estado?: Database["public"]["Enums"]["estado_consulta"]
+          factor_area?: number
+          fecha_desde?: string
+          fecha_hasta?: string
+          id?: string
+          perfil_id?: string
+          servicios?: string[]
+          terminada_en?: string | null
+          tiempo_resp_ms?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consulta_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consulta_producto: {
+        Row: {
+          consulta_id: string
+          estado: Database["public"]["Enums"]["estado_producto"]
+          mensaje_error: string | null
+          producto_id: number
+          resultado_id: string | null
+        }
+        Insert: {
+          consulta_id: string
+          estado?: Database["public"]["Enums"]["estado_producto"]
+          mensaje_error?: string | null
+          producto_id: number
+          resultado_id?: string | null
+        }
+        Update: {
+          consulta_id?: string
+          estado?: Database["public"]["Enums"]["estado_producto"]
+          mensaje_error?: string | null
+          producto_id?: number
+          resultado_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consulta_producto_consulta_id_fkey"
+            columns: ["consulta_id"]
+            isOneToOne: false
+            referencedRelation: "consulta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consulta_producto_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "producto"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consulta_producto_resultado_id_fkey"
+            columns: ["resultado_id"]
+            isOneToOne: false
+            referencedRelation: "resultado"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incidencia: {
+        Row: {
+          cerrada_en: string | null
+          consulta_id: string | null
+          creada_en: string
+          descripcion: string
+          estado: Database["public"]["Enums"]["estado_incidencia"]
+          id: string
+          origen: Database["public"]["Enums"]["origen_incidencia"]
+          perfil_id: string | null
+          prioridad: Database["public"]["Enums"]["prioridad_incidencia"] | null
+          respondida_en: string | null
+          respuesta: string | null
+        }
+        Insert: {
+          cerrada_en?: string | null
+          consulta_id?: string | null
+          creada_en?: string
+          descripcion: string
+          estado?: Database["public"]["Enums"]["estado_incidencia"]
+          id?: string
+          origen: Database["public"]["Enums"]["origen_incidencia"]
+          perfil_id?: string | null
+          prioridad?: Database["public"]["Enums"]["prioridad_incidencia"] | null
+          respondida_en?: string | null
+          respuesta?: string | null
+        }
+        Update: {
+          cerrada_en?: string | null
+          consulta_id?: string | null
+          creada_en?: string
+          descripcion?: string
+          estado?: Database["public"]["Enums"]["estado_incidencia"]
+          id?: string
+          origen?: Database["public"]["Enums"]["origen_incidencia"]
+          perfil_id?: string | null
+          prioridad?: Database["public"]["Enums"]["prioridad_incidencia"] | null
+          respondida_en?: string | null
+          respuesta?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incidencia_consulta_id_fkey"
+            columns: ["consulta_id"]
+            isOneToOne: false
+            referencedRelation: "consulta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incidencia_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      movimiento_credito: {
+        Row: {
+          asignado_a: string | null
+          consulta_id: string | null
+          creado_en: string
+          creditos: number
+          id: string
+          organizacion_id: string | null
+          paquete_id: number | null
+          perfil_id: string | null
+          referencia_pago: string | null
+          tipo: Database["public"]["Enums"]["tipo_movimiento"]
+        }
+        Insert: {
+          asignado_a?: string | null
+          consulta_id?: string | null
+          creado_en?: string
+          creditos: number
+          id?: string
+          organizacion_id?: string | null
+          paquete_id?: number | null
+          perfil_id?: string | null
+          referencia_pago?: string | null
+          tipo: Database["public"]["Enums"]["tipo_movimiento"]
+        }
+        Update: {
+          asignado_a?: string | null
+          consulta_id?: string | null
+          creado_en?: string
+          creditos?: number
+          id?: string
+          organizacion_id?: string | null
+          paquete_id?: number | null
+          perfil_id?: string | null
+          referencia_pago?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_movimiento"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "movimiento_credito_asignado_a_fkey"
+            columns: ["asignado_a"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimiento_credito_consulta_id_fkey"
+            columns: ["consulta_id"]
+            isOneToOne: false
+            referencedRelation: "consulta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimiento_credito_organizacion_id_fkey"
+            columns: ["organizacion_id"]
+            isOneToOne: false
+            referencedRelation: "organizacion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimiento_credito_paquete_id_fkey"
+            columns: ["paquete_id"]
+            isOneToOne: false
+            referencedRelation: "paquete"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimiento_credito_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orden_pago: {
+        Row: {
+          beneficiario: Database["public"]["Enums"]["beneficiario_orden"]
+          creada_en: string
+          creditos: number
+          estado: Database["public"]["Enums"]["estado_orden"]
+          expira_en: string
+          id: string
+          modo: Database["public"]["Enums"]["modo_pago"]
+          monto_clp: number
+          organizacion_id: string | null
+          pagada_en: string | null
+          paquete_id: number
+          pasarela: Database["public"]["Enums"]["pasarela_pago"]
+          perfil_id: string
+          proposito: Database["public"]["Enums"]["proposito_orden"]
+          referencia_pasarela: string | null
+          url_pago: string | null
+        }
+        Insert: {
+          beneficiario: Database["public"]["Enums"]["beneficiario_orden"]
+          creada_en?: string
+          creditos: number
+          estado?: Database["public"]["Enums"]["estado_orden"]
+          expira_en: string
+          id?: string
+          modo: Database["public"]["Enums"]["modo_pago"]
+          monto_clp: number
+          organizacion_id?: string | null
+          pagada_en?: string | null
+          paquete_id: number
+          pasarela: Database["public"]["Enums"]["pasarela_pago"]
+          perfil_id: string
+          proposito: Database["public"]["Enums"]["proposito_orden"]
+          referencia_pasarela?: string | null
+          url_pago?: string | null
+        }
+        Update: {
+          beneficiario?: Database["public"]["Enums"]["beneficiario_orden"]
+          creada_en?: string
+          creditos?: number
+          estado?: Database["public"]["Enums"]["estado_orden"]
+          expira_en?: string
+          id?: string
+          modo?: Database["public"]["Enums"]["modo_pago"]
+          monto_clp?: number
+          organizacion_id?: string | null
+          pagada_en?: string | null
+          paquete_id?: number
+          pasarela?: Database["public"]["Enums"]["pasarela_pago"]
+          perfil_id?: string
+          proposito?: Database["public"]["Enums"]["proposito_orden"]
+          referencia_pasarela?: string | null
+          url_pago?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orden_pago_organizacion_id_fkey"
+            columns: ["organizacion_id"]
+            isOneToOne: false
+            referencedRelation: "organizacion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orden_pago_paquete_id_fkey"
+            columns: ["paquete_id"]
+            isOneToOne: false
+            referencedRelation: "paquete"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orden_pago_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizacion: {
+        Row: {
+          creada_en: string
+          id: string
+          nombre: string
+          rut: string
+          saldo_creditos: number
+        }
+        Insert: {
+          creada_en?: string
+          id?: string
+          nombre: string
+          rut: string
+          saldo_creditos?: number
+        }
+        Update: {
+          creada_en?: string
+          id?: string
+          nombre?: string
+          rut?: string
+          saldo_creditos?: number
+        }
+        Relationships: []
+      }
+      paquete: {
+        Row: {
+          activo: boolean
+          codigo: string
+          creditos: number
+          id: number
+          mensual: boolean
+          nombre: string
+          pasarela: Database["public"]["Enums"]["pasarela_pago"] | null
+          precio_clp: number
+        }
+        Insert: {
+          activo?: boolean
+          codigo: string
+          creditos: number
+          id?: never
+          mensual?: boolean
+          nombre: string
+          pasarela?: Database["public"]["Enums"]["pasarela_pago"] | null
+          precio_clp: number
+        }
+        Update: {
+          activo?: boolean
+          codigo?: string
+          creditos?: number
+          id?: never
+          mensual?: boolean
+          nombre?: string
+          pasarela?: Database["public"]["Enums"]["pasarela_pago"] | null
+          precio_clp?: number
+        }
+        Relationships: []
+      }
+      parametro_precio: {
+        Row: {
+          anios_historicos_min: number
+          anios_referencia: number
+          factor_area_doble: number
+          factor_periodo_max: number
+          factor_periodo_min: number
+          fecha_minima: string
+          id: boolean
+          informe_denominador: number
+          informe_numerador: number
+          minutos_orden_pago: number
+          paquete_alta: string
+          umbral_doble_km2: number
+        }
+        Insert: {
+          anios_historicos_min?: number
+          anios_referencia?: number
+          factor_area_doble?: number
+          factor_periodo_max?: number
+          factor_periodo_min?: number
+          fecha_minima?: string
+          id?: boolean
+          informe_denominador?: number
+          informe_numerador?: number
+          minutos_orden_pago?: number
+          paquete_alta?: string
+          umbral_doble_km2?: number
+        }
+        Update: {
+          anios_historicos_min?: number
+          anios_referencia?: number
+          factor_area_doble?: number
+          factor_periodo_max?: number
+          factor_periodo_min?: number
+          fecha_minima?: string
+          id?: boolean
+          informe_denominador?: number
+          informe_numerador?: number
+          minutos_orden_pago?: number
+          paquete_alta?: string
+          umbral_doble_km2?: number
+        }
+        Relationships: []
+      }
+      perfil: {
+        Row: {
+          correo: string
+          creado_en: string
+          creditos_mes: number
+          estado: Database["public"]["Enums"]["estado_cuenta"]
+          id: string
+          mes_creditos: string
+          nombre: string
+          organizacion_id: string | null
+          rol: Database["public"]["Enums"]["rol"]
+          saldo_creditos: number
+          tipo_cuenta: Database["public"]["Enums"]["tipo_cuenta"]
+          tipo_usuario_id: number
+          tope_mensual: number | null
+        }
+        Insert: {
+          correo: string
+          creado_en?: string
+          creditos_mes?: number
+          estado?: Database["public"]["Enums"]["estado_cuenta"]
+          id: string
+          mes_creditos?: string
+          nombre: string
+          organizacion_id?: string | null
+          rol?: Database["public"]["Enums"]["rol"]
+          saldo_creditos?: number
+          tipo_cuenta: Database["public"]["Enums"]["tipo_cuenta"]
+          tipo_usuario_id: number
+          tope_mensual?: number | null
+        }
+        Update: {
+          correo?: string
+          creado_en?: string
+          creditos_mes?: number
+          estado?: Database["public"]["Enums"]["estado_cuenta"]
+          id?: string
+          mes_creditos?: string
+          nombre?: string
+          organizacion_id?: string | null
+          rol?: Database["public"]["Enums"]["rol"]
+          saldo_creditos?: number
+          tipo_cuenta?: Database["public"]["Enums"]["tipo_cuenta"]
+          tipo_usuario_id?: number
+          tope_mensual?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "perfil_organizacion_id_fkey"
+            columns: ["organizacion_id"]
+            isOneToOne: false
+            referencedRelation: "organizacion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perfil_tipo_usuario_id_fkey"
+            columns: ["tipo_usuario_id"]
+            isOneToOne: false
+            referencedRelation: "tipo_usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producto: {
+        Row: {
+          activo: boolean
+          codigo: string
+          id: number
+          nombre: string
+          proveedor_id: number
+          resolucion_m: number | null
+          respaldo_id: number | null
+          tarea_codigo: string
+          unidad: string | null
+        }
+        Insert: {
+          activo?: boolean
+          codigo: string
+          id?: never
+          nombre: string
+          proveedor_id: number
+          resolucion_m?: number | null
+          respaldo_id?: number | null
+          tarea_codigo: string
+          unidad?: string | null
+        }
+        Update: {
+          activo?: boolean
+          codigo?: string
+          id?: never
+          nombre?: string
+          proveedor_id?: number
+          resolucion_m?: number | null
+          respaldo_id?: number | null
+          tarea_codigo?: string
+          unidad?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_proveedor_id_fkey"
+            columns: ["proveedor_id"]
+            isOneToOne: false
+            referencedRelation: "proveedor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_respaldo_id_fkey"
+            columns: ["respaldo_id"]
+            isOneToOne: false
+            referencedRelation: "proveedor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_tarea_codigo_fkey"
+            columns: ["tarea_codigo"]
+            isOneToOne: false
+            referencedRelation: "tarea"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      proveedor: {
+        Row: {
+          bloqueado_hasta: string | null
+          estado: Database["public"]["Enums"]["estado_proveedor"]
+          fallos_seguidos: number
+          id: number
+          nombre: string
+          url_base: string | null
+        }
+        Insert: {
+          bloqueado_hasta?: string | null
+          estado?: Database["public"]["Enums"]["estado_proveedor"]
+          fallos_seguidos?: number
+          id?: never
+          nombre: string
+          url_base?: string | null
+        }
+        Update: {
+          bloqueado_hasta?: string | null
+          estado?: Database["public"]["Enums"]["estado_proveedor"]
+          fallos_seguidos?: number
+          id?: never
+          nombre?: string
+          url_base?: string | null
+        }
+        Relationships: []
+      }
+      reporte: {
+        Row: {
+          consulta_id: string
+          creado_en: string
+          expira_en: string
+          id: string
+          ruta_storage: string
+        }
+        Insert: {
+          consulta_id: string
+          creado_en?: string
+          expira_en?: string
+          id?: string
+          ruta_storage: string
+        }
+        Update: {
+          consulta_id?: string
+          creado_en?: string
+          expira_en?: string
+          id?: string
+          ruta_storage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reporte_consulta_id_fkey"
+            columns: ["consulta_id"]
+            isOneToOne: true
+            referencedRelation: "consulta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resultado: {
+        Row: {
+          clave_cache: string
+          creado_en: string
+          expira_en: string
+          fecha_dato: string | null
+          formato: string
+          id: string
+          producto_id: number
+          proveedor_id: number
+          ruta_storage: string
+        }
+        Insert: {
+          clave_cache: string
+          creado_en?: string
+          expira_en?: string
+          fecha_dato?: string | null
+          formato: string
+          id?: string
+          producto_id: number
+          proveedor_id: number
+          ruta_storage: string
+        }
+        Update: {
+          clave_cache?: string
+          creado_en?: string
+          expira_en?: string
+          fecha_dato?: string | null
+          formato?: string
+          id?: string
+          producto_id?: number
+          proveedor_id?: number
+          ruta_storage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resultado_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "producto"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resultado_proveedor_id_fkey"
+            columns: ["proveedor_id"]
+            isOneToOne: false
+            referencedRelation: "proveedor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      servicio: {
+        Row: {
+          codigo: string
+          creditos_catalogo: number
+          descripcion: string
+          nombre: string
+          orden: number
+        }
+        Insert: {
+          codigo: string
+          creditos_catalogo: number
+          descripcion: string
+          nombre: string
+          orden: number
+        }
+        Update: {
+          codigo?: string
+          creditos_catalogo?: number
+          descripcion?: string
+          nombre?: string
+          orden?: number
+        }
+        Relationships: []
+      }
+      servicio_tarea: {
+        Row: {
+          servicio_codigo: string
+          tarea_codigo: string
+        }
+        Insert: {
+          servicio_codigo: string
+          tarea_codigo: string
+        }
+        Update: {
+          servicio_codigo?: string
+          tarea_codigo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "servicio_tarea_servicio_codigo_fkey"
+            columns: ["servicio_codigo"]
+            isOneToOne: false
+            referencedRelation: "servicio"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "servicio_tarea_tarea_codigo_fkey"
+            columns: ["tarea_codigo"]
+            isOneToOne: false
+            referencedRelation: "tarea"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      tarea: {
+        Row: {
+          codigo: string
+          escala_con_periodo: boolean
+          esfuerzo_base: number
+          grupo: Database["public"]["Enums"]["grupo_tarea"]
+          nombre: string
+          orden: number | null
+        }
+        Insert: {
+          codigo: string
+          escala_con_periodo?: boolean
+          esfuerzo_base: number
+          grupo: Database["public"]["Enums"]["grupo_tarea"]
+          nombre: string
+          orden?: number | null
+        }
+        Update: {
+          codigo?: string
+          escala_con_periodo?: boolean
+          esfuerzo_base?: number
+          grupo?: Database["public"]["Enums"]["grupo_tarea"]
+          nombre?: string
+          orden?: number | null
+        }
+        Relationships: []
+      }
+      tipo_usuario: {
+        Row: {
+          area_max_km2: number
+          codigo: string
+          descripcion: string
+          id: number
+        }
+        Insert: {
+          area_max_km2: number
+          codigo: string
+          descripcion: string
+          id: number
+        }
+        Update: {
+          area_max_km2?: number
+          codigo?: string
+          descripcion?: string
+          id?: number
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      anios_periodo: {
+        Args: { p_desde: string; p_hasta: string }
+        Returns: number
+      }
+      anular_ordenes_vencidas: { Args: never; Returns: number }
+      asignar_creditos: {
+        Args: { p_creditos: number; p_integrante: string }
+        Returns: undefined
+      }
+      cambiar_tipo_usuario: { Args: { p_tipo: string }; Returns: undefined }
+      confirmar_cierre_incidencia: {
+        Args: { p_incidencia: string }
+        Returns: undefined
+      }
+      confirmar_pago: {
+        Args: { p_aprobado: boolean; p_orden: string; p_referencia?: string }
+        Returns: {
+          beneficiario: Database["public"]["Enums"]["beneficiario_orden"]
+          creada_en: string
+          creditos: number
+          estado: Database["public"]["Enums"]["estado_orden"]
+          expira_en: string
+          id: string
+          modo: Database["public"]["Enums"]["modo_pago"]
+          monto_clp: number
+          organizacion_id: string | null
+          pagada_en: string | null
+          paquete_id: number
+          pasarela: Database["public"]["Enums"]["pasarela_pago"]
+          perfil_id: string
+          proposito: Database["public"]["Enums"]["proposito_orden"]
+          referencia_pasarela: string | null
+          url_pago: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orden_pago"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      cotizar: {
+        Args: {
+          p_area_km2: number
+          p_desde: string
+          p_hasta: string
+          p_servicios: string[]
+        }
+        Returns: Json
+      }
+      crear_orden: {
+        Args: { p_paquete: string }
+        Returns: {
+          beneficiario: Database["public"]["Enums"]["beneficiario_orden"]
+          creada_en: string
+          creditos: number
+          estado: Database["public"]["Enums"]["estado_orden"]
+          expira_en: string
+          id: string
+          modo: Database["public"]["Enums"]["modo_pago"]
+          monto_clp: number
+          organizacion_id: string | null
+          pagada_en: string | null
+          paquete_id: number
+          pasarela: Database["public"]["Enums"]["pasarela_pago"]
+          perfil_id: string
+          proposito: Database["public"]["Enums"]["proposito_orden"]
+          referencia_pasarela: string | null
+          url_pago: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orden_pago"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      fijar_tope_mensual: {
+        Args: { p_integrante: string; p_tope: number }
+        Returns: undefined
+      }
+      liquidar_consulta: {
+        Args: { p_consulta: string; p_tareas_fallidas?: string[] }
+        Returns: {
+          area: unknown
+          area_km2: number | null
+          comparar_desde: string | null
+          comparar_hasta: string | null
+          cotizacion: Json
+          creada_en: string
+          creditos_cobrados: number | null
+          creditos_reservados: number
+          estado: Database["public"]["Enums"]["estado_consulta"]
+          factor_area: number
+          fecha_desde: string
+          fecha_hasta: string
+          id: string
+          perfil_id: string
+          servicios: string[]
+          terminada_en: string | null
+          tiempo_resp_ms: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "consulta"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      reservar_consulta: {
+        Args: {
+          p_area: Json
+          p_comparar_desde?: string
+          p_comparar_hasta?: string
+          p_desde: string
+          p_hasta: string
+          p_perfil: string
+          p_servicios: string[]
+        }
+        Returns: {
+          area: unknown
+          area_km2: number | null
+          comparar_desde: string | null
+          comparar_hasta: string | null
+          cotizacion: Json
+          creada_en: string
+          creditos_cobrados: number | null
+          creditos_reservados: number
+          estado: Database["public"]["Enums"]["estado_consulta"]
+          factor_area: number
+          fecha_desde: string
+          fecha_hasta: string
+          id: string
+          perfil_id: string
+          servicios: string[]
+          terminada_en: string | null
+          tiempo_resp_ms: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "consulta"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      rut_disponible: { Args: { p_rut: string }; Returns: boolean }
+      rut_valido: { Args: { rut: string }; Returns: boolean }
+    }
+    Enums: {
+      beneficiario_orden: "cuenta" | "organizacion"
+      estado_consulta:
+        | "pendiente"
+        | "procesando"
+        | "completada"
+        | "parcial"
+        | "fallida"
+      estado_cuenta: "pendiente_pago" | "activa" | "suspendida"
+      estado_incidencia: "abierta" | "en_curso" | "resuelta" | "cerrada"
+      estado_orden: "pendiente" | "pagada" | "rechazada" | "anulada"
+      estado_producto: "pendiente" | "listo" | "desde_cache" | "no_disponible"
+      estado_proveedor: "operativo" | "degradado" | "no_disponible"
+      grupo_tarea: "rapida" | "historica"
+      modo_pago: "simulado" | "sandbox" | "produccion"
+      origen_incidencia: "usuario" | "monitoreo"
+      pasarela_pago: "flow" | "khipu"
+      prioridad_incidencia: "P1" | "P2" | "P3" | "P4"
+      proposito_orden: "alta" | "recarga"
+      rol: "usuario" | "admin_org" | "admin"
+      tipo_cuenta: "persona" | "organizacion"
+      tipo_movimiento: "compra" | "asignacion" | "consumo" | "devolucion"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      beneficiario_orden: ["cuenta", "organizacion"],
+      estado_consulta: [
+        "pendiente",
+        "procesando",
+        "completada",
+        "parcial",
+        "fallida",
+      ],
+      estado_cuenta: ["pendiente_pago", "activa", "suspendida"],
+      estado_incidencia: ["abierta", "en_curso", "resuelta", "cerrada"],
+      estado_orden: ["pendiente", "pagada", "rechazada", "anulada"],
+      estado_producto: ["pendiente", "listo", "desde_cache", "no_disponible"],
+      estado_proveedor: ["operativo", "degradado", "no_disponible"],
+      grupo_tarea: ["rapida", "historica"],
+      modo_pago: ["simulado", "sandbox", "produccion"],
+      origen_incidencia: ["usuario", "monitoreo"],
+      pasarela_pago: ["flow", "khipu"],
+      prioridad_incidencia: ["P1", "P2", "P3", "P4"],
+      proposito_orden: ["alta", "recarga"],
+      rol: ["usuario", "admin_org", "admin"],
+      tipo_cuenta: ["persona", "organizacion"],
+      tipo_movimiento: ["compra", "asignacion", "consumo", "devolucion"],
+    },
+  },
+} as const

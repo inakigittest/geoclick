@@ -13,9 +13,13 @@ export function lastYears(years: number, today: IsoDate): { dateFrom: IsoDate; d
   return { dateFrom: start.toISOString().slice(0, 10), dateTo: today }
 }
 
-/** `2026-10-30` → `30-10-2026`. */
+/**
+ * `2026-10-30` → `30-10-2026`. A timestamp shows its date in Chile:
+ * `2026-10-31T01:30:00Z` is still the 30th there.
+ */
 export function formatDate(date: IsoDate): string {
-  const [year, month, day] = date.slice(0, 10).split('-')
+  const calendar = date.length > 10 ? todayIso(new Date(date)) : date
+  const [year, month, day] = calendar.split('-')
   return `${day}-${month}-${year}`
 }
 

@@ -15,6 +15,7 @@ import type {
   Provider,
   Query,
   QueryRequest,
+  Role,
   UserType,
 } from '../domain/types'
 
@@ -170,4 +171,38 @@ export interface SupportApi {
 /** CU-10, for `admin` only. */
 export interface AdminApi {
   stats(): Promise<PlatformStats>
+}
+
+/** A sample account to try the app with; only while the data is mock. */
+export interface SampleAccount {
+  role: Role
+  name: string
+  email: string
+  description: string
+}
+
+export interface SentEmail {
+  to: string
+  subject: string
+  sentAt: string
+}
+
+/** Everything the screens use, from the mock (`mock/`) or from Supabase and the API (`api/`). */
+export interface Backend {
+  auth: AuthApi
+  credits: CreditsApi
+  payments: PaymentsApi
+  queries: QueriesApi
+  events: EventsApi
+  storage: StorageApi
+  organization: OrganizationApi
+  catalog: CatalogApi
+  support: SupportApi
+  admin: AdminApi
+  /** Present only while payments are simulated. */
+  simulatedGateway?: SimulatedGatewayApi
+  /** Mock data only: the sample accounts and the password they share. */
+  samples?: { accounts: SampleAccount[]; password: string }
+  /** Mock data only: what the platform would have e-mailed. */
+  mail?: { sent(): SentEmail[] }
 }

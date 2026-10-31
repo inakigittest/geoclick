@@ -25,7 +25,7 @@ Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuent
 | N.° | Objetivo | Tareas del informe | Estado |
 |---|---|---|---|
 | 1 | **Frontend** con datos de ejemplo detrás de las interfaces del informe | T08, parte de T07, T10–T13 (interfaz) | ✅ Terminado (pasos 1.0–1.10) |
-| 2 | Supabase: migraciones, RLS, funciones de saldo, datos semilla | T06, T07 | En curso: pasos 2.0–2.4 listos |
+| 2 | Supabase: migraciones, RLS, funciones de saldo, datos semilla | T06, T07 | En curso: pasos 2.0–2.5 listos |
 | 3 | API FastAPI en Vercel: `POST /consultas`, `GET /consultas/{id}`, `/api/health` | T08, T09 | Pendiente |
 | 4 | Paquete `procesamiento/` extraído del notebook + worker de consulta rápida | T09–T11 | Pendiente |
 | 5 | Worker de análisis histórico (INUND, ALUV/INCEN, CLIMA_HIST) | T09, T12 | Pendiente |

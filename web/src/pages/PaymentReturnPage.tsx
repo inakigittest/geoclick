@@ -43,8 +43,8 @@ export function PaymentReturnPage() {
   if (order === undefined) return <LoadingState message="Revisando el pago…" />
 
   const link = 'text-ink underline decoration-control underline-offset-4 hover:decoration-ink'
-  // The welcome e-mail is the server's to send; the mock says whether it did.
-  const welcomed = profile && (backend.mail ? backend.mail.sent().some((mail) => mail.to === profile.email) : true)
+  // The welcome e-mail is the server's to send; only the mock sends it so far (the real one comes with the API).
+  const welcomed = profile && (backend.mail?.sent().some((mail) => mail.to === profile.email) ?? false)
 
   let title: string
   let body: ReactNode

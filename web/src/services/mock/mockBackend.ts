@@ -9,57 +9,25 @@ import type { CreditMovement, Member, OrganizationView, ProductResult, Profile, 
 import { calculateAreaKm2, squareAround, toGeoJsonPolygon } from '../../utils/area'
 import {
   AuthError,
+  type Backend,
   QueryRejectedError,
   RequestRejectedError,
   SignUpRejectedError,
   type AdminApi,
   type AuthApi,
-  type CatalogApi,
   type CreditsApi,
   type EventsApi,
   type OrganizationApi,
   type PaymentsApi,
   type QueriesApi,
+  type SentEmail,
   type SimulatedGatewayApi,
   type StorageApi,
-  type SupportApi,
 } from '../contracts'
 import { createLedger, createMockGateway, type Ledger } from './mockPayments'
 import { createMockCatalog } from './mockCatalog'
 import { createMockProcessing, type ProcessingTiming } from './mockProcessing'
 import { createMockSupport } from './mockSupport'
-
-export interface SampleAccount {
-  role: Role
-  name: string
-  email: string
-  description: string
-}
-
-export interface SentEmail {
-  to: string
-  subject: string
-  sentAt: string
-}
-
-export interface Backend {
-  auth: AuthApi
-  credits: CreditsApi
-  payments: PaymentsApi
-  queries: QueriesApi
-  events: EventsApi
-  storage: StorageApi
-  organization: OrganizationApi
-  catalog: CatalogApi
-  support: SupportApi
-  admin: AdminApi
-  /** Present only while payments are simulated. */
-  simulatedGateway?: SimulatedGatewayApi
-  /** Mock data only: the sample accounts and the password they share. */
-  samples?: { accounts: SampleAccount[]; password: string }
-  /** Mock data only: what the platform would have e-mailed. */
-  mail?: { sent(): SentEmail[] }
-}
 
 /** The notebook test period (ES2 report, section 8). */
 const PICHIQUILLAIPE_PERIOD = { dateFrom: '2019-01-01', dateTo: '2026-10-15' }

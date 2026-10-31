@@ -21,8 +21,42 @@ workers y Storage con resultados reales (objetivos 4 y 5), pgmq (colas, con la A
 | 2.2 ✅ | Funciones SQL de saldo (RPC transaccionales): alta y compra, reservar, liquidar con devolución por tarea, asignar desde la bolsa, tope mensual, cotización en SQL con la fórmula de `domain/effort.ts`; **datos de referencia** (adelantados del 2.4) | 57 pruebas de base: cotización igual a la del frontend en 1.302 combinaciones, liquidación igual a `settle()`, saldo = suma de movimientos; aplicado en Supabase, asesor sin hallazgos |
 | 2.3 ✅ | Límite de Chile continental en PostGIS (de `procesamiento/limites/chile_continental.py`) y validación del área en la base | 69 pruebas de base: 9 áreas de borde iguales al navegador, CP-05 de punta a punta; aplicado en Supabase, asesor sin hallazgos |
 | 2.4 ✅ | Cuentas: **las de ejemplo quedan solo en el modo de datos de ejemplo**; la base real parte vacía y el autor crea su propia cuenta de administrador | Decisión del autor (31-10-2026); procedimiento abajo |
-| 2.5 | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, historial, organización, catálogo, con supabase-js; el mock sigue para las pruebas | Pruebas de interfaz en verde con datos de ejemplo; recorrido manual contra Supabase |
+| 2.5 ✅ | Frontend conectado (`VITE_DATOS=api`): Auth y perfil, saldo y movimientos, pagos simulados, organización, catálogo, soporte, con supabase-js; el mock sigue para las pruebas | 70 de base, 124 unitarias y 79 de interfaz (con el mock) en verde; recorrido de persona y organización contra Supabase y capturas del build `api` a 1440/768/390 |
 | 2.6 | Vercel: proyecto enlazado a GitHub, variables de entorno, despliegue de `main` | Sitio publicado con la portada y la app contra Supabase |
+
+## Paso 2.5: el frontend contra Supabase
+
+- **Cómo se elige:** `VITE_DATOS=api` usa `web/src/services/api/apiBackend.ts`; sin la variable (o `mock`) sigue el
+  mock. Variables en `web/.env.example`: `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (la clave publicable;
+  la de servicio nunca va al frontend). En local están en `web/.env.development.local` (fuera de git), que solo
+  lee `npm run dev`: el build y las pruebas de interfaz siguen con el mock y nunca escriben en la base.
+- **Builds separados:** el compilador deja solo el servidor elegido. El build `api` no lleva las cuentas de
+  ejemplo ni sus claves; el de ejemplo no lleva supabase-js. Ojo: sin `VITE_SUPABASE_URL` y la clave, el build
+  `api` compila pero la app no arranca (Vercel debe tenerlas, paso 2.6).
+- **Conectado:** registro (los datos van en `options.data` al disparador `crear_perfil`), ingreso, cierre y
+  sesión (solo cuentas `activa`; una `pendiente_pago` retoma su pago); saldo y movimientos; paquetes, órdenes y
+  pasarela simulada (`crear_orden`, `confirmar_pago`); tipo de usuario; organización (equipo, bolsa,
+  `asignar_creditos`, `fijar_tope_mensual`, compra a la bolsa); catálogo (lectura; edición del `admin`, sin guardar aún el registro de cambios); soporte
+  (reportar, `confirmar_cierre_incidencia`); estadísticas (solo las de incidencias por ahora).
+- **Todavía no conectado (objetivo 3):** crear y procesar consultas. En modo `api`, Nueva consulta cotiza y
+  valida igual, pero al confirmar avisa «El procesamiento de consultas todavía no está conectado…»; el historial
+  queda vacío.
+- **Rechazos:** las funciones SQL rechazan con `P0001` (`message` = código, `hint` = frase); el servidor `api`
+  muestra la frase. `sin_permiso`, `sin_sesion` y `42501` son errores de sesión.
+- **Migraciones nuevas:** `rut_disponible` (Supabase Auth oculta el error del disparador, así que el formulario
+  pregunta antes si el RUT ya tiene cuenta) y `incidencia` con `on delete cascade` (borrar una cuenta que había
+  reportado una incidencia fallaba).
+- **Supabase Auth:** «Confirm email» desactivado en el proyecto, para que el alta abra sesión y pase directo
+  al pago. Si se activa, el formulario avisa que se envió un correo en vez de fallar. El correo propio (Resend
+  como SMTP de Supabase, con dominio verificado) queda para después del 2.6.
+- **Correo de bienvenida:** con `api` no se envía (llega con el correo propio); el retorno del pago ya no lo
+  menciona si no se envió.
+- **Fechas:** las marcas de tiempo se muestran con su fecha y hora de Chile (antes, entre las 21:00 y la
+  medianoche salían con el día siguiente, también en el mock).
+- **Recorrido probado contra Supabase** (cuentas desechables, borradas al terminar; la base quedó vacía):
+  persona (alta pagada, saldo 100, recarga rechazada, cambio de tipo, catálogo, soporte) y organización (alta
+  pagada a la bolsa, asignación, tope mensual, RUT repetido rechazado); además, por la interfaz del build `api`:
+  alta, pasarela, retorno, Créditos, Historial, Soporte y el aviso de Nueva consulta.
 
 ## Paso 2.4: cuentas en la base real
 

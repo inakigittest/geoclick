@@ -1,18 +1,17 @@
-import { createMockServer, type Backend } from './mock/mockBackend'
+import { createApiServer } from './api/apiBackend'
+import type { Backend } from './contracts'
+import { createMockServer } from './mock/mockBackend'
 
-export type { Backend } from './mock/mockBackend'
+export type { Backend } from './contracts'
 
 /**
- * `VITE_DATOS` picks the implementation behind `contracts.ts`: `mock` (default)
- * or `api`, once the Supabase/FastAPI backend exists (objectives 2 and 3).
+ * `VITE_DATOS` picks the implementation behind `contracts.ts`: `mock` (default),
+ * sample data in the browser, or `api`, Supabase (and the FastAPI API from objective 3).
  */
 export const DATA_SOURCE = (import.meta.env.VITE_DATOS ?? 'mock') as 'mock' | 'api'
 
 export const isMockData = DATA_SOURCE === 'mock'
 
 export function createBackend(): Backend {
-  if (DATA_SOURCE === 'api') {
-    throw new Error('VITE_DATOS=api aún no está implementado: el backend llega en los objetivos 2 y 3.')
-  }
-  return createMockServer()
+  return DATA_SOURCE === 'api' ? createApiServer() : createMockServer()
 }
