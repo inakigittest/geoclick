@@ -3,17 +3,20 @@
 Supabase calls POST /worker/rapida when a query is queued and every minute as a sweep (step 4.5),
 with the shared secret in X-Worker-Secret. Each call drains the fast queue for up to 240 s of the
 function's 300.
+
+The geospatial stack (GDAL, odc-stac, xarray) is imported on the first task, not at start-up, so
+/worker/health answers fast and says whether that import works in this environment.
 """
 
+import importlib
 import secrets
+import traceback
 from functools import lru_cache
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException
 
 from geoclick_proc.config import Settings, load_settings
-from geoclick_proc.supabase import Supabase, SupabaseBackend
-from geoclick_proc.worker import drain
 
 PRESUPUESTO_S = 240
 
@@ -25,10 +28,26 @@ def get_settings() -> Settings:
     return load_settings()
 
 
+def import_problem() -> str | None:
+    """None when the processing package imports; otherwise its error, in one line."""
+    try:
+        importlib.import_module("geoclick_proc.supabase")
+    except Exception as error:  # noqa: BLE001 - reported, not hidden
+        traceback.print_exc()
+        return f"{type(error).__name__}: {str(error)[:300]}"
+    return None
+
+
 @app.get("/worker/health")
 def health() -> dict:
     settings = get_settings()
-    return {"estado": "ok", "configurado": settings.configured and bool(settings.worker_secret), "version": settings.version}
+    problem = import_problem()
+    return {
+        "estado": "ok" if problem is None else "degradado",
+        "configurado": settings.configured and bool(settings.worker_secret),
+        "procesamiento": "ok" if problem is None else problem,
+        "version": settings.version,
+    }
 
 
 @app.post("/worker/rapida")
@@ -38,6 +57,9 @@ def fast_queue(x_worker_secret: str | None = Header(default=None)) -> dict:
         raise HTTPException(503, "El worker no está configurado.")
     if not x_worker_secret or not secrets.compare_digest(x_worker_secret, settings.worker_secret):
         raise HTTPException(401, "Secreto inválido.")
+    from geoclick_proc.supabase import Supabase, SupabaseBackend
+    from geoclick_proc.worker import drain
+
     with httpx.Client() as client:
         summary = drain(SupabaseBackend(Supabase(settings, client)), PRESUPUESTO_S)
     return {"tareas": summary.tareas}

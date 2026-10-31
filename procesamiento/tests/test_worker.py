@@ -198,12 +198,12 @@ def test_the_endpoint_needs_its_secret(monkeypatch):
     settings = Settings(supabase_url="https://x.supabase.co", supabase_secret_key="sb_secret_x", worker_secret="s3cret", version="abc1234")
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     ran: list[bool] = []
-    monkeypatch.setattr(main, "drain", lambda backend, budget: ran.append(True) or worker.Resumen())
+    monkeypatch.setattr(worker, "drain", lambda backend, budget: ran.append(True) or worker.Resumen())
     with TestClient(main.app) as client:
         assert client.post("/worker/rapida").status_code == 401
         assert client.post("/worker/rapida", headers={"X-Worker-Secret": "otro"}).status_code == 401
         assert client.post("/worker/rapida", headers={"X-Worker-Secret": "s3cret"}).json() == {"tareas": []}
-        assert client.get("/worker/health").json() == {"estado": "ok", "configurado": True, "version": "abc1234"}
+        assert client.get("/worker/health").json() == {"estado": "ok", "configurado": True, "procesamiento": "ok", "version": "abc1234"}
     assert ran == [True]
 
 
