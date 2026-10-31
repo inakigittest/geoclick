@@ -37,7 +37,8 @@ class Supabase:
 
     def rpc(self, name: str, args: dict[str, Any]) -> Any:
         response = self._client.post(f"{self._url}/rest/v1/rpc/{name}", json=args, headers=self._headers, timeout=TIMEOUT_S)
-        return self._check(response, name).json()
+        # A function returning void answers 204 with no body.
+        return self._check(response, name).json() if response.content else None
 
     def select(self, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
         response = self._client.get(f"{self._url}/rest/v1/{table}", params=params, headers=self._headers, timeout=TIMEOUT_S)

@@ -14,11 +14,14 @@ export function migrationFiles(): string[] {
 }
 
 /**
- * PGlite has no pgmq extension to install, but pgmq is plain SQL written to run without
- * one: the migration's `create extension` runs the same version's SQL instead.
+ * PGlite has none of these extensions to install. pgmq is plain SQL written to run without
+ * one: the migration's `create extension` runs the same version's SQL instead. pg_net and
+ * pg_cron talk to the outside world; supabase-stub.sql records their calls instead.
  */
 function withPgmq(sql: string): string {
-  return sql.replace(/create extension if not exists pgmq;/i, () => readFileSync(join(here, 'vendor', 'pgmq-1.5.1.sql'), 'utf8'))
+  return sql
+    .replace(/create extension if not exists pgmq;/i, () => readFileSync(join(here, 'vendor', 'pgmq-1.5.1.sql'), 'utf8'))
+    .replace(/create extension if not exists (pg_net|pg_cron)[^;]*;/gi, '')
 }
 
 /**

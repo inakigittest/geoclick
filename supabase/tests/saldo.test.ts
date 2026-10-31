@@ -587,6 +587,79 @@ describe('the worker of the fast queue (step 4.4)', () => {
   })
 })
 
+describe('waking the worker up (step 4.5)', () => {
+  const SECRET = 'x'.repeat(40)
+  const URL_WORKER = 'https://geoclick.example/worker/rapida'
+
+  async function calls() {
+    const { rows } = await db.query<{ id: number; url: string; headers: Record<string, string>; timeout_milliseconds: number }>(
+      'select * from net.http_request_queue order by id',
+    )
+    return rows
+  }
+
+  it('until it is configured, queueing calls nobody', async () => {
+    const before = (await calls()).length
+    const id = await activePerson()
+    await reserve(id, ['TERRENO'])
+    expect((await calls()).length).toBe(before)
+    const { rows } = await db.query<{ id: number | null }>('select privado.llamar_worker() as id')
+    expect(rows[0].id).toBeNull()
+  })
+
+  it('only https and a long secret are accepted, and only from the service role', async () => {
+    expect(await rejection(() => service(`select configurar_worker('http://geoclick.example/worker/rapida', $1)`, [SECRET]))).toMatchObject({
+      code: 'configuracion_invalida',
+    })
+    expect(await rejection(() => service('select configurar_worker($1, $2)', [URL_WORKER, 'corto']))).toMatchObject({ code: 'configuracion_invalida' })
+    const id = await activePerson()
+    expect(await errorOf(() => as(id, 'select configurar_worker($1, $2)', [URL_WORKER, SECRET]))).toMatch(/permission denied/)
+  })
+
+  it('once configured, each fast task queued makes one call with the secret; historical ones none', async () => {
+    await service('select configurar_worker($1, $2)', [URL_WORKER, 'y'.repeat(40)])
+    // Configuring again replaces the values instead of adding secrets.
+    await service('select configurar_worker($1, $2)', [URL_WORKER, SECRET])
+    const { rows: secrets } = await db.query<{ n: number }>(`select count(*)::int as n from vault.secrets where name like 'geoclick_worker_%'`)
+    expect(secrets[0].n).toBe(2)
+
+    const before = (await calls()).length
+    const id = await activePerson()
+    await reserve(id, ['TERRENO', 'IMAGENES'])
+    const made = (await calls()).slice(before)
+    expect(made).toHaveLength(2)
+    expect(made[0]).toMatchObject({ url: URL_WORKER, timeout_milliseconds: 290000 })
+    expect(made[0].headers['X-Worker-Secret']).toBe(SECRET)
+
+    const rich = await activePerson({}, ['10x'])
+    const beforeEvents = (await calls()).length
+    await reserve(rich, ['EVENTOS'])
+    expect((await calls()).length).toBe(beforeEvents)
+  })
+
+  it('a rejected reservation calls nobody', async () => {
+    const id = await activePerson()
+    await reserve(id, ['INFORME'])
+    const before = (await calls()).length
+    expect(await rejection(() => reserve(id, ['INFORME']))).toMatchObject({ code: 'saldo_insuficiente' })
+    expect((await calls()).length).toBe(before)
+  })
+
+  it('the sweep calls only when a fast task is waiting, every minute', async () => {
+    await db.query(`select pgmq.purge_queue('consultas_rapidas')`)
+    const sweep = () => db.query<{ id: number | null }>('select privado.barrer_cola_rapida() as id').then(({ rows }) => rows[0]?.id ?? null)
+    expect(await sweep()).toBeNull()
+    await db.query(`select pgmq.send('consultas_rapidas', '{"consulta": "00000000-0000-4000-8000-000000000000", "tarea": "terrain"}')`)
+    expect(await sweep()).not.toBeNull()
+    // A task taken by a worker is hidden: no call until its visibility timeout runs out.
+    await service(`select * from tomar_tareas('consultas_rapidas', 10, 120)`)
+    expect(await sweep()).toBeNull()
+
+    const { rows } = await db.query<{ schedule: string; command: string }>(`select schedule, command from cron.job where jobname = 'geoclick-barrido-cola-rapida'`)
+    expect(rows).toEqual([{ schedule: '* * * * *', command: 'select privado.barrer_cola_rapida()' }])
+  })
+})
+
 describe('settling a query (P2 step 8)', () => {
   const cases: { services: ServiceCode[]; failed: TaskId[]; estado: string }[] = [
     { services: ['TERRENO', 'IMAGENES'], failed: [], estado: 'completada' },
