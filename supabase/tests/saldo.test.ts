@@ -476,9 +476,9 @@ describe('the worker of the fast queue (step 4.4)', () => {
 
   const result = (clave: string, proveedor = 'Microsoft Planetary Computer') => ({ clave, ruta: `${clave}/producto.json`, fecha_dato: '2021-04-22', proveedor })
 
-  it('the results bucket is private', async () => {
-    const { rows } = await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'resultados'`)
-    expect(rows).toEqual([{ public: false }])
+  it('the results bucket is private and takes the reports too', async () => {
+    const { rows } = await db.query<{ public: boolean; allowed_mime_types: string[] }>(`select public, allowed_mime_types from storage.buckets where id = 'resultados'`)
+    expect(rows).toEqual([{ public: false, allowed_mime_types: ['image/png', 'image/tiff', 'text/csv', 'application/json', 'application/pdf'] }])
   })
 
   it('taking a task hides it, counts the attempt and marks the query procesando', async () => {

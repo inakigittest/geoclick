@@ -18,12 +18,12 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
-| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 y 6.1 ✅ (generador del PDF); sigue 6.2 (entrega) |
+| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.2 ✅ (PDF en el sitio: 4,3 s la primera vez, 0,6 s después); sigue 6.3 (descargas) |
 
-Pruebas al cierre: 103 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 68 de
+Pruebas al cierre: 105 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 78 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 27. Procesamiento: 109 pruebas, 87 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 29. Procesamiento: 112 pruebas, 90 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -33,11 +33,11 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6, paso 6.2:** entrega del PDF. La API, al pedirse el reporte de una consulta terminada (del dueño, por
-  RLS), si `reporte` no lo tiene, pide al worker que lo genere (`geoclick_proc/reporte.build_report`, que lee los
-  `producto.json` de Storage), lo guarda en Storage y en `reporte` (30 días) y devuelve una URL firmada; el botón
-  «Descargar reporte PDF» solo con la consulta terminada. Ojo: pg_net corta a los 3 s, pero aquí llama la API, no
-  pg_net. Probar en local con `reporte81.py` (carpeta temporal; arma el PDF desde `insumo81/`).
+- **Objetivo 6, paso 6.3:** descargas de GeoTIFF y CSV por producto (decisión del autor; sin ZIP). Los archivos ya
+  están en Storage (`files` de cada `producto.json`): la API los firma junto con las capas (como `download=`, igual que
+  el PDF) y Resultado los lista por producto. Abrir un GeoTIFF en QGIS para verificar.
+- Reporte PDF (6.2): `POST /api/consultas/{id}/reporte` → worker `/worker/reporte` → `reportes/<consulta>.pdf` y
+  `reporte` (30 días). La limpieza de pruebas (`limpiar_todo.py`) ya borra esos PDF.
 - pg_net corta toda llamada al worker a los 3 s (paso 5.6): lo que hace cada llamada está en el log de Vercel, no en
   `net._http_response`. Línea de tiempo de una consulta: archivos de pgmq (`vt` − visibilidad, `archived_at`).
 - Pruebas en el sitio: `informe_real.py` (secuencial / ráfaga), `sin_espera_real.py`, `shots/paso56.cjs` en la

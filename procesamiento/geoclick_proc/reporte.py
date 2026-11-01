@@ -462,7 +462,7 @@ class Reporte:
             t = M["DEM"]["data"]
             water = next((c["km2"] for c in (M.get("COB", {}).get("data") or {}).get("classes", []) if c["code"] == 80), None)
             out.append(f"Área de {num(t['areaKm2'], 1)} km², elevación de {num(t['elevationM']['min'])} a {num(t['elevationM']['max'])} m"
-                       + (f"; {num(water, 1)} km² de agua." if water else "."))
+                       + (f"; {num(water, 1)} km² de agua." if water and water >= 0.05 else "."))
         if "INUND" in M:
             f = M["INUND"]["data"]
             largest = max(f["events"], key=lambda e: e["km2"]) if f["events"] else None

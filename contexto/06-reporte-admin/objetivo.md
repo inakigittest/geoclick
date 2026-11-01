@@ -4,7 +4,7 @@ Tarea del informe: **T13** (reportes PDF y panel de administración). Fuente: `C
 incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (reporte y archivos), §9 (K3, K4, K7) y
 §10 (CP-10, CP-11).
 
-**Estado: 6.0 y 6.1 terminados (01-11-2026); sigue 6.2.**
+**Estado: 6.0 a 6.2 terminados (01-11-2026); sigue 6.3.**
 
 ## Decisiones (01-11-2026, autor)
 
@@ -35,7 +35,7 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 |---|---|---|
 | 6.0 ✅ | Diseño del reporte: secciones del notebook (resumen, terreno, inundaciones, aluviones e incendios, precipitaciones, temperatura, limitaciones, referencias, archivos) según los productos de la consulta; dónde y cuándo se genera; tamaño y tiempo | Índice y maqueta acordados con el autor |
 | 6.1 ✅ | Generador del PDF en `procesamiento/` con ReportLab e IBM Plex Sans (tildes y ñ), desde lo guardado en Storage; mapas sobre la imagen Sentinel-2 y gráficos | PDF de Pichiquillaipe 81 km² con las secciones y cifras de su reporte |
-| 6.2 | Entrega: la API lo genera la primera vez que se pide, lo guarda en `reporte` (30 días) y lo firma; el botón solo se ofrece con la consulta terminada | **CP-10**: el PDF trae área, productos, fuentes y fechas; capturas |
+| 6.2 ✅ | Entrega: la API lo genera la primera vez que se pide, lo guarda en `reporte` (30 días) y lo firma; el botón solo se ofrece con la consulta terminada | **CP-10**: el PDF trae área, productos, fuentes y fechas; capturas |
 | 6.3 | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
 | 6.4 | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
 | 6.5 | Estadísticas con datos reales: K1, K3, K4, K9 desde `consulta` y `consulta_producto`; estado de proveedores | Panel con cifras reales; **CP-11** (un no admin no modifica el catálogo) |
@@ -43,6 +43,33 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
+
+## Paso 6.2: la entrega del PDF
+
+- **API** `POST /api/consultas/{id}/reporte` (`api/geoclick_api/reportes.py`): lee la consulta con el token de la
+  persona (RLS: la de otro da 404, CP-13); si no terminó, 409 «El reporte se prepara cuando la consulta termina.»; si
+  `reporte` tiene uno vigente lo firma; si no, llama al worker y lo firma. La URL firmada (1 hora) lleva
+  `download=geoclick_<id>.pdf`: Storage lo entrega como adjunto con su nombre (un enlace de otro dominio ignora el
+  atributo `download`). La API llama al worker del mismo despliegue (`https://<host>/worker/reporte`) con
+  `WORKER_SECRET`, que ahora también lee (`Settings.worker_secret`); en Vercel ya lo tenía.
+- **Worker** `POST /worker/reporte` (`geoclick_proc/entrega_reporte.py`): lee la consulta y sus productos, baja en
+  paralelo (8) los `producto.json`, las capas y el escaneo de radar, arma el PDF (`reporte.py`), lo sube a
+  `reportes/<consulta>.pdf` en el bucket `resultados` y lo registra con `guardar_reporte` (migración `…002700`: crea o
+  renueva la fila, 30 días; solo el worker). `Supabase.download` nuevo.
+- **Hallazgo:** el bucket solo admitía PNG, GeoTIFF, CSV y JSON; la primera subida falló con 415. Migración
+  `…002800` agrega `application/pdf`.
+- **Frontend:** «Descargar reporte PDF» sigue desactivado hasta que la consulta termina y muestra «Preparando el
+  reporte…» mientras se genera; los mensajes de la API se muestran tal cual.
+- **En el sitio:** Informe completo de 80,3 km² sobre Pichiquillaipe: antes de terminar, 409; al terminar, el primer
+  pedido tardó **4,3 s** (13 páginas, 0,44 MB, con las cifras del informe) y el segundo **0,6 s** (ya guardado,
+  vence el 01-12-2026); token inválido, 401. Una consulta de Terreno e Imágenes: el botón generó y bajó
+  `geoclick_520b0332.pdf` en 1,9 s (4 páginas: solo sus secciones); capturas a 1440/768/390 revisadas. Se corrigió
+  «0,0 km² de agua» en el resumen (el agua se nombra desde 0,05 km²).
+- **De paso:** la prueba de interfaz del tope mensual de la organización dependía de la fecha (los datos de ejemplo son
+  de octubre de 2026 y hoy es noviembre); ahora fija el reloj en el 31-10-2026.
+- Pruebas: base 105 (2 nuevas y la del bucket), API 78 (10 nuevas en `test_reportes.py`), procesamiento 90 locales (3
+  nuevas en `test_entrega_reporte.py`), web 141 unitarias y 79 de interfaz. La limpieza de pruebas borra también
+  `reportes/<consulta>.pdf`.
 
 ## Paso 6.1: el generador
 
