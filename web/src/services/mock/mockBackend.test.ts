@@ -228,6 +228,23 @@ describe('support (CU-08)', () => {
   it('each person sees only their incidents', async () => {
     expect(await server('admin').support.list()).toEqual([])
   })
+
+  it('support (the admin) sees every incident with its reporter, answers and resolves it (step 6.4)', async () => {
+    const backend = server('admin')
+    const all = await backend.admin.incidents()
+    expect(all.map((i) => i.id)).toEqual(['inc-0005', 'inc-0006', 'inc-0004'])
+    expect(all[0].reporter).toEqual({ name: expect.any(String), email: 'integrante1@consultoramaullin.example.cl' })
+    expect(all[1]).toMatchObject({ origin: 'monitoreo', reporter: null })
+
+    await expect(backend.admin.handleIncident('inc-0005', { priority: 'P2', response: ' ', resolve: true })).rejects.toBeInstanceOf(RequestRejectedError)
+    const classified = await backend.admin.handleIncident('inc-0005', { priority: 'P2', response: '', resolve: false })
+    expect(classified).toMatchObject({ priority: 'P2', status: 'en_curso', respondedAt: null })
+    const resolved = await backend.admin.handleIncident('inc-0005', { priority: 'P2', response: 'Se asignaron de nuevo.', resolve: true })
+    expect(resolved).toMatchObject({ status: 'resuelta', response: 'Se asignaron de nuevo.' })
+    expect(resolved.respondedAt).not.toBeNull()
+    await expect(backend.admin.handleIncident('inc-0006', { priority: 'P1', response: 'x', resolve: false })).rejects.toBeInstanceOf(RequestRejectedError)
+    await expect(server('usuario').admin.incidents()).rejects.toEqual(new AuthError('sin_permiso'))
+  })
 })
 
 describe('statistics (CU-10)', () => {

@@ -784,11 +784,56 @@ export type Database = {
         Returns: number
       }
       anular_ordenes_vencidas: { Args: never; Returns: number }
+      archivar_tarea: {
+        Args: { p_cola: string; p_msg_id: number }
+        Returns: boolean
+      }
       asignar_creditos: {
         Args: { p_creditos: number; p_integrante: string }
         Returns: undefined
       }
       cambiar_tipo_usuario: { Args: { p_tipo: string }; Returns: undefined }
+      clima_celda: {
+        Args: { p_latitud: number; p_longitud: number }
+        Returns: {
+          desde: string
+          fuente: string
+          hasta: string
+          serie: Json
+        }[]
+      }
+      completar_tarea: {
+        Args: { p_consulta: string; p_productos: Json; p_tarea: string }
+        Returns: {
+          area: unknown
+          area_km2: number | null
+          comparar_desde: string | null
+          comparar_hasta: string | null
+          cotizacion: Json
+          creada_en: string
+          creditos_cobrados: number | null
+          creditos_reservados: number
+          estado: Database["public"]["Enums"]["estado_consulta"]
+          factor_area: number
+          fecha_desde: string
+          fecha_hasta: string
+          id: string
+          perfil_id: string
+          servicios: string[]
+          terminada_en: string | null
+          tiempo_resp_ms: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "consulta"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      configurar_worker: {
+        Args: { p_secreto: string; p_url: string }
+        Returns: undefined
+      }
       confirmar_cierre_incidencia: {
         Args: { p_incidencia: string }
         Returns: undefined
@@ -860,6 +905,35 @@ export type Database = {
         Args: { p_integrante: string; p_tope: number }
         Returns: undefined
       }
+      gestionar_incidencia: {
+        Args: {
+          p_incidencia: string
+          p_prioridad: Database["public"]["Enums"]["prioridad_incidencia"]
+          p_resolver?: boolean
+          p_respuesta?: string
+        }
+        Returns: undefined
+      }
+      guardar_clima_celda: {
+        Args: {
+          p_desde: string
+          p_elevacion: number
+          p_fuente: string
+          p_hasta: string
+          p_latitud: number
+          p_longitud: number
+          p_serie: Json
+        }
+        Returns: undefined
+      }
+      guardar_reporte: {
+        Args: { p_consulta: string; p_ruta: string }
+        Returns: undefined
+      }
+      guardar_token_sas: {
+        Args: { p_expira: string; p_token: string; p_url: string }
+        Returns: undefined
+      }
       liquidar_consulta: {
         Args: { p_consulta: string; p_tareas_fallidas?: string[] }
         Returns: {
@@ -884,6 +958,23 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "consulta"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      registrar_proveedor: {
+        Args: { p_nombre: string; p_ok: boolean }
+        Returns: {
+          bloqueado_hasta: string | null
+          estado: Database["public"]["Enums"]["estado_proveedor"]
+          fallos_seguidos: number
+          id: number
+          nombre: string
+          url_base: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "proveedor"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -924,8 +1015,42 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      revisar_consulta: {
+        Args: {
+          p_area: Json
+          p_comparar_desde?: string
+          p_comparar_hasta?: string
+          p_desde: string
+          p_hasta: string
+          p_perfil: string
+          p_servicios: string[]
+        }
+        Returns: Json
+      }
       rut_disponible: { Args: { p_rut: string }; Returns: boolean }
       rut_valido: { Args: { rut: string }; Returns: boolean }
+      tokens_sas: {
+        Args: never
+        Returns: {
+          expira_en: string
+          token: string
+          url: string
+        }[]
+      }
+      tomar_tareas: {
+        Args: {
+          p_cantidad?: number
+          p_cola: string
+          p_segundos?: number
+          p_tarea?: string
+        }
+        Returns: {
+          consulta_id: string
+          intentos: number
+          msg_id: number
+          tarea_codigo: string
+        }[]
+      }
     }
     Enums: {
       beneficiario_orden: "cuenta" | "organizacion"

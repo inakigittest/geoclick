@@ -703,6 +703,49 @@ describe('shared Planetary Computer tokens (step 4.7)', () => {
   })
 })
 
+describe('support handles incidents (step 6.4)', () => {
+  async function incident(owner: string) {
+    const { rows } = await db.query<{ id: string }>(
+      `insert into incidencia (perfil_id, origen, descripcion) values ($1, 'usuario', 'La capa NDVI se ve en blanco') returning id`, [owner])
+    return rows[0].id
+  }
+  async function admin() {
+    const id = await activePerson()
+    await db.query(`update perfil set rol = 'admin' where id = $1`, [id])
+    return id
+  }
+  const read = (id: string) =>
+    db.query<{ prioridad: string; estado: string; respuesta: string | null; respondida: boolean }>(
+      'select prioridad, estado, respuesta, respondida_en is not null as respondida from incidencia where id = $1', [id]).then(({ rows }) => rows[0])
+
+  it('classifying puts it en curso; the first answer is timed once; resolving needs an answer', async () => {
+    const support = await admin()
+    const id = await incident(await activePerson())
+    await as(support, `select gestionar_incidencia($1, 'P3')`, [id])
+    expect(await read(id)).toEqual({ prioridad: 'P3', estado: 'en_curso', respuesta: null, respondida: false })
+    expect(await rejection(() => as(support, `select gestionar_incidencia($1, 'P3', null, true)`, [id]))).toMatchObject({ code: 'falta_respuesta' })
+    await as(support, `select gestionar_incidencia($1, 'P2', '  Revisamos la caché del celular.  ')`, [id])
+    const first = await db.query<{ t: string }>('select respondida_en::text as t from incidencia where id = $1', [id])
+    expect(await read(id)).toEqual({ prioridad: 'P2', estado: 'en_curso', respuesta: 'Revisamos la caché del celular.', respondida: true })
+    await as(support, `select gestionar_incidencia($1, 'P2', 'Corregido: la capa se ve.', true)`, [id])
+    const second = await db.query<{ t: string }>('select respondida_en::text as t from incidencia where id = $1', [id])
+    expect(await read(id)).toMatchObject({ estado: 'resuelta', respuesta: 'Corregido: la capa se ve.' })
+    // K7 measures the first answer: a later one does not move it.
+    expect(second.rows[0].t).toBe(first.rows[0].t)
+  })
+
+  it('a closed incident stays closed; only the admin handles them', async () => {
+    const support = await admin()
+    const owner = await activePerson()
+    const id = await incident(owner)
+    expect(await rejection(() => as(owner, `select gestionar_incidencia($1, 'P1')`, [id]))).toMatchObject({ code: 'sin_permiso' })
+    await as(support, `select gestionar_incidencia($1, 'P4', 'Listo.', true)`, [id])
+    await as(owner, 'select confirmar_cierre_incidencia($1)', [id])
+    expect(await rejection(() => as(support, `select gestionar_incidencia($1, 'P1', 'Otra cosa')`, [id]))).toMatchObject({ code: 'incidencia_cerrada' })
+    expect(await rejection(() => as(support, `select gestionar_incidencia(gen_random_uuid(), 'P1')`))).toMatchObject({ code: 'incidencia_no_existe' })
+  })
+})
+
 describe('the PDF report of a query (step 6.2)', () => {
   it('the worker records it for 30 days; asking again later renews it', async () => {
     const id = await activePerson()

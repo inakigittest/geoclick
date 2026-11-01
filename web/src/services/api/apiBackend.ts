@@ -22,6 +22,7 @@ import type {
   Quote,
   Role,
   ServiceCode,
+  TriagedIncident,
   UserType,
 } from '../../domain/types'
 import {
@@ -598,7 +599,27 @@ export function createBackendOn(supabase: Client): Backend {
     },
   }
 
+  async function requireAdmin(): Promise<void> {
+    if ((await requireProfile()).rol !== 'admin') throw new AuthError('sin_permiso')
+  }
+
+  type IncidentRow = Row<'incidencia'> & { perfil: { nombre: string; correo: string } | null }
+  const toTriaged = (row: IncidentRow): TriagedIncident => ({
+    ...toIncident(row),
+    reporter: row.perfil ? { name: row.perfil.nombre, email: row.perfil.correo } : null,
+  })
+
   const admin: AdminApi = {
+    async incidents() {
+      await requireAdmin()
+      // RLS shows the admin every incident and every profile.
+      const rows = must(await supabase.from('incidencia').select('*, perfil(nombre, correo)').order('creada_en', { ascending: false }))
+      return (rows as IncidentRow[]).map(toTriaged)
+    },
+    async handleIncident(id, { priority, response, resolve }) {
+      check(await supabase.rpc('gestionar_incidencia', { p_incidencia: id, p_prioridad: priority, p_respuesta: response, p_resolver: resolve }))
+      return toTriaged(must(await supabase.from('incidencia').select('*, perfil(nombre, correo)').eq('id', id).single()) as IncidentRow)
+    },
     async stats() {
       const me = await requireProfile()
       if (me.rol !== 'admin') throw new AuthError('sin_permiso')

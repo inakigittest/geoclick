@@ -7,6 +7,7 @@ import type {
   CreditMovement,
   CreditPackage,
   Incident,
+  IncidentPriority,
   OrganizationView,
   PaymentOrder,
   PlatformStats,
@@ -16,6 +17,7 @@ import type {
   Query,
   QueryRequest,
   Role,
+  TriagedIncident,
   UserType,
 } from '../domain/types'
 
@@ -168,9 +170,13 @@ export interface SupportApi {
   confirmClosure(id: string): Promise<Incident>
 }
 
-/** CU-10, for `admin` only. */
+/** CU-10, for `admin` only; the admin is also support (P3, step 6.4). */
 export interface AdminApi {
   stats(): Promise<PlatformStats>
+  /** Every incident, newest first. */
+  incidents(): Promise<TriagedIncident[]>
+  /** Classify (P1–P4), answer, and optionally mark resolved; the person then confirms the closure. */
+  handleIncident(id: string, input: { priority: IncidentPriority; response: string; resolve: boolean }): Promise<TriagedIncident>
 }
 
 /** A sample account to try the app with; only while the data is mock. */

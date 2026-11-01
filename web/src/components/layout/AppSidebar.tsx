@@ -1,4 +1,4 @@
-import { ChatBubbleQuestion, Clock, Coins, Database, Group, LogOut, Map as MapIcon, StatsReport } from 'iconoir-react'
+import { ChatBubbleQuestion, Clock, Coins, Database, Group, HeadsetHelp, LogOut, Map as MapIcon, StatsReport } from 'iconoir-react'
 import { useId, type ComponentType, type SVGProps } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { AREA_LIMIT_KM2 } from '../../domain/pricing'
@@ -39,6 +39,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Catálogo', to: '/admin/catalogo', icon: Database },
       { label: 'Estadísticas', to: '/admin/estadisticas', icon: StatsReport },
+      { label: 'Incidencias', to: '/admin/incidencias', icon: HeadsetHelp },
     ],
   },
 ]

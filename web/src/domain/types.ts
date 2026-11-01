@@ -328,6 +328,11 @@ export interface Incident {
   closedAt: string | null
 }
 
+/** An incident as support sees it: with who reported it (none for monitoring). */
+export interface TriagedIncident extends Incident {
+  reporter: { name: string; email: string } | null
+}
+
 // --- Platform statistics (CU-10) --------------------------------------------
 
 export type KpiId = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'K7' | 'K8' | 'K9'

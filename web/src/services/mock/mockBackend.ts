@@ -5,7 +5,7 @@ import { computeKpis } from '../../domain/kpis'
 import { CREDIT_PACKAGES, SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
 import { validateSignUp } from '../../domain/signup'
-import type { CreditMovement, Member, OrganizationView, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId } from '../../domain/types'
+import type { CreditMovement, Incident, Member, OrganizationView, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId, TriagedIncident } from '../../domain/types'
 import { calculateAreaKm2, squareAround, toGeoJsonPolygon } from '../../utils/area'
 import {
   AuthError,
@@ -605,7 +605,23 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     },
   }
 
+  /** Who reported an incident, as support sees it. */
+  function triaged({ ownerId, incident }: { ownerId: string | null; incident: Incident }): TriagedIncident {
+    const owner = ownerId ? [...accounts.values()].find((account) => account.profile.id === ownerId) : undefined
+    return { ...incident, reporter: owner ? { name: owner.profile.name, email: owner.profile.email } : null }
+  }
+
   const admin: AdminApi = {
+    async incidents() {
+      await wait()
+      requireRole('admin')
+      return support.withOwners().map(triaged)
+    },
+    async handleIncident(id, input) {
+      await wait()
+      requireRole('admin')
+      return triaged(support.handle(id, input))
+    },
     async stats() {
       await wait()
       requireRole('admin')

@@ -1,30 +1,23 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { IncidentStatusPill } from '../components/support/IncidentStatusPill'
 import { Button } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/LoadingState'
-import type { Incident, IncidentStatus, Query } from '../domain/types'
+import type { Incident, Query } from '../domain/types'
 import { MIN_INCIDENT_DESCRIPTION } from '../domain/support'
 import { useSession } from '../hooks/useSession'
 import { RequestRejectedError } from '../services/contracts'
 import { formatDate } from '../utils/dates'
 import { formatQueryId } from '../utils/format'
 
-const STATUS: Record<IncidentStatus, { label: string; className: string }> = {
-  abierta: { label: 'Abierta', className: 'bg-pill-warning-bg text-pill-warning-ink' },
-  en_curso: { label: 'En curso', className: 'bg-pill-warning-bg text-pill-warning-ink' },
-  resuelta: { label: 'Resuelta', className: 'bg-pill-positive-bg text-pill-positive-ink' },
-  cerrada: { label: 'Cerrada', className: 'bg-active text-muted' },
-}
-
 const link = 'text-ink underline decoration-control underline-offset-4 hover:decoration-ink'
 
 function IncidentItem({ incident, onConfirm, busy }: { incident: Incident; onConfirm: () => void; busy: boolean }) {
-  const status = STATUS[incident.status]
   return (
     <li className="flex flex-col gap-2 border-t border-rule py-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="num text-sm font-medium text-ink">{incident.id}</span>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span>
+        <IncidentStatusPill status={incident.status} />
         {incident.priority && <span className="text-xs text-muted">Prioridad {incident.priority}</span>}
         <span className="num ml-auto text-[13px] text-muted">{formatDate(incident.createdAt)}</span>
       </div>

@@ -1,8 +1,8 @@
 import { MIN_INCIDENT_DESCRIPTION } from '../../domain/support'
-import type { Incident } from '../../domain/types'
+import type { Incident, IncidentPriority } from '../../domain/types'
 import { RequestRejectedError, type SupportApi } from '../contracts'
 
-/** Incidents before this session: one for a sample person, one raised by monitoring. */
+/** Incidents before this session: one resolved for a sample person, one waiting for support, one raised by monitoring. */
 const SAMPLE_INCIDENTS: { ownerId: string | null; incident: Incident }[] = [
   {
     ownerId: 'perfil-usuario',
@@ -16,6 +16,21 @@ const SAMPLE_INCIDENTS: { ownerId: string | null; incident: Incident }[] = [
       response: 'Era la caché del navegador del celular. Lo corregimos; al abrir la consulta de nuevo la capa ya se ve.',
       createdAt: '2026-10-03T09:12:00-03:00',
       respondedAt: '2026-10-03T12:40:00-03:00',
+      closedAt: null,
+    },
+  },
+  {
+    ownerId: 'perfil-integrante-1',
+    incident: {
+      id: 'inc-0005',
+      queryId: null,
+      origin: 'usuario',
+      priority: null,
+      status: 'abierta',
+      description: 'No me llegan los créditos que asignó mi organización; el saldo sigue en 0.',
+      response: null,
+      createdAt: '2026-10-30T18:20:00-03:00',
+      respondedAt: null,
       closedAt: null,
     },
   },
@@ -94,5 +109,28 @@ export function createMockSupport({ wait, currentProfileId }: SupportOptions) {
     },
   }
 
-  return { api, all: () => incidents.map((item) => item.incident) }
+  /** P3 for support: classify, answer (the first answer is timed, K7), resolve; a closed one stays closed. */
+  function handle(id: string, { priority, response, resolve }: { priority: IncidentPriority; response: string; resolve: boolean }) {
+    const entry = incidents.find((item) => item.incident.id === id)
+    if (!entry) throw new RequestRejectedError('No encontramos esa incidencia.')
+    const current = entry.incident
+    if (current.status === 'cerrada') throw new RequestRejectedError('La incidencia ya está cerrada.')
+    const answer = response.trim() || null
+    if (resolve && !(answer ?? current.response)) throw new RequestRejectedError('Para marcarla resuelta, escribe la respuesta.')
+    entry.incident = {
+      ...current,
+      priority,
+      response: answer ?? current.response,
+      respondedAt: answer ? (current.respondedAt ?? new Date().toISOString()) : current.respondedAt,
+      status: resolve ? 'resuelta' : answer || current.status === 'abierta' ? 'en_curso' : current.status,
+    }
+    return entry
+  }
+
+  return {
+    api,
+    all: () => incidents.map((item) => item.incident),
+    withOwners: () => [...incidents].sort((a, b) => Date.parse(b.incident.createdAt) - Date.parse(a.incident.createdAt)),
+    handle,
+  }
 }
