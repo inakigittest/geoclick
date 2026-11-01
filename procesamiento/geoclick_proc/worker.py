@@ -17,6 +17,7 @@ from datetime import date
 from typing import Any, Protocol
 
 from .area import Area
+from .cronometro import fase, medir
 from .clima import SIN_CLIMA, climate_products
 from .optico import SIN_ESCENA, optical_products
 from .salidas import Capa, Producto
@@ -191,16 +192,19 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         return "no_disponible"
 
     records = []
+    with fase("subida"):
+        uploads = {producto.product: store(backend, keys[producto.product], producto) for producto in delivered}
     for producto in delivered:
         key = keys[producto.product]
         records.append({
             "producto": producto.product,
             "estado": "listo",
-            "resultado": {"clave": key, "ruta": store(backend, key, producto), "fecha_dato": producto.data_date, "proveedor": provider_of(producto, provider)},
+            "resultado": {"clave": key, "ruta": uploads[producto.product], "fecha_dato": producto.data_date, "proveedor": provider_of(producto, provider)},
             "mensaje": producto.message,
         })
-    backend.complete(consulta.id, task.tarea, records)
-    backend.archive(COLA_RAPIDA, task.msg_id)
+    with fase("base"):
+        backend.complete(consulta.id, task.tarea, records)
+        backend.archive(COLA_RAPIDA, task.msg_id)
     return "listo"
 
 
@@ -218,11 +222,16 @@ def drain(backend: Backend, budget_s: float, clock: Callable[[], float] = time.m
         if task is None:
             break
         t0 = clock()
-        try:
-            outcome = run_task(backend, task)
-        except Exception:
-            # Storage or the database failed: logged, and the task comes back after its timeout.
-            traceback.print_exc()
-            outcome = "error"
-        summary.tareas.append({"consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1)})
+        with medir() as fases:
+            try:
+                outcome = run_task(backend, task)
+            except Exception:
+                # Storage or the database failed: logged, and the task comes back after its timeout.
+                traceback.print_exc()
+                outcome = "error"
+        summary.tareas.append({
+            "consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1),
+            # Where the time went (step 4.7); Supabase keeps it in net._http_response.
+            "fases": fases,
+        })
     return summary

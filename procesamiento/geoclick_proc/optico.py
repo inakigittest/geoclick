@@ -6,6 +6,7 @@ Classification, cover at least 90 % of the polygon, among scenes under 30 % tile
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,6 +17,7 @@ import pystac_client
 from odc.geo.geobox import GeoBox
 
 from .area import Area
+from .cronometro import fase
 from .leyendas import BRBG
 from .parametros import S2_NUBES_MAX, SCL_DESPEJADO
 from .salidas import Capa, Producto, geotiff, layer_png, ramp, rgb_png
@@ -101,14 +103,16 @@ def clearest_recent(
 ) -> Escena | None:
     """The newest date of the window with ≥ 90 % of the polygon clear, or None."""
     catalog = catalog or open_catalog()
-    candidates = scenes_by_date(catalog, area, date_from, date_to)[:MAX_FECHAS]
+    with fase("busqueda"):
+        candidates = scenes_by_date(catalog, area, date_from, date_to)[:MAX_FECHAS]
     scl_grid = area.grid(RESOLUCION_SCL)
     scl_mask = area.mask(scl_grid)
     chosen: tuple[str, list[pystac.Item], float] | None = None
     with ThreadPoolExecutor(max_workers=LOTE) as pool:
         for start in range(0, len(candidates), LOTE):
             batch = candidates[start : start + LOTE]
-            shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
+            with fase("nubes"):
+                shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
             # Newest first: the first one over the threshold in this batch wins.
             found = next(((day, items, share) for (day, items), share in zip(batch, shares, strict=True) if share >= DESPEJE_MINIMO), None)
             if found:
@@ -118,7 +122,8 @@ def clearest_recent(
         return None
     day, items, share = chosen
     grid = area.grid(RESOLUCION_IMAGEN)
-    bands = reflectance(items, grid)
+    with fase("bandas"):
+        bands = reflectance(items, grid)
     return Escena(
         date=day,
         clear_share=round(share, 3),
@@ -196,16 +201,19 @@ def optical_products(
 ) -> list[Producto] | None:
     """IMG and NDVI from the newest clear scene, with the earlier one when CU-05 asks for it.
     None when the period has no clear scene: both products are `no_disponible` and refunded."""
-    catalog = catalog or open_catalog()
+    with fase("catalogo"):
+        catalog = catalog or open_catalog()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        recent = pool.submit(clearest_recent, area, date_from, date_to, catalog)
-        earlier = pool.submit(clearest_recent, area, compare[0], compare[1], catalog) if compare else None
+        # copy_context: each thread adds its phases to the task's measurement.
+        recent = pool.submit(copy_context().run, clearest_recent, area, date_from, date_to, catalog)
+        earlier = pool.submit(copy_context().run, clearest_recent, area, compare[0], compare[1], catalog) if compare else None
         scene = recent.result()
         before = earlier.result() if earlier else None
     if scene is None:
         return None
 
-    colour, ndvi_layer, files = scene_layers(scene, area)
+    with fase("capas"):
+        colour, ndvi_layer, files = scene_layers(scene, area)
     image = Producto(
         product="IMG", task="opticalRecent", source=FUENTE, resolution_m=RESOLUCION_IMAGEN, data_date=scene.date,
         data=None, layers=[colour], files={k: v for k, v in files.items() if k.startswith("color_real")},

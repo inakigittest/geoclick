@@ -227,3 +227,33 @@ def test_settings_prefer_the_environment_then_the_first_file(tmp_path):
 def clean_settings_cache():
     yield
     main.get_settings.cache_clear()
+
+
+def test_each_task_reports_where_its_time_went(monkeypatch):
+    from geoclick_proc.cronometro import fase
+
+    def measured(q):
+        with fase("lectura"):
+            pass
+        return terrain_result(q)
+
+    monkeypatch.setitem(worker.CALCULOS, "terrain", measured)
+    backend = FakeBackend(tasks=[task(msg_id=1)])
+    (entry,) = drain(backend, 240).tareas
+    assert set(entry["fases"]) == {"lectura", "subida", "base"}
+    assert all(seconds >= 0 for seconds in entry["fases"].values())
+
+
+def test_phases_add_up_and_stay_out_of_other_tasks():
+    from geoclick_proc.cronometro import fase, medir
+
+    with fase("fuera"):
+        pass
+    with medir() as first:
+        with fase("a"):
+            pass
+        with fase("a"):
+            pass
+    with medir() as second:
+        pass
+    assert set(first) == {"a"} and second == {}

@@ -12,6 +12,7 @@ import pystac_client
 from odc.geo.geobox import GeoBox
 
 from .area import Area
+from .cronometro import fase
 from .leyendas import COBERTURA as COLORES_COBERTURA
 from .leyendas import PENDIENTE, PENDIENTE_CORTES, PENDIENTE_ETIQUETAS, VIRIDIS
 from .parametros import COBERTURA, COBERTURA_VERSION, DEM, RESOLUCION
@@ -48,7 +49,7 @@ def load_terrain(area: Area, catalog: pystac_client.Client | None = None) -> Ter
     """DEM (bilinear) and WorldCover 2.0.0 (nearest) on the 20 m grid, read at the same time."""
     catalog = catalog or open_catalog()
     grid = area.grid()
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with fase("lectura"), ThreadPoolExecutor(max_workers=2) as pool:
         dem = pool.submit(load_static, catalog, *DEM, area, grid)
         cover = pool.submit(
             load_static, catalog, *COBERTURA, area, grid, "nearest",
@@ -112,6 +113,11 @@ def slope_class(slope: np.ndarray) -> np.ndarray:
 
 def terrain_products(terreno: Terreno) -> list[Producto]:
     """DEM (elevation and slope layers, terrain figures) and COB (cover layer and figures)."""
+    with fase("capas"):
+        return _terrain_products(terreno)
+
+
+def _terrain_products(terreno: Terreno) -> list[Producto]:
     area, grid, mask = terreno.area, terreno.grid, terreno.mask
     summary = terrain_summary(terreno.dem, terreno.slope, mask)
     low, high = summary["elevationM"]["min"], summary["elevationM"]["max"]
