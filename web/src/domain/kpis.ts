@@ -16,6 +16,11 @@ function seconds(ms: number): string {
   return ms < 120_000 ? `${secondsFormat.format(ms / 1000)} s` : `${secondsFormat.format(ms / 60_000)} min`
 }
 
+/** "1 consulta", "3 consultas". */
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
 function share(part: number, whole: number): string {
   return `${percentFormat.format((part / whole) * 100)} %`
 }
@@ -51,7 +56,13 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
   const delivered = finished.flatMap((q) => q.products).filter((p) => p.status === 'listo' || p.status === 'desde_cache')
   const cached = delivered.filter((p) => p.status === 'desde_cache').length
 
-  const fromUsers = incidents.filter((i) => i.origin === 'usuario' || i.origin === 'monitoreo')
+  // An incident still inside its 24 hours without an answer is not late yet: it counts once answered or overdue.
+  const fromUsers = incidents.filter(
+    (i) =>
+      (i.origin === 'usuario' || i.origin === 'monitoreo') &&
+      (i.respondedAt !== null || now.getTime() - Date.parse(i.createdAt) > FIRST_RESPONSE_MS),
+  )
+  const waiting = incidents.length - fromUsers.length
   const answeredInTime = fromUsers.filter(
     (i) => i.respondedAt !== null && Date.parse(i.respondedAt) - Date.parse(i.createdAt) <= FIRST_RESPONSE_MS,
   ).length
@@ -75,7 +86,7 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
         .join(' · ') || '—',
       target: 'p95 ≤ 15 s (25 km²) y ≤ 30 s (81 km²)',
       met: quickMet,
-      detail: `${quick.length} consultas rápidas terminadas`,
+      detail: `${count(quick.length, 'consulta rápida terminada', 'consultas rápidas terminadas')}`,
     },
     {
       id: 'K2',
@@ -123,7 +134,9 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
       value: fromUsers.length ? share(answeredInTime, fromUsers.length) : '—',
       target: '≥ 90 % en 24 h hábiles',
       met: fromUsers.length ? answeredInTime / fromUsers.length >= 0.9 : null,
-      detail: `${answeredInTime} de ${fromUsers.length} respondidas en 24 h (corridas, sin descontar días no hábiles)`,
+      detail:
+        `${answeredInTime} de ${fromUsers.length} respondidas en 24 h (corridas, sin descontar días no hábiles)` +
+        (waiting ? `; ${count(waiting, 'otra aún en plazo', 'otras aún en plazo')}` : ''),
     },
     {
       id: 'K8',
@@ -139,7 +152,7 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
       value: p95Historical === null ? '—' : seconds(p95Historical),
       target: 'p95 ≤ 10 min',
       met: p95Historical === null ? null : p95Historical <= 10 * 60_000,
-      detail: `${historical.length} consultas con análisis histórico terminadas`,
+      detail: `${count(historical.length, 'consulta con análisis histórico terminada', 'consultas con análisis histórico terminadas')}`,
     },
   ]
 }

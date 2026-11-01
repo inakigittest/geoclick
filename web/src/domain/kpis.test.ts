@@ -74,6 +74,13 @@ describe('computeKpis', () => {
     expect(kpi(computeKpis([], [incident(3), incident(30)], NOW), 'K7')).toMatchObject({ value: '50 %', met: false })
   })
 
+  it('K7 does not count an unanswered incident still inside its 24 hours', () => {
+    const fresh: Incident = { ...incident(null), createdAt: new Date(NOW.getTime() - 3_600_000).toISOString() }
+    const overdue: Incident = { ...incident(null), createdAt: new Date(NOW.getTime() - 30 * 3_600_000).toISOString() }
+    expect(kpi(computeKpis([], [fresh], NOW), 'K7')).toMatchObject({ value: '—', met: null, detail: expect.stringContaining('1 otra aún en plazo') })
+    expect(kpi(computeKpis([], [incident(3), fresh, overdue], NOW), 'K7')).toMatchObject({ value: '50 %', met: false })
+  })
+
   it('leaves measures from outside the platform undecided', () => {
     const results = computeKpis([], [], NOW)
     expect(['K2', 'K5', 'K6'].map((id) => kpi(results, id).met)).toEqual([null, null, null])
