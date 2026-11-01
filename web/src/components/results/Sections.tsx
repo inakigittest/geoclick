@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { COVER_CLASSES } from '../../domain/legends'
 import type { ClimateHistoryData, CoverData, FloodData, MonthlySeries, SeasonData, TerrainData } from '../../domain/types'
 import { formatDate } from '../../utils/dates'
-import { formatInteger } from '../../utils/format'
+import { formatInteger, formatReturnPeriod } from '../../utils/format'
 import { MonthlyChart } from '../charts/MonthlyChart'
 
 const one = new Intl.NumberFormat('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -143,13 +143,17 @@ export function ClimateSection({ precip, temp, history }: { precip?: MonthlySeri
               {
                 label: 'Máxima diaria',
                 value: `${formatInteger(history.maxDaily.mm)} mm`,
-                note: `el ${formatDate(history.maxDaily.date)}, retorno de ${history.maxDaily.returnYears} años`,
+                note: `el ${formatDate(history.maxDaily.date)}, retorno de ${formatReturnPeriod(history.maxDaily.returnYears)}`,
               },
-              {
-                label: 'Temperatura media',
-                value: `${one.format(history.meanTempC)} °C`,
-                note: `${signed.format(history.tempTrendCPerDecade)} °C por década; ${one.format(history.frostDaysPerYear)} heladas al año`,
-              },
+              ...(history.meanTempC === undefined
+                ? []
+                : [
+                    {
+                      label: 'Temperatura media',
+                      value: `${one.format(history.meanTempC)} °C`,
+                      note: `${signed.format(history.tempTrendCPerDecade ?? 0)} °C por década; ${one.format(history.frostDaysPerYear ?? 0)} heladas al año`,
+                    },
+                  ]),
             ]}
           />
           <div className="max-w-md">

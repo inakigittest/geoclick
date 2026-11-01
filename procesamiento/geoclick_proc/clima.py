@@ -5,12 +5,14 @@ POWER as backup, each with Tabla 33's retry: 8 s timeout, one retry after 1 s on
 or 429. The record ends 6 days before today, as Open-Meteo's archive does.
 """
 
+import contextvars
 import csv
 import io
 import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Protocol
 
 import httpx
 
@@ -24,6 +26,18 @@ RETRY_AFTER_S = 1.0
 RETRASO_DIAS = 6
 USER_AGENT = "GeoClick/1.0 (proyecto de titulo INACAP)"
 SIN_CLIMA = "Sin datos de clima para esas fechas; no se cobró."
+
+
+class CeldaStore(Protocol):
+    """Where the climate history keeps each model cell's daily record (step 5.5)."""
+
+    def climate_cell(self, lat: float, lon: float) -> dict | None: ...
+    def save_climate_cell(self, lat: float, lon: float, cell: dict) -> None: ...
+
+
+# The worker's store for the task running now, set around each task like the shared tokens. Here and not in
+# clima_historico, so the fast queue does not import scipy to set it.
+ALMACEN: contextvars.ContextVar[CeldaStore | None] = contextvars.ContextVar("clima_celda", default=None)
 
 
 class ClimateUnavailable(Exception):

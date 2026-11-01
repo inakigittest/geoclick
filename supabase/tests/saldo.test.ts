@@ -702,6 +702,39 @@ describe('shared Planetary Computer tokens (step 4.7)', () => {
   })
 })
 
+describe('the climate record per model cell (step 5.5)', () => {
+  const cell = (lat: number, lon: number) =>
+    service<{ fuente: string; desde: string; hasta: string; serie: { precip_mm: number[] } }>(
+      `select fuente, desde::text, hasta::text, serie from clima_celda($1, $2)`, [lat, lon]).then(({ rows }) => rows[0])
+  const save = (lat: number, lon: number, hasta: string, precip: number[]) =>
+    service('select guardar_clima_celda($1, $2, 18, $3, $4::date, $5::date, $6::jsonb)',
+      [lat, lon, 'ERA5/ERA5-Land vía Open-Meteo', '1981-01-01', hasta, JSON.stringify({ precip_mm: precip })])
+
+  it('a saved cell is found by its centre, to five decimals', async () => {
+    expect(await cell(-41.511425, -72.75214)).toBeUndefined()
+    await save(-41.511425, -72.75214, '1981-01-03', [0, 1.5, null as unknown as number])
+    expect(await cell(-41.5114252, -72.7521401)).toEqual({
+      fuente: 'ERA5/ERA5-Land vía Open-Meteo', desde: '1981-01-01', hasta: '1981-01-03', serie: { precip_mm: [0, 1.5, null] },
+    })
+    expect(await cell(-41.5, -72.75)).toBeUndefined()
+  })
+
+  it('a longer record replaces the stored one; a shorter one does not', async () => {
+    await save(-33.637962, -70.459076, '2026-10-15', [1, 2])
+    await save(-33.637962, -70.459076, '2026-09-01', [9])
+    expect((await cell(-33.637962, -70.459076))?.hasta).toBe('2026-10-15')
+    await save(-33.637962, -70.459076, '2026-10-25', [1, 2, 3])
+    expect((await cell(-33.637962, -70.459076))?.serie.precip_mm).toEqual([1, 2, 3])
+  })
+
+  it('only the service role reads or writes it', async () => {
+    const id = await activePerson()
+    expect(await errorOf(() => as(id, 'select * from clima_celda(0, 0)'))).toMatch(/permission denied/)
+    expect(await errorOf(() => as(id, `select guardar_clima_celda(0, 0, 0, 'f', '2020-01-01', '2020-01-01', '{}')`))).toMatch(/permission denied/)
+    expect(await errorOf(() => as(id, 'select * from privado.clima_celda'))).toMatch(/permission denied/)
+  })
+})
+
 describe('the historical queue (step 5.2)', () => {
   const calls = () => db.query<{ url: string }>('select url from net.http_request_queue order by id').then(({ rows }) => rows.map((row) => row.url))
 

@@ -18,6 +18,13 @@ export function formatInteger(value: number): string {
   return integer.format(value)
 }
 
+/** A return period as the notebook writes it: beyond the fitted 2 to 100 years it gives no figure. */
+export function formatReturnPeriod(years: number): string {
+  if (years > 100) return 'más de 100 años'
+  if (years < 2) return 'menos de 2 años'
+  return `${formatInteger(years)} años`
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A query's id as people read it: the first 8 characters of a UUID (links keep the whole id). */

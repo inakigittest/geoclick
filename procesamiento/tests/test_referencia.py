@@ -332,3 +332,45 @@ def test_the_season_products_over_the_polygon():
     assert [layer.legend for layer in aluv.layers + incen.layers] == ["cicatrices", "quemas"]
     assert set(aluv.files) == {"cicatrices.tif"} and set(incen.files) == {"quemas.tif"}
     assert [b["from"] for b in incen.data["burns"]] == [2021, 2023]
+
+
+# --- climate history (step 5.5): the reports' precipitation and temperature summaries ---------------
+
+
+def test_pichiquillaipe_climate_history_is_the_reports():
+    """Both Pichiquillaipe reports: record 1981 to 15-10-2026, 45 complete years, and every figure of their
+    precipitation and temperature summaries and return-period table."""
+    from datetime import date
+
+    from geoclick_proc.clima_historico import history_products
+
+    [product] = history_products(Area.square(*PICHIQUILLAIPE, 2.5), date(2026, 10, 15))
+    d = product.data
+    assert product.source == "ERA5/ERA5-Land vía Open-Meteo"
+    assert d["record"]["completeYears"] == 45 and d["normalLabel"] == "normal 1991–2020"
+    assert (d["normalAnnualMm"], d["medianAnnualMm"], d["rainDaysPerYear"]) == (3277, 3238, 203)
+    assert (d["wettestYear"], d["driestYear"]) == ({"year": 2002, "mm": 4134}, {"year": 1998, "mm": 2132})
+    assert d["maxDaily"] == {"mm": 132.9, "date": "1990-04-08", "returnYears": 26}
+    assert (d["annualTrendMmPerDecade"], d["trendPValue"]) == (-107.1, 0.03)
+    assert [(r["years"], r["mm"], r["mm3Day"]) for r in d["returnPeriods"]] == [
+        (2, 81.4, 153.7), (5, 101.6, 186.9), (10, 115.0, 208.8), (25, 131.9, 236.6), (50, 144.5, 257.2), (100, 157.0, 277.6)]
+    assert (round(d["meanTempC"], 1), d["tempTrendCPerDecade"], d["frostDaysPerYear"]) == (10.7, 0.12, 2.1)
+    assert d["maxTemp"] == {"c": 29.8, "date": "2013-01-19"} and d["hotDaysPerYear"] == 0
+
+
+def test_san_jose_de_maipo_climate_history():
+    """reporte_San_José_de_Maipo-2.pdf (an earlier notebook): the same normal, median, wettest and driest
+    years, rain days and trend. Its largest day, 04-07-1984, measured 134.7 mm then and 132.4 mm in
+    Open-Meteo on 01-11-2026; the return-period table moves by 0.2 mm at most."""
+    from datetime import date
+
+    from geoclick_proc.clima_historico import history_products
+
+    [product] = history_products(Area.square(-33.642, -70.352, 8), date(2026, 10, 15))
+    d = product.data
+    assert (d["normalAnnualMm"], d["medianAnnualMm"], d["rainDaysPerYear"]) == (686, 666, 82)
+    assert (d["wettestYear"], d["driestYear"]) == ({"year": 1982, "mm": 1389}, {"year": 2019, "mm": 308})
+    assert (d["annualTrendMmPerDecade"], d["trendPValue"]) == (-66.9, 0.01)
+    assert d["maxDaily"]["date"] == "1984-07-04" and d["maxDaily"]["returnYears"] > 100
+    report = [54.4, 73.8, 86.6, 102.8, 114.8, 126.7]
+    assert all(abs(r["mm"] - mm) <= 0.21 for r, mm in zip(d["returnPeriods"], report, strict=True))

@@ -143,11 +143,13 @@ export interface ClimateHistoryData {
   normalAnnualMm: number
   annualTrendMmPerDecade: number
   trendPValue: number
+  /** Over 100 or under 2 years the notebook gives no figure ("> 100", "< 2"): the fit is extrapolated. */
   maxDaily: { mm: number; date: IsoDate; returnYears: number }
   returnPeriods: { years: number; mm: number }[]
-  meanTempC: number
-  tempTrendCPerDecade: number
-  frostDaysPerYear: number
+  /** Temperature, when the provider has it (a station's rain-only record would not). */
+  meanTempC?: number
+  tempTrendCPerDecade?: number
+  frostDaysPerYear?: number
 }
 
 export interface FloodData {

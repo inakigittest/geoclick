@@ -33,6 +33,7 @@ class FakeBackend:
         self.shared_tokens: list[dict] = []
         self.taken: list[tuple[str, int, str | None]] = []
         self.saved_tokens: list[tuple[str, str, str]] = []
+        self.climate_cells: dict[tuple[float, float], dict] = {}
 
     def take(self, cola, seconds, tarea=None):
         self.taken.append((cola, seconds, tarea))
@@ -67,6 +68,12 @@ class FakeBackend:
 
     def save_token(self, url, token, expiry):
         self.saved_tokens.append((url, token, expiry))
+
+    def climate_cell(self, lat, lon):
+        return self.climate_cells.get((lat, lon))
+
+    def save_climate_cell(self, lat, lon, cell):
+        self.climate_cells[(lat, lon)] = cell
 
 
 def terrain_result(q: Consulta) -> list[Producto]:
@@ -372,13 +379,30 @@ def historical(tarea: str = "climateHistory", msg_id: int = 20) -> Tarea:
     return Tarea(msg_id=msg_id, intentos=1, consulta_id="c1", tarea=tarea, cola=worker.COLA_HISTORICA)
 
 
-def test_a_historical_task_not_computed_yet_is_not_taken():
+def test_a_historical_task_not_computed_is_not_taken(monkeypatch):
+    assert worker.historical_tasks() == ["radarHistory", "opticalSeasons", "climateHistory"]
+    monkeypatch.delitem(worker.CALCULOS, "climateHistory")
     backend = FakeBackend(tasks=[historical()])
-    assert worker.historical_tasks() == ["radarHistory", "opticalSeasons"]
     assert worker.drain_historical(backend).tareas == []
     # Only the tasks it computes are asked for: the climate task stays in the queue, with no attempt against it.
     assert backend.taken == [(worker.COLA_HISTORICA, worker.VISIBILIDAD_HISTORICA_S, t) for t in ("radarHistory", "opticalSeasons")]
     assert len(backend.tasks) == 1
+
+
+def test_the_climate_history_sees_the_workers_cell_store(monkeypatch):
+    from geoclick_proc.clima import ALMACEN
+
+    seen = []
+
+    def history(q):
+        seen.append(ALMACEN.get())
+        return [Producto("CLIMA_HIST", "climateHistory", "ERA5/ERA5-Land vía Open-Meteo", None, "2026-10-25", {"kind": "clima_historico"})]
+
+    monkeypatch.setitem(worker.CALCULOS, "climateHistory", history)
+    backend = FakeBackend(tasks=[historical()])
+    assert [t["resultado"] for t in worker.drain_historical(backend).tareas] == ["listo"]
+    assert seen == [backend] and ALMACEN.get() is None
+    assert backend.completed[0][2][0]["resultado"]["proveedor"] == "Open-Meteo"
 
 
 def test_the_floods_task_delivers_inund(monkeypatch):

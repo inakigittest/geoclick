@@ -20,7 +20,7 @@ from typing import Any, Protocol
 from .area import Area
 from . import tokens
 from .cronometro import fase, medir
-from .clima import SIN_CLIMA, climate_products
+from .clima import ALMACEN, SIN_CLIMA, climate_products
 from .optico import SIN_ESCENA, optical_products
 from .salidas import Capa, Producto
 from .terreno import load_terrain, terrain_products
@@ -74,6 +74,8 @@ class Backend(Protocol):
     def record_provider(self, name: str, ok: bool) -> None: ...
     def tokens(self) -> list[dict]: ...
     def save_token(self, url: str, token: str, expiry: str) -> None: ...
+    def climate_cell(self, lat: float, lon: float) -> dict | None: ...
+    def save_climate_cell(self, lat: float, lon: float, cell: dict) -> None: ...
 
 
 # Task -> its products, the provider it reads, and how it is computed (None: nothing to deliver).
@@ -84,6 +86,7 @@ TAREAS: dict[str, tuple[tuple[str, ...], str, str]] = {
     "climateSeries": (("TEMP", "PRECIP"), "Open-Meteo", SIN_CLIMA),
     "radarHistory": (("INUND",), PLANETARY_COMPUTER, SIN_RADAR),
     "opticalSeasons": (("ALUV", "INCEN"), PLANETARY_COMPUTER, SIN_TEMPORADAS),
+    "climateHistory": (("CLIMA_HIST",), "Open-Meteo", SIN_CLIMA),
 }
 
 
@@ -101,12 +104,19 @@ def seasons(q: Consulta) -> list[Producto] | None:
     return season_products(q.area, q.date_from, q.date_to)
 
 
+def climate_history(q: Consulta) -> list[Producto] | None:
+    from .clima_historico import history_products
+
+    return history_products(q.area, q.date_to)
+
+
 CALCULOS: dict[str, Compute] = {
     "terrain": lambda q: terrain_products(load_terrain(q.area)),
     "opticalRecent": lambda q: optical_products(q.area, q.date_from, q.date_to, q.compare),
     "climateSeries": lambda q: climate_products(q.area, q.date_from, q.date_to),
     "radarHistory": floods,
     "opticalSeasons": seasons,
+    "climateHistory": climate_history,
 }
 
 
@@ -262,12 +272,16 @@ def run_measured(backend: Backend, task: Tarea, clock: Callable[[], float]) -> d
     with medir() as fases:
         with fase("tokens"):
             before = tokens.load(backend)
+        # The climate history keeps each model cell's record in the database (step 5.5).
+        store = ALMACEN.set(backend)
         try:
             outcome = run_task(backend, task)
         except Exception:
             # Storage or the database failed: logged, and the task comes back after its timeout.
             traceback.print_exc()
             outcome = "error"
+        finally:
+            ALMACEN.reset(store)
         tokens.save_new(backend, before)
     return {
         "consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1),

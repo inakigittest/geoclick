@@ -118,3 +118,13 @@ class SupabaseBackend:
 
     def save_token(self, url: str, token: str, expiry: str) -> None:
         self._db.rpc("guardar_token_sas", {"p_url": url, "p_token": token, "p_expira": expiry})
+
+    def climate_cell(self, lat: float, lon: float) -> dict | None:
+        rows = self._db.rpc("clima_celda", {"p_latitud": lat, "p_longitud": lon}) or []
+        return rows[0] if rows else None
+
+    def save_climate_cell(self, lat: float, lon: float, cell: dict) -> None:
+        self._db.rpc("guardar_clima_celda", {
+            "p_latitud": lat, "p_longitud": lon, "p_elevacion": cell.get("elevacion"), "p_fuente": cell["fuente"],
+            "p_desde": cell["desde"], "p_hasta": cell["hasta"], "p_serie": cell["serie"],
+        })
