@@ -4,7 +4,7 @@ Tarea del informe: **T13** (reportes PDF y panel de administración). Fuente: `C
 incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (reporte y archivos), §9 (K3, K4, K7) y
 §10 (CP-10, CP-11).
 
-**Estado: 6.0 a 6.3 terminados (01-11-2026); sigue 6.4.**
+**Estado: 6.0 a 6.4 terminados (01-11-2026); sigue 6.5.**
 
 ## Decisiones (01-11-2026, autor)
 
@@ -37,12 +37,34 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 | 6.1 ✅ | Generador del PDF en `procesamiento/` con ReportLab e IBM Plex Sans (tildes y ñ), desde lo guardado en Storage; mapas sobre la imagen Sentinel-2 y gráficos | PDF de Pichiquillaipe 81 km² con las secciones y cifras de su reporte |
 | 6.2 ✅ | Entrega: la API lo genera la primera vez que se pide, lo guarda en `reporte` (30 días) y lo firma; el botón solo se ofrece con la consulta terminada | **CP-10**: el PDF trae área, productos, fuentes y fechas; capturas |
 | 6.3 ✅ | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
-| 6.4 | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
+| 6.4 ✅ | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
 | 6.5 | Estadísticas con datos reales: K1, K3, K4, K9 desde `consulta` y `consulta_producto`; estado de proveedores | Panel con cifras reales; **CP-11** (un no admin no modifica el catálogo) |
 | 6.6 | Vencimiento a 30 días de `resultado` y `reporte`: limpieza programada sin romper las consultas que los usan (pendiente del 4.7) | Prueba de base y una corrida en el sitio |
 
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
+
+## Paso 6.4: soporte (el admin)
+
+- **Base** (migración `…002900`): `gestionar_incidencia(incidencia, prioridad, respuesta, resolver)`, solo para el admin
+  (`sin_permiso` si no): clasificar deja la incidencia «en curso»; la **primera** respuesta fija `respondida_en` (lo que
+  mide K7) y una posterior no lo mueve; «resuelta» exige una respuesta (`falta_respuesta`); una cerrada no se toca
+  (`incidencia_cerrada`). La persona confirma el cierre como antes (`confirmar_cierre_incidencia`). La política
+  «soporte gestiona» sigue, pero la app usa la función.
+- **Frontend:** `/admin/incidencias` («Incidencias», junto a Catálogo y Estadísticas): todas las incidencias con quién
+  las reportó (o «Alerta del monitoreo»), la consulta relacionada, el estado, la prioridad y cuánto lleva sin respuesta
+  (en rojo sobre 24 h, la meta de K7) o en cuánto se respondió; filtros Pendientes / Resueltas y cerradas / Todas con
+  sus cuentas; por incidencia, prioridad (P1 servicio caído, P2 función clave, P3 problema acotado, P4 duda o mejora),
+  respuesta, «Guardar» y «Responder y marcar resuelta». `AdminApi.incidents` y `handleIncident` en los dos backends; el
+  estado de incidencia es un componente compartido (`IncidentStatusPill`). Los tipos de la base se regeneraron
+  (`npx supabase gen types typescript --linked --schema public`).
+- **Mock:** una incidencia pendiente de ejemplo (`inc-0005`, de la integrante 1 de la organización).
+- **En el sitio:** una persona reportó desde Soporte; una cuenta de prueba con rol admin (promovida por SQL solo para
+  verificar) la vio con nombre y correo, la clasificó P3, la respondió y la marcó resuelta; la persona vio la respuesta
+  y confirmó el cierre. En la base quedó cerrada, P3, respondida a los 3 s. Capturas a 1440/768/390 revisadas. Se
+  corrigió el id completo (UUID) en la página de la persona: ahora 8 caracteres, como las consultas.
+- Pruebas: base 107 (2 nuevas), web 142 unitarias (1 nueva) y 82 de interfaz (el recorrido de soporte y la página en la
+  revisión de accesibilidad).
 
 ## Paso 6.3: descargas de GeoTIFF y CSV
 

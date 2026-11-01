@@ -16,7 +16,7 @@ function IncidentItem({ incident, onConfirm, busy }: { incident: Incident; onCon
   return (
     <li className="flex flex-col gap-2 border-t border-rule py-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="num text-sm font-medium text-ink">{incident.id}</span>
+        <span className="num text-sm font-medium text-ink">{formatQueryId(incident.id)}</span>
         <IncidentStatusPill status={incident.status} />
         {incident.priority && <span className="text-xs text-muted">Prioridad {incident.priority}</span>}
         <span className="num ml-auto text-[13px] text-muted">{formatDate(incident.createdAt)}</span>
@@ -81,7 +81,7 @@ export function SupportPage() {
       setIncidents((current) => [incident, ...(current ?? [])])
       setDescription('')
       setQueryId('')
-      setNotice(`Recibimos tu reporte ${incident.id}. Te avisaremos cuando lo revisemos.`)
+      setNotice(`Recibimos tu reporte ${formatQueryId(incident.id)}. Te avisaremos cuando lo revisemos.`)
     } catch (caught) {
       setError(caught instanceof RequestRejectedError ? caught.message : 'No se pudo enviar. Intenta de nuevo.')
     } finally {
@@ -93,7 +93,7 @@ export function SupportPage() {
     setBusy(true)
     const closed = await backend.support.confirmClosure(id)
     setIncidents((current) => current?.map((incident) => (incident.id === id ? closed : incident)) ?? null)
-    setNotice(`Cerraste la incidencia ${id}. Gracias por confirmarlo.`)
+    setNotice(`Cerraste la incidencia ${formatQueryId(id)}. Gracias por confirmarlo.`)
     setBusy(false)
   }
 

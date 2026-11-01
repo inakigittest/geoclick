@@ -18,12 +18,12 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
-| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.3 ✅ (PDF y descargas de GeoTIFF y CSV en el sitio); sigue 6.4 (soporte) |
+| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.4 ✅ (PDF, descargas, soporte); sigue 6.5 (estadísticas con datos reales) |
 
-Pruebas al cierre: 105 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 78 de
+Pruebas al cierre: 107 de base (`npm run db:test` en la raíz), 142 unitarias y 82 de interfaz en `web/`, 78 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 29. Procesamiento: 112 pruebas, 90 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 30. Procesamiento: 112 pruebas, 90 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -33,11 +33,11 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6, paso 6.4:** soporte. El admin hace de soporte (decisión del autor): una pantalla junto a Catálogo y
-  Estadísticas con todas las incidencias (RLS ya deja al admin leerlas y actualizarlas: política «soporte gestiona»),
-  para clasificar P1–P4, responder (`respondida_en`) y marcar resuelta; la persona ya ve la respuesta y confirma el
-  cierre (`confirmar_cierre_incidencia`). K7: primera respuesta ≤ 24 h hábiles. Ver `web/src/pages/SupportPage.tsx`,
-  `mockSupport.ts` y las políticas de `incidencia` (`…000500_rls_politicas.sql`).
+- **Objetivo 6, paso 6.5:** Estadísticas con datos reales. Hoy `apiBackend.admin.stats` pasa `computeKpis([], …)`: faltan
+  las consultas. Leer `consulta` (el admin las ve todas por RLS) con `consulta_producto(estado)` para K1, K3, K4 y K9
+  (`web/src/domain/kpis.ts`), y el estado de los proveedores; CP-11 (un no admin no modifica el catálogo).
+- Soporte (6.4): `/admin/incidencias`; para probar en el sitio hace falta una cuenta admin de prueba (`update perfil set
+  rol = 'admin'` sobre una `geoclick.prueba.*`, que se borra al final).
 - Reporte PDF (6.2): `POST /api/consultas/{id}/reporte` → worker `/worker/reporte` → `reportes/<consulta>.pdf` y
   `reporte` (30 días). La limpieza de pruebas (`limpiar_todo.py`) ya borra esos PDF.
 - pg_net corta toda llamada al worker a los 3 s (paso 5.6): lo que hace cada llamada está en el log de Vercel, no en
