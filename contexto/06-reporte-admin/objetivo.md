@@ -4,7 +4,7 @@ Tarea del informe: **T13** (reportes PDF y panel de administración). Fuente: `C
 incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (reporte y archivos), §9 (K3, K4, K7) y
 §10 (CP-10, CP-11).
 
-**Estado: 6.0 a 6.4 terminados (01-11-2026); sigue 6.5.**
+**Estado: 6.0 a 6.5 terminados (01-11-2026); sigue 6.6.**
 
 ## Decisiones (01-11-2026, autor)
 
@@ -38,11 +38,28 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 | 6.2 ✅ | Entrega: la API lo genera la primera vez que se pide, lo guarda en `reporte` (30 días) y lo firma; el botón solo se ofrece con la consulta terminada | **CP-10**: el PDF trae área, productos, fuentes y fechas; capturas |
 | 6.3 ✅ | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
 | 6.4 ✅ | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
-| 6.5 | Estadísticas con datos reales: K1, K3, K4, K9 desde `consulta` y `consulta_producto`; estado de proveedores | Panel con cifras reales; **CP-11** (un no admin no modifica el catálogo) |
+| 6.5 ✅ | Estadísticas con datos reales: K1, K3, K4, K9 desde `consulta` y `consulta_producto`; estado de proveedores | Panel con cifras reales; **CP-11** (un no admin no modifica el catálogo) |
 | 6.6 | Vencimiento a 30 días de `resultado` y `reporte`: limpieza programada sin romper las consultas que los usan (pendiente del 4.7) | Prueba de base y una corrida en el sitio |
 
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
+
+## Paso 6.5: estadísticas con datos reales
+
+- `apiBackend.admin.stats` lee todas las consultas (el admin las ve por RLS) con sus productos y calcula K1, K3, K4 y K9
+  con `computeKpis` (`web/src/domain/kpis.ts`); antes recibía una lista vacía. Consultas y créditos cobrados salen de la
+  misma lectura. El estado de los proveedores ya se ve en Catálogo (paso 1.8, conectado en el 2), no se duplica.
+- **K7:** una incidencia sin respuesta que aún está dentro de sus 24 h no cuenta como atrasada (cuenta al responderse o
+  al vencer); el detalle dice cuántas siguen en plazo. Antes, una incidencia recién creada dejaba K7 en 0 % «No cumple».
+- Textos: plurales («1 consulta con análisis histórico terminada»); K8 aclara que la celda en caché evita bajar los 45
+  años; los indicadores medidos fuera (K2, K5, K6, `external`) dicen «Sin medir aquí» y uno propio sin datos, «Sin datos
+  aún».
+- **En el sitio** (cuenta admin de prueba promovida por SQL, borrada al final): con 3 consultas rápidas (una repetida) y
+  una de Eventos, K1 9,7 s hasta 25 km², K3 100 %, K4 27 % (4 de 15 productos desde la caché: la repetida salió en
+  0,5 s), K9 40,7 s; «Los 5 indicadores que mide la plataforma cumplen su meta». Capturas a 1440/768/390 revisadas.
+- **CP-11 en el sitio:** una persona sin rol admin intentó desactivar NDVI con su token por PostgREST: 0 filas
+  actualizadas (RLS «solo admin»), NDVI sigue activo. En el mock, CP-11 ya tenía su prueba.
+- Pruebas: web 143 unitarias (K7 en plazo, indicadores externos) y las de interfaz de administración y accesibilidad.
 
 ## Paso 6.4: soporte (el admin)
 

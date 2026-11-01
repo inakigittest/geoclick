@@ -18,9 +18,9 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
-| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.4 ✅ (PDF, descargas, soporte); sigue 6.5 (estadísticas con datos reales) |
+| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.5 ✅ (PDF, descargas, soporte, estadísticas reales); sigue 6.6 (vencimiento a 30 días) |
 
-Pruebas al cierre: 107 de base (`npm run db:test` en la raíz), 142 unitarias y 82 de interfaz en `web/`, 78 de
+Pruebas al cierre: 107 de base (`npm run db:test` en la raíz), 143 unitarias y 82 de interfaz en `web/`, 78 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
 contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 30. Procesamiento: 112 pruebas, 90 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
@@ -33,9 +33,11 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6, paso 6.5:** Estadísticas con datos reales. Hoy `apiBackend.admin.stats` pasa `computeKpis([], …)`: faltan
-  las consultas. Leer `consulta` (el admin las ve todas por RLS) con `consulta_producto(estado)` para K1, K3, K4 y K9
-  (`web/src/domain/kpis.ts`), y el estado de los proveedores; CP-11 (un no admin no modifica el catálogo).
+- **Objetivo 6, paso 6.6:** vencimiento a 30 días de `resultado` y `reporte` (pendiente de diseño del paso 4.7): un
+  `resultado` usado por una `consulta_producto` en estado listo/desde_cache no se puede borrar (FK `set null` contra la
+  regla `listo ⇒ resultado`). Proponer al autor qué pasa con las consultas cuyos resultados vencen (por ejemplo, el
+  producto pasa a un estado «vencido» o la caché solo deja de servir y los archivos se borran) y programar la limpieza
+  con pg_cron (archivos de Storage y filas). Mirar `…000300_consultas.sql` (checks) y `…001900_worker.sql`.
 - Soporte (6.4): `/admin/incidencias`; para probar en el sitio hace falta una cuenta admin de prueba (`update perfil set
   rol = 'admin'` sobre una `geoclick.prueba.*`, que se borra al final).
 - Reporte PDF (6.2): `POST /api/consultas/{id}/reporte` → worker `/worker/reporte` → `reportes/<consulta>.pdf` y
