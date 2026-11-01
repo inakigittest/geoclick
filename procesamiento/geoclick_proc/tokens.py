@@ -12,11 +12,14 @@ from planetary_computer.sas import TOKEN_CACHE, SASToken, get_token
 
 log = logging.getLogger(__name__)
 
-# The containers the fast queue reads: Sentinel-2 L2A, Copernicus DEM, ESA WorldCover.
+# The containers the workers read: Sentinel-2 L2A, Copernicus DEM and ESA WorldCover (fast queue);
+# Sentinel-1 RTC and JRC Global Surface Water (historical analysis, objective 5).
 CONTENEDORES = (
     ("sentinel2l2a01", "sentinel2-l2"),
     ("elevationeuwest", "copernicus-dem"),
     ("ai4edataeuwest", "esa-worldcover"),
+    ("sentinel1euwestrtc", "sentinel1-grd-rtc"),
+    ("ai4edataeuwest", "jrcglobalwater"),
 )
 # Renewed ahead when less than this is left, so no task has to ask for one (and meet a 429).
 RENOVAR_ANTES_S = 20 * 60

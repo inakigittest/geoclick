@@ -80,18 +80,3 @@ def renew_tokens(x_worker_secret: str | None = Header(default=None)) -> dict:
     with httpx.Client() as client:
         return {"tokens": tokens.refresh(SupabaseBackend(Supabase(settings, client)))}
 
-
-@app.post("/worker/medicion")
-def measure(body: dict, x_worker_secret: str | None = Header(default=None)) -> dict:
-    """TEMPORARY (step 5.0): times radar and optical reads on Vercel; removed when 5.0 closes."""
-    check_secret(get_settings(), x_worker_secret)
-    from geoclick_proc import medicion, tokens
-    from geoclick_proc.supabase import Supabase, SupabaseBackend
-
-    with httpx.Client() as client:
-        backend = SupabaseBackend(Supabase(get_settings(), client))
-        before = tokens.load(backend)
-        try:
-            return medicion.radar_and_season(**body)
-        finally:
-            tokens.save_new(backend, before)

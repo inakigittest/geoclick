@@ -32,10 +32,36 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
-| 5.0 | Medir: costo de una fecha de radar, de una temporada óptica y de la hidrología, en local y en Vercel; tamaño del paquete con scipy en Linux | Tamaño de las partes (y la reducción del radar) decidido con números |
+| 5.0 ✅ | Medir: costo de una fecha de radar, de una temporada óptica y de la hidrología, en local y en Vercel; tamaño del paquete con scipy en Linux | Tamaño de las partes (y la reducción del radar) decidido con números |
 | 5.1 | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
-| 5.2 | Partes y cierre: tabla de partes, funciones SQL, cola histórica con pg_net y barrido, datos intermedios en Storage | Pruebas: la última parte encola el cierre; una parte caída se reintenta |
+| 5.2 | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
 | 5.3 | Inundaciones por tramos de fechas | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.0: lo que cuesta, medido
+
+Pichiquillaipe 81 km², 2019-01-01 a 2026-10-15 (el caso de referencia), en local y en Vercel (`gru1`, 1 vCPU), con
+un endpoint temporal `/worker/medicion` que se quitó al cerrar el paso.
+
+| Pieza | Local | Vercel |
+|---|---|---|
+| Búsqueda Sentinel-1 RTC (699 escenas, 3 órbitas; la 164 tiene 316 fechas) | 3,9 s | 3,4–4,3 s |
+| Escaneo de las 316 fechas a 100 m, de a una (como el notebook) | 1,45 s por fecha ≈ 458 s | — |
+| Escaneo de las 316 fechas a 100 m, en paralelo | 36 s (16 hilos) | **17,7 s (16 hilos), 12,9 s (32)** |
+| Un mapa de evento a 20 m | 3,4 s | — |
+| Una temporada óptica (5 escenas × 6 bandas a 20 m) | 5,6 s | 5,5–6,1 s |
+| Hidrología propia en numpy (relleno priority-flood, D8, acumulación; 214.832 celdas) | 1,5 + 0,03 + 0,2 s | — |
+| Paquete instalado en Linux | 300 MB; **412 MB con scipy** (límite 500) | — |
+
+**Conclusiones (31-10-2026):**
+- El notebook tardaba porque leía de a una fecha. En paralelo, **el radar completo (316 fechas) se lee en menos de
+  20 s**: no hace falta reducirlo a ~100 pasadas, y así no se arriesga perder eventos. Se usan todas.
+- **Cada tarea histórica cabe en una sola invocación** (estimado: inundaciones ~1 min con hidrología, referencia
+  y mapas; aluviones e incendios ~1 min con 8 temporadas; clima ~10 s), y las tres corren en paralelo: K9 quedaría
+  en un par de minutos. El trabajo en partes queda como respaldo si una tarea real se acerca a 240 s.
+- La primera medición en Vercel tardó 63,7 s por el 429 del token de Sentinel-1, que no estaba compartido: la
+  renovación de tokens (4.7) ahora incluye **Sentinel-1 RTC** (`sentinel1euwestrtc/sentinel1-grd-rtc`) y **JRC**
+  (`ai4edataeuwest/jrcglobalwater`).
+- scipy entra al paquete (filtro de mediana, manchas, distancia al río, estadística del clima): 412 MB.

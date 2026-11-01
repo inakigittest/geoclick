@@ -344,9 +344,12 @@ def test_tokens_close_to_expiry_are_renewed_ahead(monkeypatch):
 
     backend = FakeBackend()
     outcome = tokens.refresh(backend, request=request)
-    assert outcome == {"sentinel2-l2": "renovado", "copernicus-dem": "vigente", "esa-worldcover": "error: RuntimeError"}
-    assert asked == [("sentinel2l2a01", "sentinel2-l2"), ("ai4edataeuwest", "esa-worldcover")]
-    assert [(url.rsplit("/", 1)[-1], token) for url, token, _ in backend.saved_tokens] == [("sentinel2-l2", "sv=sentinel2-l2-nuevo")]
+    assert outcome == {
+        "sentinel2-l2": "renovado", "copernicus-dem": "vigente", "esa-worldcover": "error: RuntimeError",
+        "sentinel1-grd-rtc": "renovado", "jrcglobalwater": "renovado",
+    }
+    assert ("elevationeuwest", "copernicus-dem") not in asked and len(asked) == 4
+    assert {url.rsplit("/", 1)[-1] for url, _, _ in backend.saved_tokens} == {"sentinel2-l2", "sentinel1-grd-rtc", "jrcglobalwater"}
 
 
 def test_the_tokens_endpoint_needs_the_secret(monkeypatch):
