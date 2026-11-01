@@ -44,6 +44,40 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
 
+## Paso 6.0: diseño del reporte (propuesta para revisar)
+
+Maqueta de 4 páginas con datos reales (Pichiquillaipe 81 km², 2019–2026, los diez productos calculados en local):
+portada con resumen, terreno, inundaciones con aluviones e incendios, y precipitaciones. Se armó con ReportLab en
+2,2 s; pesa 2,4 MB por la imagen satelital en PNG (en el generador irá en JPEG a la resolución de impresión, < 1 MB).
+
+**Estilo:** el de la app: tinta `#264653`, acento `#1f7d72`, «Geo**Click!**» con el naranja de la marca, IBM Plex
+Sans (OFL; trae tildes y ñ), cifras clave como en Resultado (etiqueta, valor grande, nota), tablas con líneas finas,
+números con coma decimal y punto de miles, fechas dd-mm-aaaa. Encabezado con la marca y pie con la consulta, el área,
+el período y la página. Mapas con la imagen Sentinel-2 de fondo, el polígono, el norte y una escala de 2 km; leyenda
+bajo cada mapa (rampa con sus extremos, o muestras de color). Las capas con manchas chicas (inundaciones,
+cicatrices, quemas) se engruesan solo para imprimir, como hacía el notebook.
+
+**Índice** (cada sección aparece solo si la consulta tiene sus productos; un producto no disponible se nombra con
+su motivo):
+
+| Sección | Productos | Contenido |
+|---|---|---|
+| Portada y resumen | todos | Marca, título, consulta, área, período, fecha de generación; mapa de ubicación; resumen en viñetas; cifras clave; tabla de productos con fuente, fecha del dato y resolución; aviso «análisis preliminar y descriptivo» |
+| Terreno | DEM, COB | Cifras; mapas de elevación y cobertura con leyendas; tablas de pendiente y cobertura |
+| Imagen y NDVI | IMG, NDVI | Color real y NDVI con su leyenda y fecha; con comparación (CU-05), las dos fechas y el cambio |
+| Inundaciones | INUND | Eventos (fecha, km², altura sobre el río); mapa; agua anómala por pasada (gráfico) e historial por mes |
+| Aluviones e incendios | ALUV, INCEN | Tabla por temporada (cicatrices, manchas, quemado) y total; mapa; detalle de quemas (cobertura más afectada, elevación y pendiente); escenas por temporada |
+| Clima del período | TEMP, PRECIP | Precipitación y temperatura mensuales (gráficos) |
+| Precipitaciones | CLIMA_HIST | Cifras; totales anuales con la normal (gráfico); climatología mensual; períodos de retorno diario y de 3 días; mayores lluvias; tabla anual |
+| Temperatura | CLIMA_HIST | Normal, tendencia, heladas, días ≥ 30 °C, máxima del registro |
+| Limitaciones | según productos | Las del informe (§6.7): nieve húmeda y suelo saturado, loteos y canteras, cosecha forestal, mar y estuarios excluidos, celdas de 10–25 km del reanálisis |
+| Referencias | según productos | Las del reporte del notebook que correspondan |
+| Anexo: archivos | todos | Los archivos descargables de la consulta, con su tamaño |
+
+**Generación (6.1–6.2):** el código vive en `procesamiento/` (`geoclick_proc/reporte.py`) y lee lo que la consulta
+dejó en Storage (`producto.json`, capas PNG, CSV); la API lo pide al worker la primera vez y lo guarda en `reporte`.
+ReportLab suma ~4 MB al worker (hoy 412 de 500 MB); las fuentes, ~0,8 MB.
+
 ## Fuera de este objetivo
 
 - Contraste de quemas con CONAF y «Datos para Resiliencia» (autor: para después).

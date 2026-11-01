@@ -33,10 +33,12 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6, paso 6.0:** diseño del reporte PDF (índice y maqueta) a partir de la celda 25 del notebook y los tres
-  reportes PDF de la carpeta; secciones según los productos de la consulta. Decisiones del autor (01-11-2026): PDF
-  para toda consulta terminada, al pedirlo, guardado 30 días; gráficos con ReportLab; descargas GeoTIFF y CSV por
-  producto; el admin hace de soporte. Pendiente del 5: contraste de quemas con CONAF y «Datos para Resiliencia».
+- **Objetivo 6, paso 6.0 (en revisión del autor):** maqueta del PDF de 4 páginas con datos reales de Pichiquillaipe
+  81 km² e índice propuesto (`06-reporte-admin/objetivo.md`). Insumos en la carpeta temporal de la sesión:
+  `insumo81.py` (calcula y guarda los diez productos en `insumo81/`), `maqueta_reporte.py` (ReportLab; se corre con
+  `uv run --with reportlab==4.4.4`), fuentes IBM Plex Sans en `fuentes/`. Al aprobarse, sigue 6.1 (generador real).
+  Decisiones del autor (01-11-2026): PDF para toda consulta terminada, al pedirlo, guardado 30 días; gráficos con
+  ReportLab; descargas GeoTIFF y CSV por producto; el admin hace de soporte.
 - pg_net corta toda llamada al worker a los 3 s (paso 5.6): lo que hace cada llamada está en el log de Vercel, no en
   `net._http_response`. Línea de tiempo de una consulta: archivos de pgmq (`vt` − visibilidad, `archived_at`).
 - Pruebas en el sitio: `informe_real.py` (secuencial / ráfaga), `sin_espera_real.py`, `shots/paso56.cjs` en la
