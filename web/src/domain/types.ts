@@ -346,6 +346,8 @@ export interface KpiResult {
   /** null when the KPI is measured outside the platform or has no data yet. */
   met: boolean | null
   detail: string
+  /** Measured outside the platform (UptimeRobot, the beta): K2, K5, K6. */
+  external?: true
 }
 
 export interface PlatformStats {

@@ -4,8 +4,8 @@ import type { KpiResult, PlatformStats } from '../domain/types'
 import { useSession } from '../hooks/useSession'
 import { formatCredits, formatInteger } from '../utils/format'
 
-function Verdict({ met }: { met: KpiResult['met'] }) {
-  if (met === null) return <span className="text-muted">Sin medir aquí</span>
+function Verdict({ kpi: { met, external } }: { kpi: KpiResult }) {
+  if (met === null) return <span className="text-muted">{external ? 'Sin medir aquí' : 'Sin datos aún'}</span>
   return met ? (
     <span className="rounded-full bg-pill-positive-bg px-2.5 py-0.5 text-xs font-medium text-pill-positive-ink">Cumple</span>
   ) : (
@@ -84,7 +84,7 @@ export function StatsPage() {
                 <td className="num py-2.5 pr-4 text-right text-ink break-words">{kpi.value}</td>
                 <td className="hidden py-2.5 pr-4 text-muted md:table-cell">{kpi.target}</td>
                 <td className="whitespace-nowrap py-2.5">
-                  <Verdict met={kpi.met} />
+                  <Verdict kpi={kpi} />
                 </td>
               </tr>
             ))}

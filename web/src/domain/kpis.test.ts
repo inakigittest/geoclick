@@ -84,6 +84,8 @@ describe('computeKpis', () => {
   it('leaves measures from outside the platform undecided', () => {
     const results = computeKpis([], [], NOW)
     expect(['K2', 'K5', 'K6'].map((id) => kpi(results, id).met)).toEqual([null, null, null])
+    // Outside the platform (UptimeRobot, the beta), not merely without data yet.
+    expect(results.filter((k) => k.external).map((k) => k.id)).toEqual(['K2', 'K5', 'K6'])
     expect(kpi(results, 'K1')).toMatchObject({ value: '—', met: null })
   })
 })

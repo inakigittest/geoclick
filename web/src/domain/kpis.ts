@@ -95,6 +95,7 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
       target: '≥ 99 % mensual',
       met: null,
       detail: 'Se mide con UptimeRobot sobre /api/health',
+      external: true,
     },
     {
       id: 'K3',
@@ -119,6 +120,7 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
       target: '≤ 2 min y ≤ 4 pasos',
       met: null,
       detail: 'Se mide en la beta (semana 14)',
+      external: true,
     },
     {
       id: 'K6',
@@ -127,6 +129,7 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
       target: 'SUS ≥ 68',
       met: null,
       detail: 'Cuestionario SUS en la beta',
+      external: true,
     },
     {
       id: 'K7',
