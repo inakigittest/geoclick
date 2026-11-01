@@ -34,6 +34,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
+- **Recuperar la contraseña:** programada y probada con datos de ejemplo; espera que Google habilite la contraseña de
+  aplicación en `geoclicktest@gmail.com`. Luego: el autor la pega en Supabase (SMTP), se agregan la URL de vuelta y las
+  plantillas en español (`07-pruebas/correos.md`), se prueba en el sitio y se activa «Confirm email» (CP-01). Revisar
+  entonces el alta con confirmación: hoy, tras confirmar, Ingresar rechaza la cuenta pendiente de pago.
 - **Objetivo 7:** propuesta de pasos 7.0–7.6 en `07-pruebas/objetivo.md` (humo en producción para los CP que faltan,
   CP-08 con el circuito de Open-Meteo, CP-12 carga, seguridad, monitoreo con incidencias de origen «monitoreo», CI y
   cobertura, informe de pruebas). Antes de empezar, el autor responde sus 4 preguntas: forma de la prueba de carga,

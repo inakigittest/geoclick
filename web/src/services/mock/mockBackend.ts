@@ -4,7 +4,7 @@ import { checkBalance, quoteRequest, validateRequest } from '../../domain/effort
 import { computeKpis } from '../../domain/kpis'
 import { CREDIT_PACKAGES, SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
-import { validateSignUp } from '../../domain/signup'
+import { passwordIssue, validateSignUp } from '../../domain/signup'
 import type { CreditMovement, Incident, Member, OrganizationView, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId, TriagedIncident } from '../../domain/types'
 import { calculateAreaKm2, squareAround, toGeoJsonPolygon } from '../../utils/area'
 import {
@@ -269,6 +269,8 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   const accounts = new Map<string, Account>()
 
   const outbox: SentEmail[] = []
+  // The account whose reset link was "sent" (the sample data has no e-mail to follow).
+  let resetFor: Account | null = null
   const queryOwners = new Map<string, string>()
   const processing = createMockProcessing({ timing })
   const organizations = new Map<string, Organization>([[MAULLIN.id, { ...MAULLIN, ledger: createLedger(MAULLIN_POOL) }]])
@@ -411,6 +413,33 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     async getProfile() {
       await wait()
       return profileOf(requireSession())
+    },
+
+    async requestPasswordReset(email) {
+      await wait()
+      const account = accounts.get(email.trim().toLowerCase())
+      // As with Supabase: the same answer for an unknown address; only a real account gets the e-mail.
+      if (!account) return
+      resetFor = account
+      outbox.push({ to: account.profile.email, subject: 'Elige una contraseña nueva para GeoClick!', sentAt: new Date().toISOString() })
+    },
+
+    async hasRecoverySession() {
+      await wait()
+      // The sample data has no real link: asking for one (or being signed in) opens the page.
+      return resetFor !== null || session !== null
+    },
+
+    async updatePassword(password) {
+      await wait()
+      const issue = passwordIssue(password)
+      if (issue) throw new RequestRejectedError(issue)
+      const account = resetFor ?? session
+      if (!account) throw new AuthError('sin_sesion')
+      if (account.password === password) throw new RequestRejectedError('La contraseña nueva tiene que ser distinta de la anterior.')
+      account.password = password
+      resetFor = null
+      openSession(null)
     },
 
     async setUserType(userType) {

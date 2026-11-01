@@ -4,7 +4,7 @@ import { computeKpis } from '../../domain/kpis'
 import { SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
 import { productTableFile } from '../../domain/tables'
-import { validateSignUp } from '../../domain/signup'
+import { passwordIssue, validateSignUp } from '../../domain/signup'
 import type {
   AccountType,
   CatalogProduct,
@@ -380,6 +380,32 @@ export function createBackendOn(supabase: Client): Backend {
     async setUserType(userType) {
       check(await supabase.rpc('cambiar_tipo_usuario', { p_tipo: userType }))
       return toProfile(await requireProfile())
+    },
+
+    async requestPasswordReset(email) {
+      // The link comes back to /restablecer-clave, which must be in Supabase's allowed redirect URLs.
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: `${window.location.origin}/restablecer-clave`,
+      })
+      if (error?.code === 'over_email_send_rate_limit') throw new RequestRejectedError('Ya te enviamos un enlace hace poco. Espera un minuto y vuelve a intentarlo.')
+      // Any other answer looks the same: whether the address has an account is not revealed.
+    },
+
+    async hasRecoverySession() {
+      // supabase-js reads the link's tokens from the URL when it starts; getSession waits for that.
+      const { data } = await supabase.auth.getSession()
+      return data.session !== null
+    },
+
+    async updatePassword(password) {
+      const issue = passwordIssue(password)
+      if (issue) throw new RequestRejectedError(issue)
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error?.code === 'same_password') throw new RequestRejectedError('La contraseña nueva tiene que ser distinta de la anterior.')
+      if (error?.code === 'weak_password') throw new RequestRejectedError('Esa contraseña es muy débil; prueba con otra.')
+      if (error) throw new AuthError('sin_sesion')
+      // Signed in again with the new password, like any other time.
+      await supabase.auth.signOut()
     },
   }
 

@@ -60,6 +60,20 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 - Monitoreo: se le explicó la diferencia entre UptimeRobot y el vigilante propio, y otras opciones; esperando su
   elección.
 
+## Recuperar la contraseña (pedido del autor, 01-11-2026)
+
+- **Correo por Gmail (SMTP)**, decisión del autor: cuenta `geoclicktest@gmail.com`. Google todavía no le ofrece la
+  contraseña de aplicación (cuenta recién creada); el SMTP queda pendiente de eso. Pasos y textos en `correos.md`.
+- **Programado y probado con datos de ejemplo:** «¿Olvidaste tu contraseña?» en Ingresar → `/recuperar-clave` (pide el
+  correo; la misma respuesta exista o no la cuenta) → el enlace del correo abre `/restablecer-clave` (contraseña nueva y
+  repetida, 8 caracteres como mínimo; si el enlace venció o ya se usó, lo dice y ofrece otro) → Ingresar con «Guardamos tu
+  contraseña nueva». En el backend real: `resetPasswordForEmail` con vuelta a `/restablecer-clave`, `getSession` (supabase-js
+  lee el enlace al arrancar) y `updateUser`, y luego se cierra la sesión. En el mock, la página muestra el enlace del correo.
+- **Falta** (cuando el autor tenga la clave): pegarla en Supabase, agregar `/restablecer-clave` a las URL de vuelta, pegar
+  las plantillas en español y probar con una cuenta de prueba en el sitio. Después, activar «Confirm email» (CP-01).
+- Pruebas: web 145 unitarias (1 nueva) e interfaz (el recorrido completo, el enlace vencido y las dos páginas en la
+  revisión de accesibilidad).
+
 ## Preguntas para el autor
 
 1. **CP-12:** ¿la prueba literal (20 consultas a la vez, en 3 tandas) o la del informe con k6 (20 usuarios virtuales

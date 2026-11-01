@@ -42,3 +42,8 @@ export function validateSignUp(input: SignUpInput): SignUpIssue[] {
   }
   return issues
 }
+
+/** The sign-up rule, also for a new password chosen after a reset; null when it passes. */
+export function passwordIssue(password: string): string | null {
+  return password.length < MIN_PASSWORD_LENGTH ? `La contraseña necesita al menos ${MIN_PASSWORD_LENGTH} caracteres.` : null
+}

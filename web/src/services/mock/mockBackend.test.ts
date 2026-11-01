@@ -58,6 +58,25 @@ describe('sign in (CU-02)', () => {
   })
 })
 
+describe('forgotten password', () => {
+  it('sends a link to a real account, says the same for an unknown one, and the new password replaces the old', async () => {
+    const backend = server()
+    await backend.auth.requestPasswordReset('nadie@example.cl')
+    expect(await backend.auth.hasRecoverySession()).toBe(false)
+    await backend.auth.requestPasswordReset(' Usuario@example.cl ')
+    expect(backend.mail!.sent().at(-1)).toMatchObject({ to: 'usuario@example.cl', subject: 'Elige una contraseña nueva para GeoClick!' })
+    expect(await backend.auth.hasRecoverySession()).toBe(true)
+
+    await expect(backend.auth.updatePassword('corta')).rejects.toEqual(new RequestRejectedError('La contraseña necesita al menos 8 caracteres.'))
+    await expect(backend.auth.updatePassword(SAMPLE_PASSWORD)).rejects.toBeInstanceOf(RequestRejectedError)
+    await backend.auth.updatePassword('unaclavenueva')
+    // The link is used once and no session stays open.
+    expect(await backend.auth.hasRecoverySession()).toBe(false)
+    await expect(backend.auth.signIn('usuario@example.cl', SAMPLE_PASSWORD)).rejects.toEqual(new AuthError('credenciales_invalidas'))
+    expect((await backend.auth.signIn('usuario@example.cl', 'unaclavenueva')).email).toBe('usuario@example.cl')
+  })
+})
+
 describe('sign up (CU-01, CU-13, CU-14)', () => {
   it('CP-01: the account is created with package x, 100 credits, a welcome e-mail and a session', async () => {
     const backend = server()

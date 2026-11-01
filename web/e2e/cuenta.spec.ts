@@ -81,3 +81,33 @@ test('signing out closes the session', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Crear cuenta' })).toBeVisible()
 })
+
+test('a forgotten password: the link, a new password, and in with it', async ({ page }) => {
+  await page.goto('/ingresar')
+  await page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).click()
+  await expect(page.getByRole('heading', { name: 'Recuperar contraseña', level: 1 })).toBeVisible()
+  await page.getByLabel('Correo').fill('usuario@example.cl')
+  await page.getByRole('button', { name: 'Enviar enlace' }).click()
+  await expect(page.getByRole('status')).toContainText('te llegará un correo con el enlace')
+
+  await page.getByRole('link', { name: 'Abrir el enlace del correo (datos de ejemplo)' }).click()
+  await page.getByLabel('Contraseña nueva').fill('unaclavenueva')
+  await page.getByLabel('Repite la contraseña').fill('otraclavedistinta')
+  await page.getByRole('button', { name: 'Guardar contraseña' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Las dos contraseñas no coinciden.')
+  await page.getByLabel('Repite la contraseña').fill('unaclavenueva')
+  await page.getByRole('button', { name: 'Guardar contraseña' }).click()
+
+  await expect(page).toHaveURL(/\/ingresar\?clave=actualizada$/)
+  await expect(page.getByRole('status')).toHaveText('Guardamos tu contraseña nueva. Ingresa con ella.')
+  await page.getByLabel('Correo').fill('usuario@example.cl')
+  await page.getByLabel('Contraseña').fill('unaclavenueva')
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
+  await expect(page).toHaveURL(/\/consultar$/)
+})
+
+test('a used or expired reset link says so and offers a new one', async ({ page }) => {
+  await page.goto('/restablecer-clave')
+  await expect(page.getByRole('alert')).toContainText('Este enlace venció o ya se usó')
+  await expect(page.getByRole('link', { name: 'Pide un enlace nuevo' })).toBeVisible()
+})

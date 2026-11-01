@@ -23,6 +23,8 @@ export function SignInPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const destination = safeReturn(params.get('volver'))
+  // Back from choosing a new password (ResetPasswordPage).
+  const passwordChanged = params.get('clave') === 'actualizada'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -61,6 +63,12 @@ export function SignInPage() {
         </p>
       </div>
 
+      {passwordChanged && (
+        <p role="status" className="rounded-md bg-pill-positive-bg px-3 py-2 text-sm text-pill-positive-ink">
+          Guardamos tu contraseña nueva. Ingresa con ella.
+        </p>
+      )}
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <Field label="Correo" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <Field
@@ -79,6 +87,9 @@ export function SignInPage() {
         <Button type="submit" size="lg" disabled={submitting || !email || !password}>
           {submitting ? 'Ingresando…' : 'Ingresar'}
         </Button>
+        <Link to="/recuperar-clave" className="self-start text-sm text-ink underline decoration-control underline-offset-4 hover:decoration-ink">
+          ¿Olvidaste tu contraseña?
+        </Link>
       </form>
 
       {backend.samples && (

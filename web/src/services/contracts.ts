@@ -63,6 +63,12 @@ export interface AuthApi {
   getProfile(): Promise<Profile>
   /** Normal (25 km²) or advanced (81 km², double price over 25 km²); CU-12, offered by CP-04. */
   setUserType(userType: UserType): Promise<Profile>
+  /** Sends a link to choose a new password; the same answer whether the address has an account or not. */
+  requestPasswordReset(email: string): Promise<void>
+  /** Whether the page was opened from a valid reset link (or, with sample data, after asking for one). */
+  hasRecoverySession(): Promise<boolean>
+  /** The new password of the account the reset link opened; the session is then closed. */
+  updatePassword(password: string): Promise<void>
 }
 
 export interface NewQuery {

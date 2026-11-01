@@ -11,6 +11,8 @@ import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PaymentReturnPage } from './pages/PaymentReturnPage'
 import { PoliciesPage } from './pages/PoliciesPage'
+import { RecoverPasswordPage } from './pages/RecoverPasswordPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SignInPage } from './pages/SignInPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { SimulatedGatewayPage } from './pages/SimulatedGatewayPage'
@@ -58,6 +60,8 @@ function App() {
               <Route path="faq" element={<FaqPage />} />
               <Route path="ingresar" element={<SignInPage />} />
               <Route path="crear-cuenta" element={<SignUpPage />} />
+              <Route path="recuperar-clave" element={<RecoverPasswordPage />} />
+              <Route path="restablecer-clave" element={<ResetPasswordPage />} />
               <Route path="pago/retorno" element={<PaymentReturnPage />} />
               <Route path="explorer" element={<Navigate to="/consultar" replace />} />
               <Route path="results" element={<Navigate to="/consultas/vista-previa" replace />} />
