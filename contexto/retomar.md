@@ -1,7 +1,8 @@
 # Para retomar
 
-Última sesión: 31-10-2026. Objetivos 1 a 4 terminados: una consulta rápida (Terreno, Imágenes, Clima del
-período) se crea en el sitio, se procesa sola y muestra sus capas reales. K1 cumple (12 consultas de 25 km² entre 6 y 11,5 s).
+Última sesión: 01-11-2026. Objetivos 1 a 5 terminados: cualquier consulta, incluido el Informe completo con el
+análisis histórico, se crea en el sitio, se procesa sola y muestra sus capas y cifras reales. K1 cumple (12 consultas
+de 25 km² entre 6 y 11,5 s); K9 y CP-14 también (Informe de 81 km² 2019–2026 en 31–112 s, ninguna invocación sobre 300 s).
 Sitio publicado en https://geoclick-three.vercel.app (app + API con Vercel Services), en `origin/main`, contra el
 proyecto de Supabase `rnaoiwxdrccsqdhhplqb` (Postgres 17.6, PostGIS 3.3.7). La cuenta de administrador del
 autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/objetivo.md`.
@@ -16,12 +17,13 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
-| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 a 5.5 ✅ (Eventos en 45 s, clima histórico con caché por celda); sigue 5.6 |
+| **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
+| **Objetivo 6: reporte PDF, panel admin, incidencias** | Pendiente: proponer pasos al autor |
 
-Pruebas al cierre: 102 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 68 de
+Pruebas al cierre: 103 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 25. Procesamiento: 103 pruebas, 81 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 27. Procesamiento: 103 pruebas, 81 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -31,11 +33,15 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 5, paso 5.6:** en el sitio, el Informe completo (las seis tareas) de 81 km² 2019–2026: medir **K9**
-  (P95 ≤ 10 min) y **CP-14** (ninguna invocación sobre 300 s), varias consultas; capturas de Resultado completo.
-  Consultas de prueba: `eventos_real.py`, `clima_real.py` y `shots/paso54.cjs`, `shots/paso55.cjs` en la carpeta
-  temporal de la sesión.
-- La base guarda la caché de clima por celda (`privado.clima_celda`): no es dato de prueba, se deja.
+- **Objetivo 6** (`../CONTEXTO_PROTOTIPO_GEOCLICK.md`, T13): reporte PDF (secciones del notebook; los productos ya
+  traen las cifras del reporte: `years`, `months`, `largest` del clima histórico, `burns` y `composites` de las
+  temporadas, el escaneo de radar en CSV), panel de administración e incidencias. Empezar proponiendo los pasos al
+  autor, como en los objetivos anteriores. Pendiente del 5: contraste de quemas con CONAF y «Datos para Resiliencia».
+- pg_net corta toda llamada al worker a los 3 s (paso 5.6): lo que hace cada llamada está en el log de Vercel, no en
+  `net._http_response`. Línea de tiempo de una consulta: archivos de pgmq (`vt` − visibilidad, `archived_at`).
+- Pruebas en el sitio: `informe_real.py` (secuencial / ráfaga), `sin_espera_real.py`, `shots/paso56.cjs` en la
+  carpeta temporal de la sesión. Las cuentas nuevas se activan con el paquete x antes de comprar otro.
+- La base guarda la caché de clima por celda (`privado.clima_celda`, 12 celdas): no es dato de prueba, se deja.
 - Limpieza tras pruebas reales: borrar primero las cuentas (arrastran sus consultas) y después `resultado` y
   los mensajes; al revés, la regla de `consulta_producto` impide borrar resultados en uso.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas

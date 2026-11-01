@@ -39,7 +39,39 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | 5.3 ✅ | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 ✅ | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²); San José de Maipo, hallazgo (versión anterior del notebook) |
 | 5.5 ✅ | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
-| 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+| 5.6 ✅ | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.6: K9 y CP-14 en el sitio
+
+- **Informe completo** (las seis tareas), 81 km² (cuadrados de 80,1 a 80,3 km²), 2019-01-01 a 2026-10-15, 159
+  créditos cada uno:
+
+  | Prueba | Consultas | Tiempo de respuesta (`tiempo_resp_ms`) |
+  |---|---|---|
+  | De a una | Pichiquillaipe, San José de Maipo, Concepción, Temuco, La Serena, Valdivia | 44,8 / 31,5 / 36,7 / 43,6 / 41,6 / 58,2 s; todas completas |
+  | Tres a la vez (antes de corregir pg_net) | Rancagua, Chillán, Osorno | 91,5 / 53,2 / 89,6 s |
+  | Tres a la vez (corregido) | Los Ángeles, Puerto Montt, Curicó | 111,6 / 98,3 / 57,3 s; todas completas |
+
+  **K9 cumple** (P95 ≤ 10 min: la más lenta, 112 s). **CP-14 cumple**: invocación más larga 57,9 s de a una
+  (temporadas en Valdivia; por tarea, radar 44 s, temporadas 58, imagen 15, terreno 9, clima histórico 6, clima 5)
+  y ~111 s con tres a la vez; ninguna con error ni reintento.
+- Chillán quedó parcial: INUND no disponible por no tener ríos mapeados (regla del notebook), con devolución de
+  43 créditos; ALUV e INCEN, listos.
+- **Hallazgo: pg_net retenía la cola.** pg_net envía por lotes y espera el lote entero: en la primera ráfaga las
+  tareas de dos consultas partieron 53 s tarde, detrás de la tarea de temporadas de la tercera (y también los
+  barridos de pg_cron). Una consulta rápida creada mientras corre una histórica habría esperado lo mismo (K1).
+  **Corrección** (migraciones `…002500` y `…002600`): toda llamada al worker corta a los 3 s; en Vercel la
+  función sigue y guarda su resultado. Comprobado: una consulta Eventos completa en 39,9 s con la llamada cortada
+  a los 3 s y cada tarea tomada una sola vez, y una consulta de Terreno lanzada 2 s después en 6,4 s. En la segunda
+  ráfaga todas las tareas partieron en los primeros 10 s.
+- Con tres a la vez, radar y temporadas duran 2–3 veces más (96–111 s): Fluid compute corre varias invocaciones en la
+  misma instancia de 1 vCPU. Queda para la prueba de carga (objetivo 7, CP-12).
+- El worker escribe en su log lo que hizo cada llamada, con sus fases (`main.logged`), porque `net._http_response`
+  ya no lo trae. La línea de tiempo también sale de los archivos de pgmq (inicio = `vt` − visibilidad, fin =
+  `archived_at`).
+- Capturas del Resultado completo (las 8 capas cargan; secciones de terreno, clima, inundaciones y temporadas) a
+  1440/768/390 revisadas.
+- Pruebas: 103 de base (1 nueva, 1 del 4.5 actualizada).
 
 ## Paso 5.5: clima histórico
 
