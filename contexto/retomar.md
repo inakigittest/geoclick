@@ -16,7 +16,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
-| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 ✅ (cada tarea cabe en una invocación); sigue 5.1 |
+| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 y 5.1 ✅ (hidrología idéntica a pysheds); sigue 5.2 |
 
 Pruebas al cierre: 96 de base (`npm run db:test` en la raíz), 140 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -31,10 +31,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 5, paso 5.1:** base hidrológica propia (numpy + scipy, sin pysheds) en `procesamiento/geoclick_proc/`:
-  agua JRC, mar (`separar_mar`), ríos, relleno de depresiones, D8, acumulación, área aportante, HAND, pendiente
-  aguas arriba, quebradas, dominio de aluvión y zona inundable. Validar con la tabla de terreno de los reportes
-  (agua registrada, ríos, mar, largo de quebradas). Agregar scipy al paquete (412 MB en Linux).
+- **Objetivo 5, paso 5.2:** la cola histórica. Endpoint `/worker/historica` (una tarea por invocación, hasta
+  ~240 s), activado por pg_net al encolar una tarea histórica y por un barrido de pg_cron, igual que la rápida
+  (`privado.encolar_consulta` ya encola en `consultas_historicas` sin llamar a nadie). Para comparar contra
+  pysheds: `python -m uv run --with pysheds==0.5 python <script>` (no entra al proyecto).
 - Limpieza tras pruebas reales: borrar primero las cuentas (arrastran sus consultas) y después `resultado` y
   los mensajes; al revés, la regla de `consulta_producto` impide borrar resultados en uso.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas

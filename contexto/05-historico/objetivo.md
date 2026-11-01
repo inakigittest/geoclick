@@ -34,12 +34,36 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
 | 5.0 ✅ | Medir: costo de una fecha de radar, de una temporada óptica y de la hidrología, en local y en Vercel; tamaño del paquete con scipy en Linux | Tamaño de las partes (y la reducción del radar) decidido con números |
-| 5.1 | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
+| 5.1 ✅ | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
 | 5.2 | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
 | 5.3 | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.1: la base hidrológica
+
+- `geoclick_proc/hidrologia.py`: la cadena de pysheds 0.5 en numpy y scipy, **con sus mismas reglas**, leídas de
+  su código: relleno de depresiones por *priority-flood* desde el borde; resolución de planos de Barnes (2015)
+  como la hace pysheds (solo celdas interiores pueden ser plano; **el borde de la grilla cuenta como drenaje**,
+  por eso el mar plano que toca el borde drena hacia él; bordes bajos y altos y gradientes por niveles; ε = 1e-5);
+  D8 por pendiente en metros con su orden de desempate (N, NE, E, SE, S, SW, W, NW); acumulación; pendiente media
+  aguas arriba; HAND sobre el DEM ya inflado y **sin el borde** (`_pop_rim`: el borde ni drena ni deja pasar).
+- `geoclick_proc/base_hidrologica.py`: la celda 4 del notebook: mar (`separar_mar`), ríos (`mascara_rio`, con
+  respaldo de 20 píxeles), área aportante, HAND (sin ríos, sobre los cauces mayores; con ríos, los vacíos con la
+  celda de río más cercana), distancia al río, quebradas (0,1 a 50 km²), zona inundable (≤ 3 km del río) y dominio
+  de aluvión (quebradas + 150 m, pendiente aguas arriba ≥ 8°). DEM, cobertura y JRC se leen a la vez.
+- **Validación:** pysheds se instaló solo para comparar (`uv run --with pysheds==0.5`, fuera del proyecto). En
+  Pichiquillaipe 25 y 81 km² y San José de Maipo: **100 % de las celdas con la misma área aportante**, las mismas
+  quebradas, la misma pendiente aguas arriba y HAND idéntico (mismas celdas con dato: 24,9 %, 21,3 % y 81,8 %).
+  La primera versión (planos sin salida sin resolver) daba 12,5 km de quebradas en vez de 49,16 en la costa:
+  la regla del borde era la diferencia.
+- **Tabla de terreno de los reportes, exacta:** agua registrada, ríos, mar, largo de quebradas y zona urbana
+  (por ejemplo, San José de Maipo: 1,47 km², 0,976 km², 0, 458,06 km y 1,57 km²).
+- Tiempo de la hidrología: 0,7 s (25 km²), 2,3 s (81 km²), 4,5 s (264 km²). scipy entró al paquete; Vercel lo
+  desplegó sin problemas (`/worker/health` → `procesamiento: ok`).
+- Pruebas: 6 unitarias (relleno, valle, plano con salida en el borde, HAND sin el borde, hidrología, mar y
+  laguna) y 3 de referencia con datos reales; `procesamiento/` suma 69 (57 locales, 12 con red).
 
 ## Paso 5.0: lo que cuesta, medido
 
