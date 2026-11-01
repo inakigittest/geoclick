@@ -21,6 +21,7 @@ informe sigue en `../CONTEXTO_PROTOTIPO_GEOCLICK.md`; aquí va lo que se decide 
 | `04-procesamiento/objetivo.md` | Paquete de procesamiento y worker de consulta rápida (objetivo 4) |
 | `05-historico/objetivo.md` | Análisis histórico en el plan Hobby (objetivo 5) |
 | `06-reporte-admin/objetivo.md` | Reporte PDF, descargas, soporte y panel de administración (objetivo 6) |
+| `07-pruebas/objetivo.md` | Pruebas CP-01 a CP-16, carga, seguridad y monitoreo (objetivo 7) |
 
 Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuentra Claude Code.
 
@@ -34,6 +35,6 @@ Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuent
 | 4 | Paquete `procesamiento/` extraído del notebook + worker de consulta rápida | T09–T11 | ✅ Terminado (4.0–4.7); K1 cumple (máx. 11,5 s a 25 km²) |
 | 5 | Worker de análisis histórico (INUND, ALUV/INCEN, CLIMA_HIST) | T09, T12 | ✅ Terminado (5.0–5.6); K9 y CP-14 cumplen (Informe 81 km² 2019–2026 en 31–112 s) |
 | 6 | Reporte PDF, descargas, soporte y panel admin | T13 | ✅ Terminado (6.0–6.6): PDF al pedirlo, GeoTIFF/CSV, incidencias, KPI reales, archivos 24 h |
-| 7 | Pruebas CP-01 a CP-16, carga, seguridad y monitoreo | T14, T15 | Pendiente |
+| 7 | Pruebas CP-01 a CP-16, carga, seguridad y monitoreo | T14, T15 | Propuesta (`07-pruebas/objetivo.md`), por confirmar |
 
 El orden de 2 a 7 es una propuesta; se confirma al cerrar cada objetivo.
