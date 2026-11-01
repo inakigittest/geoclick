@@ -4,7 +4,7 @@ Tarea del informe: **T13** (reportes PDF y panel de administración). Fuente: `C
 incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (reporte y archivos), §9 (K3, K4, K7) y
 §10 (CP-10, CP-11).
 
-**Estado: 6.0 a 6.2 terminados (01-11-2026); sigue 6.3.**
+**Estado: 6.0 a 6.3 terminados (01-11-2026); sigue 6.4.**
 
 ## Decisiones (01-11-2026, autor)
 
@@ -36,13 +36,29 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 | 6.0 ✅ | Diseño del reporte: secciones del notebook (resumen, terreno, inundaciones, aluviones e incendios, precipitaciones, temperatura, limitaciones, referencias, archivos) según los productos de la consulta; dónde y cuándo se genera; tamaño y tiempo | Índice y maqueta acordados con el autor |
 | 6.1 ✅ | Generador del PDF en `procesamiento/` con ReportLab e IBM Plex Sans (tildes y ñ), desde lo guardado en Storage; mapas sobre la imagen Sentinel-2 y gráficos | PDF de Pichiquillaipe 81 km² con las secciones y cifras de su reporte |
 | 6.2 ✅ | Entrega: la API lo genera la primera vez que se pide, lo guarda en `reporte` (30 días) y lo firma; el botón solo se ofrece con la consulta terminada | **CP-10**: el PDF trae área, productos, fuentes y fechas; capturas |
-| 6.3 | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
+| 6.3 ✅ | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
 | 6.4 | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
 | 6.5 | Estadísticas con datos reales: K1, K3, K4, K9 desde `consulta` y `consulta_producto`; estado de proveedores | Panel con cifras reales; **CP-11** (un no admin no modifica el catálogo) |
 | 6.6 | Vencimiento a 30 días de `resultado` y `reporte`: limpieza programada sin romper las consultas que los usan (pendiente del 4.7) | Prueba de base y una corrida en el sitio |
 
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
+
+## Paso 6.3: descargas de GeoTIFF y CSV
+
+- **API:** `deliveries` firma, en la misma solicitud que las capas, los archivos de cada producto (`files` de su
+  `producto.json`) y los entrega como `files: [{name, url}]`; cada URL lleva `download=<nombre>`, así Storage lo
+  entrega como adjunto con su nombre. `Database.sign` recibe ahora un mapa ruta → nombre (el PDF del 6.2 también).
+- **Frontend:** `ProductResult.files`; bajo cada producto entregado, «Archivos:» con un enlace por archivo (junto a
+  «Tabla CSV», que se sigue armando en el navegador desde las cifras).
+- **GeoTIFF de temporadas:** las bandas de `cicatrices.tif` y `quemas.tif` llevan el nombre de su intervalo
+  («2019–2020»…), que QGIS muestra (`salidas.geotiff(descriptions=…)`).
+- **En el sitio:** Informe completo de 24,9 km² sobre Pichiquillaipe (43 s): los **13 archivos** bajan como adjuntos con
+  su nombre y abren con GDAL/rasterio (lo mismo que usa QGIS): GeoTIFF en EPSG:32718 (UTM 18S) con su nodata
+  (elevación y pendiente float32 a 30 m remuestreados a 20; cobertura, inundaciones y temporadas uint8; color real 3
+  bandas a 10 m; NDVI −1 a 1; temporadas con 7 bandas) y CSV legibles (clima histórico 16.724 días; escaneo de radar 316
+  pasadas). Desde la página, `elevacion.tif` bajó con su nombre. Capturas a 1440/768/390 revisadas.
+- Pruebas: API 78 (firma con nombres, archivos en el producto), procesamiento 90 locales (bandas con nombre).
 
 ## Paso 6.2: la entrega del PDF
 

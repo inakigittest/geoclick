@@ -18,7 +18,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
-| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.2 ✅ (PDF en el sitio: 4,3 s la primera vez, 0,6 s después); sigue 6.3 (descargas) |
+| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.3 ✅ (PDF y descargas de GeoTIFF y CSV en el sitio); sigue 6.4 (soporte) |
 
 Pruebas al cierre: 105 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 78 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -33,9 +33,11 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6, paso 6.3:** descargas de GeoTIFF y CSV por producto (decisión del autor; sin ZIP). Los archivos ya
-  están en Storage (`files` de cada `producto.json`): la API los firma junto con las capas (como `download=`, igual que
-  el PDF) y Resultado los lista por producto. Abrir un GeoTIFF en QGIS para verificar.
+- **Objetivo 6, paso 6.4:** soporte. El admin hace de soporte (decisión del autor): una pantalla junto a Catálogo y
+  Estadísticas con todas las incidencias (RLS ya deja al admin leerlas y actualizarlas: política «soporte gestiona»),
+  para clasificar P1–P4, responder (`respondida_en`) y marcar resuelta; la persona ya ve la respuesta y confirma el
+  cierre (`confirmar_cierre_incidencia`). K7: primera respuesta ≤ 24 h hábiles. Ver `web/src/pages/SupportPage.tsx`,
+  `mockSupport.ts` y las políticas de `incidencia` (`…000500_rls_politicas.sql`).
 - Reporte PDF (6.2): `POST /api/consultas/{id}/reporte` → worker `/worker/reporte` → `reportes/<consulta>.pdf` y
   `reporte` (30 días). La limpieza de pruebas (`limpiar_todo.py`) ya borra esos PDF.
 - pg_net corta toda llamada al worker a los 3 s (paso 5.6): lo que hace cada llamada está en el log de Vercel, no en
