@@ -8,9 +8,18 @@ Anonymous clients get about ten tokens a minute; past that the token API answers
 import logging
 from typing import Protocol
 
-from planetary_computer.sas import TOKEN_CACHE, SASToken
+from planetary_computer.sas import TOKEN_CACHE, SASToken, get_token
 
 log = logging.getLogger(__name__)
+
+# The containers the fast queue reads: Sentinel-2 L2A, Copernicus DEM, ESA WorldCover.
+CONTENEDORES = (
+    ("sentinel2l2a01", "sentinel2-l2"),
+    ("elevationeuwest", "copernicus-dem"),
+    ("ai4edataeuwest", "esa-worldcover"),
+)
+# Renewed ahead when less than this is left, so no task has to ask for one (and meet a 429).
+RENOVAR_ANTES_S = 20 * 60
 
 
 class TokenStore(Protocol):
@@ -41,3 +50,26 @@ def save_new(store: TokenStore, before: dict[str, str]) -> None:
             store.save_token(url, token.token, token.expiry.isoformat())
         except Exception as error:  # noqa: BLE001 - the next instance will ask for its own
             log.warning("no se pudo guardar el token de %s: %s", url, error)
+
+
+def refresh(store: TokenStore, request=get_token) -> dict[str, str]:
+    """Renews, outside any query, the shared tokens that expire within 20 minutes (pg_cron calls this
+    every 10). A 429 here makes only this call wait. Returns what happened per container."""
+    before = load(store)
+    outcome: dict[str, str] = {}
+    for account, container in CONTENEDORES:
+        url = next((u for u in TOKEN_CACHE if u.endswith(f"/{account}/{container}")), None)
+        token = TOKEN_CACHE.get(url) if url else None
+        if token is not None and token.ttl() > RENOVAR_ANTES_S:
+            outcome[container] = "vigente"
+            continue
+        if url:
+            # get_token reuses any cached token with a minute left: drop it to get a fresh one.
+            TOKEN_CACHE.pop(url, None)
+        try:
+            request(account, container)
+            outcome[container] = "renovado"
+        except Exception as error:  # noqa: BLE001 - reported; the next run tries again
+            outcome[container] = f"error: {type(error).__name__}"
+    save_new(store, before)
+    return outcome

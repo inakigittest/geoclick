@@ -50,16 +50,32 @@ def health() -> dict:
     }
 
 
+def check_secret(settings: Settings, given: str | None) -> None:
+    if not settings.configured or not settings.worker_secret:
+        raise HTTPException(503, "El worker no está configurado.")
+    if not given or not secrets.compare_digest(given, settings.worker_secret):
+        raise HTTPException(401, "Secreto inválido.")
+
+
 @app.post("/worker/rapida")
 def fast_queue(x_worker_secret: str | None = Header(default=None)) -> dict:
     settings = get_settings()
-    if not settings.configured or not settings.worker_secret:
-        raise HTTPException(503, "El worker no está configurado.")
-    if not x_worker_secret or not secrets.compare_digest(x_worker_secret, settings.worker_secret):
-        raise HTTPException(401, "Secreto inválido.")
+    check_secret(settings, x_worker_secret)
     from geoclick_proc.supabase import Supabase, SupabaseBackend
     from geoclick_proc.worker import drain
 
     with httpx.Client() as client:
         summary = drain(SupabaseBackend(Supabase(settings, client)), PRESUPUESTO_S)
     return {"tareas": summary.tareas}
+
+
+@app.post("/worker/tokens")
+def renew_tokens(x_worker_secret: str | None = Header(default=None)) -> dict:
+    """Planetary Computer tokens renewed ahead of expiry (pg_cron, every 10 minutes; step 4.7)."""
+    settings = get_settings()
+    check_secret(settings, x_worker_secret)
+    from geoclick_proc import tokens
+    from geoclick_proc.supabase import Supabase, SupabaseBackend
+
+    with httpx.Client() as client:
+        return {"tokens": tokens.refresh(SupabaseBackend(Supabase(settings, client)))}

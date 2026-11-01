@@ -679,6 +679,17 @@ describe('shared Planetary Computer tokens (step 4.7)', () => {
     expect((await tokens()).find((row) => row.url === url)?.token).toBe('sv=segundo')
   })
 
+  it('every 10 minutes the worker is asked to renew them, with the secret', async () => {
+    const { rows: jobs } = await db.query<{ schedule: string; command: string }>(`select schedule, command from cron.job where jobname = 'geoclick-renovar-tokens-sas'`)
+    expect(jobs).toEqual([{ schedule: '*/10 * * * *', command: "select privado.llamar_worker('tokens')" }])
+    const { rows } = await db.query<{ id: number }>(`select privado.llamar_worker('tokens') as id`)
+    const { rows: call } = await db.query<{ url: string; headers: Record<string, string> }>('select url, headers from net.http_request_queue where id = $1', [rows[0].id])
+    // Vault holds .../worker/rapida (configured in step 4.5's tests); the renewal goes next to it.
+    expect(call[0].url).toBe('https://geoclick.example/worker/tokens')
+    expect(call[0].headers['X-Worker-Secret']).toBeDefined()
+    expect(await rejection(() => db.query(`select privado.llamar_worker('otra')`))).toMatchObject({ code: 'ruta_desconocida' })
+  })
+
   it('only the service role reads or writes them', async () => {
     const id = await activePerson()
     expect(await errorOf(() => as(id, 'select * from tokens_sas()'))).toMatch(/permission denied/)

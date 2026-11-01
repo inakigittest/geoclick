@@ -318,3 +318,40 @@ def test_without_the_shared_store_the_task_still_runs(monkeypatch):
 
     backend.tokens = broken
     assert [t["resultado"] for t in drain(backend, 240).tareas] == ["listo"]
+
+
+def test_tokens_close_to_expiry_are_renewed_ahead(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from planetary_computer.sas import SASToken
+
+    from geoclick_proc import tokens
+
+    base = "https://planetarycomputer.microsoft.com/api/sas/v1/token"
+    now = datetime.now(timezone.utc)
+    cache = {
+        f"{base}/sentinel2l2a01/sentinel2-l2": SASToken(token="sv=s2", expiry=now + timedelta(minutes=10)),
+        f"{base}/elevationeuwest/copernicus-dem": SASToken(token="sv=dem", expiry=now + timedelta(minutes=40)),
+    }
+    monkeypatch.setattr(tokens, "TOKEN_CACHE", cache)
+    asked: list[tuple[str, str]] = []
+
+    def request(account, container):
+        asked.append((account, container))
+        if container == "esa-worldcover":
+            raise RuntimeError("429")
+        cache[f"{base}/{account}/{container}"] = SASToken(token=f"sv={container}-nuevo", expiry=now + timedelta(minutes=45))
+
+    backend = FakeBackend()
+    outcome = tokens.refresh(backend, request=request)
+    assert outcome == {"sentinel2-l2": "renovado", "copernicus-dem": "vigente", "esa-worldcover": "error: RuntimeError"}
+    assert asked == [("sentinel2l2a01", "sentinel2-l2"), ("ai4edataeuwest", "esa-worldcover")]
+    assert [(url.rsplit("/", 1)[-1], token) for url, token, _ in backend.saved_tokens] == [("sentinel2-l2", "sv=sentinel2-l2-nuevo")]
+
+
+def test_the_tokens_endpoint_needs_the_secret(monkeypatch):
+    settings = Settings(supabase_url="https://x.supabase.co", supabase_secret_key="sb_secret_x", worker_secret="s3cret", version="v")
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    with TestClient(main.app) as client:
+        assert client.post("/worker/tokens").status_code == 401
+        assert client.post("/worker/tokens", headers={"X-Worker-Secret": "otro"}).status_code == 401
