@@ -30,6 +30,10 @@ PENDIENTE = ("#fff7bc", "#fec44f", "#fe9929", "#d95f0e", "#993404")
 # Floods per cell: 1, 2, and 3 or more events.
 INUNDACIONES = {1: "#9ecae1", 2: "#4292c6", 3: "#08519c"}
 
+# Debris-flow or landslide scars, and burnt areas.
+CICATRICES = "#d95f0e"
+QUEMAS = "#67000d"
+
 
 def rgb(hex_colour: str) -> tuple[int, int, int]:
     value = int(hex_colour[1:], 16)

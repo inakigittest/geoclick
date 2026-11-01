@@ -11,6 +11,7 @@ import odc.stac
 import planetary_computer
 import pystac
 import pystac_client
+import pystac_client.exceptions
 import xarray as xr
 from odc.geo.geobox import GeoBox
 
@@ -22,6 +23,7 @@ from .parametros import STAC_URL
 odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_TIMEOUT="20", GDAL_HTTP_CONNECTTIMEOUT="5")
 # Files read at the same time by one load: Europe is ~200 ms away, so reads wait mostly on the network.
 LECTURAS = 8
+BUSQUEDAS = 3
 
 
 def open_catalog() -> pystac_client.Client:
@@ -32,6 +34,18 @@ def open_catalog() -> pystac_client.Client:
 def shared_catalog() -> pystac_client.Client:
     """One client per process: a warm worker instance keeps its connection to the catalog open (K1)."""
     return open_catalog()
+
+
+def search_items(catalog: pystac_client.Client, **search) -> list[pystac.Item]:
+    """Every item of a search. A long one pages through hundreds of items, and the catalog sometimes
+    drops one page's connection: the search is retried."""
+    for attempt in range(BUSQUEDAS):
+        try:
+            return list(catalog.search(**search).items())
+        except pystac_client.exceptions.APIError:
+            if attempt == BUSQUEDAS - 1:
+                raise
+    return []
 
 
 def sign(url: str) -> str:

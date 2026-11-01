@@ -177,7 +177,7 @@ def test_a_deleted_or_settled_query_is_just_archived():
     backend = FakeBackend(queries={"c2": consulta(id="c2", settled=True)})
     assert run_task(backend, task(consulta_id="c1")) == "descartada"
     assert run_task(backend, task(consulta_id="c2", msg_id=8)) == "descartada"
-    assert run_task(backend, task("opticalSeasons", msg_id=9)) == "tarea_desconocida"
+    assert run_task(backend, task("noExiste", msg_id=9)) == "tarea_desconocida"
     assert backend.archived == [7, 8, 9] and backend.completed == []
 
 
@@ -374,10 +374,10 @@ def historical(tarea: str = "climateHistory", msg_id: int = 20) -> Tarea:
 
 def test_a_historical_task_not_computed_yet_is_not_taken():
     backend = FakeBackend(tasks=[historical()])
-    assert worker.historical_tasks() == ["radarHistory"]
+    assert worker.historical_tasks() == ["radarHistory", "opticalSeasons"]
     assert worker.drain_historical(backend).tareas == []
-    # Only the floods are asked for: the climate task stays in the queue, with no attempt against it.
-    assert backend.taken == [(worker.COLA_HISTORICA, worker.VISIBILIDAD_HISTORICA_S, "radarHistory")]
+    # Only the tasks it computes are asked for: the climate task stays in the queue, with no attempt against it.
+    assert backend.taken == [(worker.COLA_HISTORICA, worker.VISIBILIDAD_HISTORICA_S, t) for t in ("radarHistory", "opticalSeasons")]
     assert len(backend.tasks) == 1
 
 
@@ -392,6 +392,22 @@ def test_the_floods_task_delivers_inund(monkeypatch):
     [(_, tarea, records)] = backend.completed
     assert tarea == "radarHistory" and [r["producto"] for r in records] == ["INUND"]
     assert records[0]["resultado"]["proveedor"] == worker.PLANETARY_COMPUTER
+
+
+def test_the_seasons_task_delivers_aluv_and_incen_or_refunds_both(monkeypatch):
+    def seasons(q):
+        data = {"kind": "temporadas", "seasons": [{"from": 2025, "to": 2026, "ha": 1.2}]}
+        return [Producto(code, "opticalSeasons", "Sentinel-2 L2A", 20, "2026-03-10", data) for code in ("ALUV", "INCEN")]
+
+    monkeypatch.setitem(worker.CALCULOS, "opticalSeasons", seasons)
+    backend = FakeBackend(tasks=[historical("opticalSeasons")])
+    assert [t["resultado"] for t in worker.drain_historical(backend).tareas] == ["listo"]
+    assert [r["producto"] for r in backend.completed[0][2]] == ["ALUV", "INCEN"]
+
+    monkeypatch.setitem(worker.CALCULOS, "opticalSeasons", lambda q: None)
+    backend = FakeBackend(tasks=[historical("opticalSeasons")])
+    worker.drain_historical(backend)
+    assert {(r["producto"], r["mensaje"]) for r in backend.completed[0][2]} == {("ALUV", worker.SIN_TEMPORADAS), ("INCEN", worker.SIN_TEMPORADAS)}
 
 
 def test_without_rivers_or_passes_the_floods_are_refunded(monkeypatch):
@@ -410,8 +426,8 @@ def test_one_historical_task_per_call_archived_in_its_queue(monkeypatch):
     backend = FakeBackend(tasks=[historical(msg_id=20), historical(msg_id=21), task(msg_id=1)])
     summary = worker.drain_historical(backend)
     assert [(t["tarea"], t["resultado"]) for t in summary.tareas] == [("climateHistory", "listo")]
-    # The floods come first; none is waiting, so the climate task is taken.
-    assert backend.taken == [(worker.COLA_HISTORICA, worker.VISIBILIDAD_HISTORICA_S, t) for t in ("radarHistory", "climateHistory")]
+    # Floods and seasons come first; none is waiting, so the climate task is taken.
+    assert backend.taken == [(worker.COLA_HISTORICA, worker.VISIBILIDAD_HISTORICA_S, t) for t in ("radarHistory", "opticalSeasons", "climateHistory")]
     assert backend.archived == [20]
     # The other historical task and the fast one wait for their own calls.
     assert [t.msg_id for t in backend.tasks] == [21, 1]

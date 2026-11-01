@@ -253,3 +253,82 @@ def test_the_floods_product_over_the_polygon():
     assert (layer.legend, layer.classes) == ("inundaciones", [1])
     assert set(flood.files) == {"inundaciones.tif", "escaneo_radar.csv"}
     assert len(flood.files["escaneo_radar.csv"].decode("utf-8-sig").splitlines()) == 317
+
+
+# --- debris flows and burns (step 5.4): the reports' dry-season tables, 2019–2026 --------------------
+
+TEMPORADAS_PICHIQUILLAIPE = [
+    (2019, "2019-01-26", "2019-03-27"), (2020, "2020-01-01", "2020-03-29"), (2021, "2021-02-04", "2021-03-21"),
+    (2022, "2022-01-10", "2022-02-22"), (2023, "2023-01-28", "2023-03-04"), (2024, "2024-01-30", "2024-02-19"),
+    (2025, "2025-01-29", "2025-03-25"), (2026, "2026-01-02", "2026-03-10"),
+]
+
+
+def seasons_of(area: Area):
+    from datetime import date
+
+    from geoclick_proc.base_hidrologica import load_base
+    from geoclick_proc.temporadas import season_analysis
+
+    base = load_base(area)
+    return base, season_analysis(base, *map(date.fromisoformat, PERIODO))
+
+
+@pytest.mark.parametrize(
+    ("radius_km", "scars", "burns", "totals", "details"),
+    [
+        (2.5, [(0, 0), (0.16, 1), (16.88, 21), (0.2, 1), (0.64, 3), (0.32, 1), (0.36, 2)], [0, 0, 5.28, 0, 1.24, 0, 0], (18.52, 6.52),
+         [(2021, 5.28, 0.199, (10, 97), 24.9, 5.7), (2023, 1.24, 0.047, (30, 77), 4.2, 1.8)]),
+        (4.5, [(2.84, 9), (1.64, 7), (120.52, 125), (2.36, 7), (7.76, 32), (0.72, 3), (2.08, 7)], [0, 0, 59.08, 5.84, 3.88, 1.16, 1.68], (135.92, 71.64),
+         [(2021, 59.08, 0.688, (10, 100), 357.4, 29.9), (2022, 5.84, 0.068, (10, 100), 144.9, 5.2), (2023, 3.88, 0.045, (10, 74), 145.7, 3.2),
+          (2024, 1.16, 0.013, (10, 83), 108.4, 7.4), (2025, 1.68, 0.02, (10, 100), 119.1, 8.6)]),
+    ],
+    ids=["25 km²", "81 km²"],
+)
+def test_pichiquillaipe_scars_and_burns_are_the_reports(radius_km, scars, burns, totals, details):
+    """Tables "Aluviones e incendios por temporada" and "Incendios detectados por satélite": the same scenes,
+    hectares, patches, cover (bosque 10, pastizal 30), elevation and slope; totals 18.5/6.5 and 135.9/71.6 ha."""
+    from geoclick_proc.temporadas import burn_details, hectares, union
+
+    base, result = seasons_of(Area.square(*PICHIQUILLAIPE, radius_km))
+    assert [(c.year, c.days[0].isoformat(), c.days[-1].isoformat()) for c in result.composites] == TEMPORADAS_PICHIQUILLAIPE
+    assert all(len(c.days) == 5 for c in result.composites)
+    assert [(i.start, i.end) for i in result.intervals] == [(y, y + 1) for y in range(2019, 2026)]
+    assert [(hectares(i.scars), i.scar_patches) for i in result.intervals] == scars
+    assert [hectares(i.burns) for i in result.intervals] == burns
+    shape = base.dem.shape
+    assert (hectares(union([i.scars for i in result.intervals], shape)), hectares(union([i.burns for i in result.intervals], shape))) == totals
+    rows = burn_details(base, result, np.ones(shape, bool))
+    assert [(r["from"], r["ha"], r["areaPct"], (r["cover"]["code"], r["cover"]["pct"]), r["elevationMedianM"], r["slopeMedianDeg"]) for r in rows] == details
+
+
+def test_san_jose_de_maipo_seasons_and_the_scars_the_rules_kept():
+    """reporte_San_José_de_Maipo-2.pdf came from an earlier notebook: the same composites, and its scar table is
+    reproduced to the patch without the known-water and NDWI exclusions the notebook added later (checked on
+    01-11-2026). With today's rules the first two intervals, which have no water, match it."""
+    from geoclick_proc.temporadas import hectares
+
+    _, result = seasons_of(Area.square(-33.642, -70.352, 8))
+    assert [(c.year, c.days[0].isoformat(), c.days[-1].isoformat()) for c in result.composites] == [
+        (2019, "2019-02-18", "2019-03-25"), (2020, "2020-02-03", "2020-03-24"), (2021, "2021-01-13", "2021-03-24"),
+        (2022, "2022-03-01", "2022-03-26"), (2023, "2023-02-14", "2023-03-16"), (2024, "2024-01-30", "2024-03-30"),
+        (2025, "2025-01-02", "2025-03-17"), (2026, "2026-01-29", "2026-03-30"),
+    ]
+    assert [(hectares(i.scars), i.scar_patches) for i in result.intervals[:2]] == [(19.2, 35), (0.2, 1)]
+
+
+def test_the_season_products_over_the_polygon():
+    """ALUV and INCEN as the worker stores them, over Pichiquillaipe's 25 km² square."""
+    from datetime import date
+
+    from geoclick_proc.temporadas import season_products
+
+    aluv, incen = season_products(Area.square(*PICHIQUILLAIPE, 2.5), *map(date.fromisoformat, PERIODO))
+    assert (aluv.product, incen.product, aluv.task, aluv.resolution_m, aluv.data_date) == ("ALUV", "INCEN", "opticalSeasons", 20, "2026-03-10")
+    assert [(s["from"], s["to"]) for s in aluv.data["seasons"]] == [(s["from"], s["to"]) for s in incen.data["seasons"]] == [(y, y + 1) for y in range(2019, 2026)]
+    assert aluv.data["kind"] == incen.data["kind"] == "temporadas"
+    # Over the polygon: the grid's margin outside the square (and part of a burn there) is left out.
+    assert 17 < aluv.data["totalHa"] <= 18.52 and 5 < incen.data["totalHa"] <= 6.52
+    assert [layer.legend for layer in aluv.layers + incen.layers] == ["cicatrices", "quemas"]
+    assert set(aluv.files) == {"cicatrices.tif"} and set(incen.files) == {"quemas.tif"}
+    assert [b["from"] for b in incen.data["burns"]] == [2021, 2023]

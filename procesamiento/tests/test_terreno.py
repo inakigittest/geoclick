@@ -68,6 +68,8 @@ def test_the_colours_are_the_frontends():
     assert re.search(r"SLOPE_BREAKS_DEG = \[([^\]]*)\]", source).group(1).replace(" ", "") == ",".join(map(str, leyendas.PENDIENTE_CORTES))
     floods = re.search(r"inundaciones: \{(.*?)\n  \},", source, re.S).group(1)
     assert {int(v): c for v, c in re.findall(r"value: (\d+), label: '[^']*', color: '(#[0-9a-f]{6})'", floods)} == leyendas.INUNDACIONES
+    assert re.search(r"cicatrices: \{.*?color: '(#[0-9a-f]{6})'", source).group(1) == leyendas.CICATRICES
+    assert re.search(r"quemas: \{.*?color: '(#[0-9a-f]{6})'", source).group(1) == leyendas.QUEMAS
 
 
 def test_ramp_matches_rampColor():

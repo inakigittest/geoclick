@@ -18,7 +18,6 @@ import numpy as np
 import odc.stac
 import pystac
 import pystac_client
-import pystac_client.exceptions
 from odc.geo.geobox import GeoBox
 from scipy import ndimage
 
@@ -43,13 +42,12 @@ from .parametros import (
     UMBRAL_NIEVE_PCT,
 )
 from .salidas import Capa, Producto, by_class, geotiff, layer_png
-from .stac import shared_catalog, sign
+from .stac import search_items, shared_catalog, sign
 
 COLECCION = "sentinel-1-rtc"
 FUENTE = "Sentinel-1 RTC, JRC y Copernicus DEM"
 # Dates read at the same time (step 5.0: 316 dates in 13–18 s on Vercel with 16–32).
 HILOS = 24
-BUSQUEDAS = 3
 
 
 @dataclass
@@ -64,14 +62,7 @@ class Inundaciones:
 
 def search_passes(catalog: pystac_client.Client, bbox: tuple, date_from: date, date_to: date) -> tuple[int | None, dict[date, list[pystac.Item]]]:
     """buscar_historial: the relative orbit with most passes, its scenes grouped by date."""
-    for attempt in range(BUSQUEDAS):
-        try:
-            items = list(catalog.search(collections=[COLECCION], bbox=bbox, datetime=f"{date_from.isoformat()}/{date_to.isoformat()}").items())
-            break
-        except pystac_client.exceptions.APIError:
-            # The search pages through ~700 scenes; the catalog sometimes drops one page's connection.
-            if attempt == BUSQUEDAS - 1:
-                raise
+    items = search_items(catalog, collections=[COLECCION], bbox=bbox, datetime=f"{date_from.isoformat()}/{date_to.isoformat()}")
     if not items:
         return None, {}
     orbit = Counter(item.properties.get("sat:relative_orbit") for item in items).most_common(1)[0][0]

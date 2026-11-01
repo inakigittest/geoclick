@@ -37,6 +37,7 @@ MAX_INTENTOS = 3
 PLANETARY_COMPUTER = "Microsoft Planetary Computer"
 SIN_PROVEEDOR = "El proveedor de datos no respondió; no se cobró."
 SIN_RADAR = "Sin ríos en el área o sin pasadas de radar en esas fechas; no se cobró."
+SIN_TEMPORADAS = "Sin dos temporadas secas con imágenes en esas fechas; no se cobró."
 # The cache key changes if the way a product is computed changes.
 VERSION_CACHE = 1
 
@@ -82,14 +83,22 @@ TAREAS: dict[str, tuple[tuple[str, ...], str, str]] = {
     "opticalRecent": (("IMG", "NDVI"), PLANETARY_COMPUTER, SIN_ESCENA),
     "climateSeries": (("TEMP", "PRECIP"), "Open-Meteo", SIN_CLIMA),
     "radarHistory": (("INUND",), PLANETARY_COMPUTER, SIN_RADAR),
+    "opticalSeasons": (("ALUV", "INCEN"), PLANETARY_COMPUTER, SIN_TEMPORADAS),
 }
 
 
+# The historical tasks are imported when used: the hydrology brings scipy, which the fast queue's cold
+# start does not need.
 def floods(q: Consulta) -> list[Producto] | None:
-    # Imported here: the hydrology brings scipy, which the fast queue's cold start does not need.
     from .inundaciones import flood_products
 
     return flood_products(q.area, q.date_from, q.date_to)
+
+
+def seasons(q: Consulta) -> list[Producto] | None:
+    from .temporadas import season_products
+
+    return season_products(q.area, q.date_from, q.date_to)
 
 
 CALCULOS: dict[str, Compute] = {
@@ -97,6 +106,7 @@ CALCULOS: dict[str, Compute] = {
     "opticalRecent": lambda q: optical_products(q.area, q.date_from, q.date_to, q.compare),
     "climateSeries": lambda q: climate_products(q.area, q.date_from, q.date_to),
     "radarHistory": floods,
+    "opticalSeasons": seasons,
 }
 
 
