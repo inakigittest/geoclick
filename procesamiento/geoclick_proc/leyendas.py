@@ -27,6 +27,9 @@ PENDIENTE_CORTES = (5, 15, 25, 35)
 PENDIENTE_ETIQUETAS = ("0–5°", "5–15°", "15–25°", "25–35°", "Más de 35°")
 PENDIENTE = ("#fff7bc", "#fec44f", "#fe9929", "#d95f0e", "#993404")
 
+# Floods per cell: 1, 2, and 3 or more events.
+INUNDACIONES = {1: "#9ecae1", 2: "#4292c6", 3: "#08519c"}
+
 
 def rgb(hex_colour: str) -> tuple[int, int, int]:
     value = int(hex_colour[1:], 16)

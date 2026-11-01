@@ -200,3 +200,56 @@ def test_the_hydrological_base_is_the_reports(area, report, hand_share):
     assert round(float(np.isfinite(flow_hand).mean()), 3) == hand_share
     # After the notebook's fallback (nearest river cell) every cell has a HAND.
     assert np.isfinite(base.hand).all()
+
+
+# --- floods (step 5.3): the reports' radar scan and events, 2019-01-01 to 2026-10-15 ---------------
+
+PERIODO = ("2019-01-01", "2026-10-15")
+
+
+@pytest.mark.parametrize(
+    ("area", "passes", "events", "top"),
+    [
+        # Table "Inundaciones": one event; the scan's largest date (0.26 km² of anomalous water at 100 m).
+        (Area.square(*PICHIQUILLAIPE, 4.5), 316, [{"date": "2026-05-29", "km2": 0.315, "heightAboveRiverM": 4.21}], ("2026-05-29", 0.26, 6.378, 35.135, False)),
+        # None: the same date darkens high ground too and is suspected of snow.
+        (Area.square(*PICHIQUILLAIPE, 2.5), 316, [], ("2026-05-29", 0.1, 9.583, 17.241, True)),
+        (Area.square(-33.642, -70.352, 8), 347, [], None),
+    ],
+    ids=["Pichiquillaipe 81", "Pichiquillaipe 25", "San José de Maipo"],
+)
+def test_the_floods_are_the_reports(area, passes, events, top):
+    """Over the whole grid, as the notebook: the same passes, scan and events as the three reports."""
+    from datetime import date
+
+    from geoclick_proc.base_hidrologica import load_base
+    from geoclick_proc.inundaciones import flood_analysis, flood_events
+
+    base = load_base(area)
+    result = flood_analysis(base, *map(date.fromisoformat, PERIODO))
+    assert (result.orbit is not None, len(result.dates), result.failed_dates) == (True, passes, [])
+    assert flood_events(result, base) == events
+    largest = max(result.scan, key=lambda r: r["aguaAnomalaKm2"])
+    if top is None:
+        assert largest["aguaAnomalaKm2"] == 0
+    else:
+        assert (largest["fecha"].isoformat(), round(largest["aguaAnomalaKm2"], 2), round(largest["altoOscurecidoPct"], 3),
+                round(largest["llanuraOscurecidaPct"], 3), largest["sospechaNieve"]) == top
+
+
+def test_the_floods_product_over_the_polygon():
+    """INUND as the worker stores it, over Pichiquillaipe's 81 km² square."""
+    from datetime import date
+
+    from geoclick_proc.inundaciones import flood_products
+
+    [flood] = flood_products(Area.square(*PICHIQUILLAIPE, 4.5), *map(date.fromisoformat, PERIODO))
+    assert (flood.product, flood.task, flood.resolution_m, flood.message) == ("INUND", "radarHistory", 20, None)
+    assert flood.data["kind"] == "inundaciones" and flood.data["radarPasses"] == 316
+    assert [e["date"] for e in flood.data["events"]] == ["2026-05-29"]
+    assert flood.data["events"][0]["km2"] == pytest.approx(0.315, abs=0.01)
+    assert flood.data_date <= "2026-10-15"
+    [layer] = flood.layers
+    assert (layer.legend, layer.classes) == ("inundaciones", [1])
+    assert set(flood.files) == {"inundaciones.tif", "escaneo_radar.csv"}
+    assert len(flood.files["escaneo_radar.csv"].decode("utf-8-sig").splitlines()) == 317

@@ -66,6 +66,8 @@ def test_the_colours_are_the_frontends():
     assert tuple(re.findall(r"color: '(#[0-9a-f]{6})'", slope)) == leyendas.PENDIENTE
     assert tuple(re.findall(r"label: '([^']*)'", slope)) == leyendas.PENDIENTE_ETIQUETAS
     assert re.search(r"SLOPE_BREAKS_DEG = \[([^\]]*)\]", source).group(1).replace(" ", "") == ",".join(map(str, leyendas.PENDIENTE_CORTES))
+    floods = re.search(r"inundaciones: \{(.*?)\n  \},", source, re.S).group(1)
+    assert {int(v): c for v, c in re.findall(r"value: (\d+), label: '[^']*', color: '(#[0-9a-f]{6})'", floods)} == leyendas.INUNDACIONES
 
 
 def test_ramp_matches_rampColor():
