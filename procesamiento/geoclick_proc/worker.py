@@ -18,6 +18,7 @@ from datetime import date
 from typing import Any, Protocol
 
 from .area import Area
+from . import tokens
 from .cronometro import fase, medir
 from .clima import SIN_CLIMA, climate_products
 from .optico import SIN_ESCENA, optical_products
@@ -63,6 +64,8 @@ class Backend(Protocol):
     def complete(self, consulta_id: str, tarea: str, productos: list[dict]) -> dict | None: ...
     def provider_blocked(self, name: str) -> bool: ...
     def record_provider(self, name: str, ok: bool) -> None: ...
+    def tokens(self) -> list[dict]: ...
+    def save_token(self, url: str, token: str, expiry: str) -> None: ...
 
 
 # Task -> its products, the provider it reads, and how it is computed (None: nothing to deliver).
@@ -234,12 +237,15 @@ def drain(backend: Backend, budget_s: float, clock: Callable[[], float] = time.m
             break
         t0 = clock()
         with medir() as fases:
+            with fase("tokens"):
+                before = tokens.load(backend)
             try:
                 outcome = run_task(backend, task)
             except Exception:
                 # Storage or the database failed: logged, and the task comes back after its timeout.
                 traceback.print_exc()
                 outcome = "error"
+            tokens.save_new(backend, before)
         summary.tareas.append({
             "consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1),
             # Where the time went (step 4.7); Supabase keeps it in net._http_response.

@@ -660,6 +660,33 @@ describe('waking the worker up (step 4.5)', () => {
   })
 })
 
+describe('shared Planetary Computer tokens (step 4.7)', () => {
+  const tokens = () => service<{ url: string; token: string }>('select url, token from tokens_sas() order by url').then(({ rows }) => rows)
+  const save = (url: string, token: string, expiry: string) => service('select guardar_token_sas($1, $2, $3::timestamptz)', [url, token, expiry])
+
+  it('a saved token is shared until two minutes before it expires', async () => {
+    await save('https://pc/token/a/1', 'sv=nuevo', new Date(Date.now() + 40 * 60_000).toISOString())
+    await save('https://pc/token/a/2', 'sv=casi', new Date(Date.now() + 60_000).toISOString())
+    expect(await tokens()).toEqual([{ url: 'https://pc/token/a/1', token: 'sv=nuevo' }])
+  })
+
+  it('a newer token replaces the stored one; an older one does not', async () => {
+    const url = 'https://pc/token/b/1'
+    await save(url, 'sv=primero', new Date(Date.now() + 30 * 60_000).toISOString())
+    await save(url, 'sv=viejo', new Date(Date.now() + 10 * 60_000).toISOString())
+    expect((await tokens()).find((row) => row.url === url)?.token).toBe('sv=primero')
+    await save(url, 'sv=segundo', new Date(Date.now() + 45 * 60_000).toISOString())
+    expect((await tokens()).find((row) => row.url === url)?.token).toBe('sv=segundo')
+  })
+
+  it('only the service role reads or writes them', async () => {
+    const id = await activePerson()
+    expect(await errorOf(() => as(id, 'select * from tokens_sas()'))).toMatch(/permission denied/)
+    expect(await errorOf(() => as(id, `select guardar_token_sas('u', 't', now())`))).toMatch(/permission denied/)
+    expect(await errorOf(() => as(id, 'select * from privado.token_sas'))).toMatch(/permission denied/)
+  })
+})
+
 describe('settling a query (P2 step 8)', () => {
   const cases: { services: ServiceCode[]; failed: TaskId[]; estado: string }[] = [
     { services: ['TERRENO', 'IMAGENES'], failed: [], estado: 'completada' },

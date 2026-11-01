@@ -112,3 +112,9 @@ class SupabaseBackend:
 
     def record_provider(self, name: str, ok: bool) -> None:
         self._db.rpc("registrar_proveedor", {"p_nombre": name, "p_ok": ok})
+
+    def tokens(self) -> list[dict]:
+        return self._db.rpc("tokens_sas", {}) or []
+
+    def save_token(self, url: str, token: str, expiry: str) -> None:
+        self._db.rpc("guardar_token_sas", {"p_url": url, "p_token": token, "p_expira": expiry})

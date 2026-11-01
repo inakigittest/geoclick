@@ -30,6 +30,8 @@ class FakeBackend:
         self.cache: dict[str, str] = {}
         self.blocked: set[str] = set()
         self.provider_log: list[tuple[str, bool]] = []
+        self.shared_tokens: list[dict] = []
+        self.saved_tokens: list[tuple[str, str, str]] = []
 
     def take(self, cola, seconds):
         return self.tasks.pop(0) if self.tasks else None
@@ -54,6 +56,12 @@ class FakeBackend:
 
     def record_provider(self, name, ok):
         self.provider_log.append((name, ok))
+
+    def tokens(self):
+        return self.shared_tokens
+
+    def save_token(self, url, token, expiry):
+        self.saved_tokens.append((url, token, expiry))
 
 
 def terrain_result(q: Consulta) -> list[Producto]:
@@ -240,7 +248,7 @@ def test_each_task_reports_where_its_time_went(monkeypatch):
     monkeypatch.setitem(worker.CALCULOS, "terrain", measured)
     backend = FakeBackend(tasks=[task(msg_id=1)])
     (entry,) = drain(backend, 240).tareas
-    assert set(entry["fases"]) == {"lectura", "subida", "base"}
+    assert set(entry["fases"]) == {"tokens", "lectura", "subida", "base"}
     assert all(seconds >= 0 for seconds in entry["fases"].values())
 
 
@@ -257,3 +265,56 @@ def test_phases_add_up_and_stay_out_of_other_tasks():
     with medir() as second:
         pass
     assert set(first) == {"a"} and second == {}
+
+
+# --- shared Planetary Computer tokens (step 4.7) ------------------------------------------------
+
+
+def test_shared_tokens_are_loaded_before_a_task_and_new_ones_saved_after(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from planetary_computer.sas import TOKEN_CACHE, SASToken
+
+    from geoclick_proc import tokens
+
+    monkeypatch.setattr(tokens, "TOKEN_CACHE", {})
+    later = (datetime.now(timezone.utc) + timedelta(minutes=40)).isoformat()
+    backend = FakeBackend()
+    backend.shared_tokens = [{"url": "https://pc/token/s2", "token": "sv=compartido", "expira_en": later}]
+
+    before = tokens.load(backend)
+    assert tokens.TOKEN_CACHE["https://pc/token/s2"].token == "sv=compartido"
+    # During the task the instance obtains a token for another container.
+    tokens.TOKEN_CACHE["https://pc/token/dem"] = SASToken(token="sv=nuevo", expiry=datetime.now(timezone.utc) + timedelta(minutes=45))
+    tokens.save_new(backend, before)
+    assert [(url, token) for url, token, _ in backend.saved_tokens] == [("https://pc/token/dem", "sv=nuevo")]
+    assert TOKEN_CACHE is not tokens.TOKEN_CACHE  # the real cache was not touched by this test
+
+
+def test_a_longer_lived_token_in_the_instance_is_kept(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from planetary_computer.sas import SASToken
+
+    from geoclick_proc import tokens
+
+    own = SASToken(token="sv=propio", expiry=datetime.now(timezone.utc) + timedelta(minutes=44))
+    monkeypatch.setattr(tokens, "TOKEN_CACHE", {"https://pc/token/s2": own})
+    backend = FakeBackend()
+    backend.shared_tokens = [{"url": "https://pc/token/s2", "token": "sv=viejo", "expira_en": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()}]
+    tokens.load(backend)
+    assert tokens.TOKEN_CACHE["https://pc/token/s2"].token == "sv=propio"
+
+
+def test_without_the_shared_store_the_task_still_runs(monkeypatch):
+    from geoclick_proc import tokens
+
+    monkeypatch.setattr(tokens, "TOKEN_CACHE", {})
+    monkeypatch.setitem(worker.CALCULOS, "terrain", terrain_result)
+    backend = FakeBackend(tasks=[task(msg_id=1)])
+
+    def broken():
+        raise OSError("Supabase no responde")
+
+    backend.tokens = broken
+    assert [t["resultado"] for t in drain(backend, 240).tareas] == ["listo"]

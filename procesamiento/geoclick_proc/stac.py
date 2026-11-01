@@ -17,8 +17,9 @@ from odc.geo.geobox import GeoBox
 from .area import Area
 from .parametros import STAC_URL
 
-# GDAL settings for reading COGs over HTTP (no directory listings, merged range requests).
-odc.stac.configure_rio(cloud_defaults=True)
+# GDAL settings for reading COGs over HTTP (no directory listings, merged range requests), and a time
+# limit per request: a stalled read is retried (GDAL_HTTP_MAX_RETRY) instead of waiting for minutes.
+odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_TIMEOUT="20", GDAL_HTTP_CONNECTTIMEOUT="5")
 # Files read at the same time by one load: Europe is ~200 ms away, so reads wait mostly on the network.
 LECTURAS = 8
 
