@@ -16,12 +16,12 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
-| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 a 5.4 ✅ (Eventos completo en el sitio en 45 s); sigue 5.5 |
+| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 a 5.5 ✅ (Eventos en 45 s, clima histórico con caché por celda); sigue 5.6 |
 
-Pruebas al cierre: 99 de base (`npm run db:test` en la raíz), 140 unitarias y 79 de interfaz en `web/`, 68 de
+Pruebas al cierre: 102 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 24. Procesamiento: 94 pruebas, 74 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 20 con red.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 25. Procesamiento: 103 pruebas, 81 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -31,21 +31,18 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 5, paso 5.5:** clima histórico (CLIMA_HIST, tarea `climateHistory`) desde 1981 con **caché por celda
-  del modelo** (decisión del autor): Open-Meteo pondera por días y variables y 45 años no caben en su cuota por
-  minuto. Cálculos de §6.6: años con ≥ 360 días, normal 1991–2020, climatología mensual, Sen + Mann-Kendall,
-  Gumbel (2 a 100 años), 15 mayores lluvias. Validar con Pichiquillaipe: máxima 133 mm el 08-04-1990 (26 años),
-  −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año. Mirar `ClimateHistoryData` en
-  `web/src/domain/types.ts`. Registrar la tarea en el worker.
-- Eventos (INUND, ALUV, INCEN) ya se procesa entero en el sitio. Pruebas en el sitio: `eventos_real.py` y
-  `shots/paso54.cjs` en la carpeta temporal de la sesión.
+- **Objetivo 5, paso 5.6:** en el sitio, el Informe completo (las seis tareas) de 81 km² 2019–2026: medir **K9**
+  (P95 ≤ 10 min) y **CP-14** (ninguna invocación sobre 300 s), varias consultas; capturas de Resultado completo.
+  Consultas de prueba: `eventos_real.py`, `clima_real.py` y `shots/paso54.cjs`, `shots/paso55.cjs` en la carpeta
+  temporal de la sesión.
+- La base guarda la caché de clima por celda (`privado.clima_celda`): no es dato de prueba, se deja.
 - Limpieza tras pruebas reales: borrar primero las cuentas (arrastran sus consultas) y después `resultado` y
   los mensajes; al revés, la regla de `consulta_producto` impide borrar resultados en uso.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
   token. Al terminar: borrar los mensajes de la cola por `message ->> 'consulta'` y luego las cuentas; la base
-  debe quedar con el perfil admin del autor, 1 orden y 1 movimiento.
+  debe quedar con el perfil admin del autor, 1 orden y 1 movimiento (más las celdas de clima en caché).
 - Para revisar las colas en la base real: `select * from pgmq.metrics_all()`. Si una prueba deja mensajes,
   borrarlos por `message ->> 'consulta'` antes de borrar la cuenta.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;

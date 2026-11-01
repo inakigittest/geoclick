@@ -38,8 +38,41 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | 5.2 ✅ | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
 | 5.3 ✅ | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 ✅ | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²); San José de Maipo, hallazgo (versión anterior del notebook) |
-| 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
+| 5.5 ✅ | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.5: clima histórico
+
+- `geoclick_proc/clima_historico.py`: la celda 20 a 22 del notebook sobre el registro diario desde 1981 en el centroide:
+  años con ≥ 360 días; por año total, días con lluvia (≥ 1 mm), > 10 y > 30 mm, máxima diaria y de 3 días; normal
+  1991–2020 (o promedio si hay menos de 20 años); climatología mensual (media, mediana, P10, P90); Sen y Mann-Kendall;
+  Gumbel diario y de 3 días (2 a 100 años); las 15 mayores lluvias separadas por más de 3 días; temperatura (normal,
+  tendencia, heladas, días ≥ 30 °C, máxima). Como el notebook, la tabla anual se redondea a 1 decimal (y la de
+  temperatura a 2) antes de la tendencia y de Gumbel. Sin pandas.
+- **Caché por celda del modelo** (`privado.clima_celda`, migración `…002400`, funciones `clima_celda` y
+  `guardar_clima_celda` solo para el worker): una consulta de un día dice la celda de Open-Meteo, que no siempre es la
+  más cercana (elige por elevación: en San José de Maipo, a 0,1° del punto); si falta se bajan 1981–hoy (16.724 días,
+  ~1,8 s) y si está desactualizada solo la cola, repitiendo los últimos 30 días. El worker pone su almacén en un
+  `ContextVar` (`clima.ALMACEN`) alrededor de cada tarea, como los tokens; vive en `clima.py` para que la cola rápida no
+  importe scipy. Ante un 429 se esperan 65 s (también en la consulta de la celda) antes de NASA POWER, sin caché.
+- **Validación:**
+  - **Pichiquillaipe: exacto** a los dos reportes: 45 años completos; normal 3.277 mm, mediana 3.238; 2002 con 4.134 mm
+    y 1998 con 2.132; 203 días con lluvia; máxima 132,9 mm el 08-04-1990 con retorno de 26 años; −107,1 mm por
+    década (p = 0,03); la tabla de periodos de retorno diaria y de 3 días completa; 10,7 °C, +0,12 °C por década,
+    2,1 heladas al año, máxima 29,8 °C el 19-01-2013.
+  - **San José de Maipo** (reporte de la versión anterior): la misma normal (686), mediana (666), años extremos, días
+    con lluvia (82) y tendencia (−66,9 mm, p = 0,01). Su máxima del 04-07-1984 es hoy 132,4 mm en Open-Meteo (134,7 en
+    el reporte, retorno de más de 100 años en ambos); la tabla de retorno se mueve 0,2 mm a lo más.
+- **Producto CLIMA_HIST** (tarea `climateHistory`, registrada): `ClimateHistoryData` más el registro, años, meses,
+  mayores lluvias y la temperatura completa (para el reporte PDF); `clima_diario_historico.csv` y
+  `precipitacion_anual.csv`. Sin dos años completos: no disponible, con devolución (`SIN_CLIMA`).
+- **Frontend:** el retorno se muestra como el notebook («más de 100 años», «menos de 2 años»,
+  `formatReturnPeriod`); la temperatura es opcional en el tipo.
+- **En el sitio:** una consulta Clima de 23 km² sobre Pichiquillaipe quedó completada en 6,4 s, con CLIMA_HIST igual al
+  reporte (tarea: celda 0,8 s, descarga 1,8 s, cálculo 0,1 s). Otra área en la misma celda: 2,0 s, sin descarga.
+  Capturas a 1440/768/390 revisadas. La celda queda guardada en la base.
+- Pruebas: 3 de base (102), 7 locales de `test_clima_historico.py` y 1 del worker, 1 de `web/` (141), 2 de referencia
+  con red. `procesamiento/` suma 103 (81 locales, 22 con red).
 
 ## Paso 5.4: aluviones e incendios
 
