@@ -15,7 +15,8 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.2 Colas pgmq; reservar y encolar en la misma transacción | ✅ |
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
-| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`); **siguiente: objetivo 5**, proponer sus pasos al autor |
+| **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
+| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: pasos en `05-historico/objetivo.md`; sigue 5.0 |
 
 Pruebas al cierre: 96 de base (`npm run db:test` en la raíz), 140 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -30,10 +31,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 5 (worker histórico: inundaciones, aluviones e incendios, clima histórico; T09, T12):** proponer
-  sus pasos al autor. Decisiones suyas: **Vercel Pro** (funciones de 800 s; Hobby llega a 300 s) o worker en
-  AWS; caché por celda o plan pagado de Open-Meteo para 45 años de clima; tokens compartidos también para
-  Sentinel-1 RTC y JRC. Antes de medir K9, cuidar la caché (las pruebas reutilizan resultados).
+- **Objetivo 5, paso 5.0:** medir antes de construir. En local y en Vercel: cuánto cuesta una fecha de radar
+  (Sentinel-1 RTC, VV a 100 m sobre el área), una temporada óptica (5 escenas S2 a 20 m) y la hidrología propia;
+  tamaño del paquete con scipy en Linux. Con eso se fija el tamaño de las partes y si se reduce el radar a ~100
+  pasadas (conservando mayo a agosto). Ver `05-historico/objetivo.md`.
 - Limpieza tras pruebas reales: borrar primero las cuentas (arrastran sus consultas) y después `resultado` y
   los mensajes; al revés, la regla de `consulta_producto` impide borrar resultados en uso.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas
