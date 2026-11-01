@@ -5,6 +5,7 @@ long scan. odc-stac reads only the window of the grid from each Cloud-Optimized 
 """
 
 from collections.abc import Callable
+from functools import lru_cache
 
 import odc.stac
 import planetary_computer
@@ -24,6 +25,12 @@ LECTURAS = 8
 
 def open_catalog() -> pystac_client.Client:
     return pystac_client.Client.open(STAC_URL)
+
+
+@lru_cache(maxsize=1)
+def shared_catalog() -> pystac_client.Client:
+    """One client per process: a warm worker instance keeps its connection to the catalog open (K1)."""
+    return open_catalog()
 
 
 def sign(url: str) -> str:

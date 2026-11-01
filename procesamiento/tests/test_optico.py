@@ -105,3 +105,43 @@ def test_a_comparison_without_a_clear_scene_keeps_the_recent_one(fake_catalog, m
     assert image.comparison is None and ndvi.data is None
     assert image.message == ndvi.message == optico.SIN_ESCENA_ANTERIOR
     assert (image.product, ndvi.product, image.data_date) == ("IMG", "NDVI", "2026-10-14")
+
+
+def test_older_pages_are_asked_only_until_a_clear_date(monkeypatch):
+    from datetime import timedelta
+
+    days = [(date(2026, 10, 15) - timedelta(days=5 * k)).isoformat() for k in range(30)]
+    shares = {day: 0.5 for day in days}
+    shares[days[12]] = 0.95
+    asked: list[date] = []
+
+    def page(catalog, area, d0, d1):
+        asked.append(d1)
+        return [(day, [day]) for day in days if d0.isoformat() <= day <= d1.isoformat()][:5]
+
+    reads: list[str] = []
+    monkeypatch.setattr(optico, "scenes_by_date", page)
+    monkeypatch.setattr(optico, "clear_share", lambda items, area, grid, mask: shares[items[0]])
+
+    def reflectance(items, grid):
+        reads.append(items[0])
+        full = np.full(grid.shape, 0.2, "float32")
+        return {"B02": full, "B03": full, "B04": full, "B08": full * 2, "SCL": np.full(grid.shape, 4)}
+
+    monkeypatch.setattr(optico, "reflectance", reflectance)
+    chosen = optico.clearest_recent(SANTIAGO, date(2024, 1, 1), date(2026, 10, 15), catalog=object())
+    assert chosen.date == days[12]
+    # Three pages of five, each starting the day before the oldest date of the previous one.
+    assert asked == [date(2026, 10, 15), date.fromisoformat(days[4]) - timedelta(days=1), date.fromisoformat(days[9]) - timedelta(days=1)]
+    # The newest date's bands were read ahead; the clear one is read when chosen.
+    assert reads == [days[0], days[12]]
+
+
+def test_when_the_newest_date_is_clear_its_bands_are_read_once(fake_catalog, monkeypatch):
+    shares, _ = fake_catalog
+    shares.update({"2026-10-14": 0.99, "2026-10-09": 1.0})
+    reads: list[str] = []
+    real = optico.reflectance
+    monkeypatch.setattr(optico, "reflectance", lambda items, grid: reads.append(items[0]) or real(items, grid))
+    assert optico.clearest_recent(SANTIAGO, date(2025, 10, 16), date(2026, 10, 15), catalog=object()).date == "2026-10-14"
+    assert reads == ["2026-10-14"]

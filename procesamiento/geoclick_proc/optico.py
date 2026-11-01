@@ -5,10 +5,10 @@ the period (contexto §6.3, proposal): the newest date whose clear pixels, by th
 Classification, cover at least 90 % of the polygon, among scenes under 30 % tile cloud cover.
 """
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextvars import copy_context
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import odc.stac
@@ -21,7 +21,7 @@ from .cronometro import fase
 from .leyendas import BRBG
 from .parametros import S2_NUBES_MAX, SCL_DESPEJADO
 from .salidas import Capa, Producto, geotiff, layer_png, ramp, rgb_png
-from .stac import LECTURAS, open_catalog, sign
+from .stac import LECTURAS, shared_catalog, sign
 
 COLECCION = "sentinel-2-l2a"
 FUENTE = "Sentinel-2 L2A"
@@ -33,8 +33,8 @@ DESPEJE_MINIMO = 0.9
 # Dates checked together, newest first, and at most this many before giving up.
 LOTE = 8
 MAX_FECHAS = 24
-# Scenes asked to the catalog: one page, enough for MAX_FECHAS dates when an area spans two tiles.
-MAX_ESCENAS = 50
+# Scenes per catalog request: a light first page; older ones are asked only if none of these is clear.
+MAX_ESCENAS = 24
 # NDVI change that counts as loss or gain in the comparison.
 CAMBIO_NDVI = 0.1
 SIN_ESCENA = "Sin imágenes despejadas en esas fechas; no se cobró."
@@ -62,7 +62,8 @@ class Escena:
 
 
 def scenes_by_date(catalog: pystac_client.Client, area: Area, date_from: date, date_to: date) -> list[tuple[str, list[pystac.Item]]]:
-    """Sentinel-2 L2A under 30 % tile cloud cover, grouped by day, newest first."""
+    """Sentinel-2 L2A under 30 % tile cloud cover, grouped by day, newest first: one request of up to
+    MAX_ESCENAS scenes."""
     items = catalog.search(
         collections=[COLECCION],
         bbox=area.bbox,
@@ -101,29 +102,43 @@ def reflectance(items: list[pystac.Item], grid: GeoBox) -> dict[str, np.ndarray]
 def clearest_recent(
     area: Area, date_from: date, date_to: date, catalog: pystac_client.Client | None = None
 ) -> Escena | None:
-    """The newest date of the window with ≥ 90 % of the polygon clear, or None."""
-    catalog = catalog or open_catalog()
-    with fase("busqueda"):
-        candidates = scenes_by_date(catalog, area, date_from, date_to)[:MAX_FECHAS]
+    """The newest date of the window with ≥ 90 % of the polygon clear, or None.
+
+    The newest date is usually the clear one, so its bands are read while the clouds of the first
+    batch are checked (K1): when it qualifies, reading and checking overlap instead of adding up.
+    """
+    catalog = catalog or shared_catalog()
     scl_grid = area.grid(RESOLUCION_SCL)
     scl_mask = area.mask(scl_grid)
-    chosen: tuple[str, list[pystac.Item], float] | None = None
-    with ThreadPoolExecutor(max_workers=LOTE) as pool:
-        for start in range(0, len(candidates), LOTE):
-            batch = candidates[start : start + LOTE]
-            with fase("nubes"):
-                shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
-            # Newest first: the first one over the threshold in this batch wins.
-            found = next(((day, items, share) for (day, items), share in zip(batch, shares, strict=True) if share >= DESPEJE_MINIMO), None)
-            if found:
-                chosen = found
-                break
-    if chosen is None:
-        return None
-    day, items, share = chosen
     grid = area.grid(RESOLUCION_IMAGEN)
-    with fase("bandas"):
-        bands = reflectance(items, grid)
+    checked = 0
+    window_end = date_to
+    chosen: tuple[str, list[pystac.Item], float] | None = None
+    with ThreadPoolExecutor(max_workers=LOTE + 1) as pool:
+        newest: tuple[str, Future] | None = None
+        while chosen is None and checked < MAX_FECHAS and window_end >= date_from:
+            with fase("busqueda"):
+                page = scenes_by_date(catalog, area, date_from, window_end)[: MAX_FECHAS - checked]
+            if not page:
+                break
+            if newest is None:
+                newest = (page[0][0], pool.submit(copy_context().run, reflectance, page[0][1], grid))
+            for start in range(0, len(page), LOTE):
+                batch = page[start : start + LOTE]
+                with fase("nubes"):
+                    shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
+                # Newest first: the first one over the threshold in this batch wins.
+                chosen = next(((day, items, share) for (day, items), share in zip(batch, shares, strict=True) if share >= DESPEJE_MINIMO), None)
+                if chosen:
+                    break
+            checked += len(page)
+            # The next request starts the day before the oldest date seen.
+            window_end = date.fromisoformat(page[-1][0]) - timedelta(days=1)
+        if chosen is None:
+            return None
+        day, items, share = chosen
+        with fase("bandas"):
+            bands = newest[1].result() if newest and newest[0] == day else reflectance(items, grid)
     return Escena(
         date=day,
         clear_share=round(share, 3),
@@ -202,7 +217,7 @@ def optical_products(
     """IMG and NDVI from the newest clear scene, with the earlier one when CU-05 asks for it.
     None when the period has no clear scene: both products are `no_disponible` and refunded."""
     with fase("catalogo"):
-        catalog = catalog or open_catalog()
+        catalog = catalog or shared_catalog()
     with ThreadPoolExecutor(max_workers=2) as pool:
         # copy_context: each thread adds its phases to the task's measurement.
         recent = pool.submit(copy_context().run, clearest_recent, area, date_from, date_to, catalog)

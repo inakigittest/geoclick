@@ -8,6 +8,7 @@ products are no_disponible and their credits go back. The last task of a query s
 """
 
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import time
 import traceback
@@ -107,12 +108,14 @@ def layer_entry(layer: Capa, path: str) -> dict:
     return entry
 
 
-def store(backend: Backend, clave: str, producto: Producto) -> str:
-    """Uploads the product's PNG layers and files and its JSON (what the API reads in 4.6)."""
+def store(backend: Backend, clave: str, producto: Producto) -> tuple[str, list[tuple[str, bytes, str]]]:
+    """The product's PNG layers, files and JSON (what the API reads in 4.6), as (path, data, type) to
+    upload; returns the JSON's path too. Nothing is sent here: see upload_all."""
+    uploads: list[tuple[str, bytes, str]] = []
 
     def put(name: str, data: bytes) -> str:
         path = f"{clave}/{name}"
-        backend.upload(path, data, TIPOS[name[name.rfind(".") :]])
+        uploads.append((path, data, TIPOS[name[name.rfind(".") :]]))
         return path
 
     layers = [layer_entry(layer, put(f"{layer.id}.png", layer.png)) for layer in producto.layers]
@@ -135,7 +138,14 @@ def store(backend: Backend, clave: str, producto: Producto) -> str:
         "comparison": comparison,
         "files": files,
     }
-    return put("producto.json", json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
+    return put("producto.json", json.dumps(manifest, ensure_ascii=False).encode("utf-8")), uploads
+
+
+def upload_all(backend: Backend, uploads: list[tuple[str, bytes, str]]) -> None:
+    """All files of a task at once (K1: one by one they took 1 to 3 s). Any failure raises, so the
+    task is not recorded and comes back after its timeout."""
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda upload: backend.upload(*upload), uploads))
 
 
 def unavailable(products: tuple[str, ...], message: str) -> list[dict]:
@@ -192,14 +202,15 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         return "no_disponible"
 
     records = []
+    stored = {producto.product: store(backend, keys[producto.product], producto) for producto in delivered}
     with fase("subida"):
-        uploads = {producto.product: store(backend, keys[producto.product], producto) for producto in delivered}
+        upload_all(backend, [upload for _, uploads in stored.values() for upload in uploads])
     for producto in delivered:
         key = keys[producto.product]
         records.append({
             "producto": producto.product,
             "estado": "listo",
-            "resultado": {"clave": key, "ruta": uploads[producto.product], "fecha_dato": producto.data_date, "proveedor": provider_of(producto, provider)},
+            "resultado": {"clave": key, "ruta": stored[producto.product][0], "fecha_dato": producto.data_date, "proveedor": provider_of(producto, provider)},
             "mensaje": producto.message,
         })
     with fase("base"):

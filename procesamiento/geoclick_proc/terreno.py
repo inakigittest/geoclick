@@ -17,7 +17,7 @@ from .leyendas import COBERTURA as COLORES_COBERTURA
 from .leyendas import PENDIENTE, PENDIENTE_CORTES, PENDIENTE_ETIQUETAS, VIRIDIS
 from .parametros import COBERTURA, COBERTURA_VERSION, DEM, RESOLUCION
 from .salidas import Capa, Producto, by_class, geotiff, layer_png, ramp
-from .stac import load_static, open_catalog
+from .stac import load_static, shared_catalog
 
 # Source and the detail delivered: the coarser of the data's own resolution and the 20 m grid.
 FUENTE_DEM = ("Copernicus DEM GLO-30", 30)
@@ -47,7 +47,7 @@ def slope_degrees(dem: np.ndarray, resolution: float = RESOLUCION) -> np.ndarray
 
 def load_terrain(area: Area, catalog: pystac_client.Client | None = None) -> Terreno:
     """DEM (bilinear) and WorldCover 2.0.0 (nearest) on the 20 m grid, read at the same time."""
-    catalog = catalog or open_catalog()
+    catalog = catalog or shared_catalog()
     grid = area.grid()
     with fase("lectura"), ThreadPoolExecutor(max_workers=2) as pool:
         dem = pool.submit(load_static, catalog, *DEM, area, grid)
