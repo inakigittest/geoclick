@@ -48,6 +48,18 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | 7.5 | **Regresión y cobertura:** GitHub Actions en cada push: pruebas de base, API, procesamiento sin red y `web/` (lint, unitarias, build, Playwright con datos de ejemplo); cobertura del backend ≥ 70 % (pytest-cov) | CI en verde en `main`; cobertura medida |
 | 7.6 | **Cierre:** informe de pruebas para la tesis (matriz CP, KPI medidos, carga, seguridad, monitoreo) | Documento revisado por el autor |
 
+## Respuestas del autor (01-11-2026)
+
+- **CP-12 (carga): pospuesta.** El autor pregunta si se puede hacer en local para no perjudicar la página; se le
+  explicó que en local se mide el equipo y no Vercel, y que sin usuarios reales una tanda corta contra producción no
+  perjudica a nadie. Queda para cuando el autor decida.
+- **Nuevo pedido:** botón «¿Olvidaste tu contraseña?» en Ingresar, que funcione de verdad, y verificar el correo al
+  crear la cuenta. Ambos necesitan enviar correos a cualquier dirección: el correo de Supabase por defecto solo llega
+  a los integrantes del proyecto, y Resend sin dominio verificado solo envía a la dirección del dueño. Opciones
+  presentadas: dominio propio con Resend, o Gmail por SMTP con una contraseña de aplicación (sin comprar dominio).
+- Monitoreo: se le explicó la diferencia entre UptimeRobot y el vigilante propio, y otras opciones; esperando su
+  elección.
+
 ## Preguntas para el autor
 
 1. **CP-12:** ¿la prueba literal (20 consultas a la vez, en 3 tandas) o la del informe con k6 (20 usuarios virtuales
