@@ -36,10 +36,42 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | 5.0 ✅ | Medir: costo de una fecha de radar, de una temporada óptica y de la hidrología, en local y en Vercel; tamaño del paquete con scipy en Linux | Tamaño de las partes (y la reducción del radar) decidido con números |
 | 5.1 ✅ | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
 | 5.2 ✅ | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
-| 5.3 | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
+| 5.3 ✅ | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.3: inundaciones
+
+- `geoclick_proc/inundaciones.py`: las funciones del notebook (§6.4 y celda 7) con sus mismos umbrales
+  (`parametros.py`): búsqueda Sentinel-1 RTC y órbita con más pasadas; VV en dB con mediana 3 × 3; referencia de
+  verano (enero a marzo, hasta 12 pasadas); escaneo de **todas** las pasadas a 100 m (agua anómala en la llanura,
+  % de terreno alto y de llanura oscurecidos, % con dato); sospecha de nieve; hasta 6 eventos separados por 10 días;
+  cada evento mapeado a 20 m (agua nueva, pendiente < 5°, HAND ≤ 15 m, manchas de 5 píxeles o más).
+- Lectura **en paralelo (24 hilos)**: la referencia, el escaneo y los mapas de evento. La búsqueda STAC reintenta
+  hasta 3 veces (el catálogo cortó una vez la conexión a mitad de la paginación).
+- **Validación con los tres reportes** (2019-01-01 a 2026-10-15, grilla completa como el notebook):
+
+  | Área | Pasadas | Eventos | Fecha mayor del escaneo |
+  |---|---|---|---|
+  | Pichiquillaipe 81 km² | 316 (órbita 164) | 1: 29-05-2026, 0,315 km², 4,21 m sobre el río | 0,26 km², 6,378 % alto, 35,135 % llanura |
+  | Pichiquillaipe 25 km² | 316 | ninguno | 29-05-2026 con sospecha de nieve (9,583 % alto, 17,241 % llanura) |
+  | San José de Maipo | 347 (órbita 83) | ninguno | 0 km² en todas |
+
+- **Producto INUND** (tarea `radarHistory`, registrada en `worker.TAREAS` y `worker.CALCULOS`): `FloodData`
+  (`radarPasses`, eventos con fecha, km² y altura sobre el río), capa «Inundaciones por punto» (1, 2, 3 o más; solo
+  si hubo eventos), `inundaciones.tif` (frecuencia, 255 fuera del polígono) y `escaneo_radar.csv` (una fila por
+  pasada). Sin ríos o sin pasadas: no disponible, con devolución (`SIN_RADAR`). El módulo se importa al usarlo, para
+  que scipy no alargue el arranque en frío de la cola rápida.
+- **En el sitio:** una consulta Eventos de 80,3 km² sobre Pichiquillaipe pasó por la cola histórica sola. INUND
+  quedó listo con lo mismo del informe (316 pasadas, 1 evento de 0,32 km² el 29-05-2026) en **35,2 s en una
+  invocación** (lectura 4,0 s; hidrología 2,3; búsqueda 3,5; referencia 2,8; escaneo 16,1; eventos 4,8; capas y
+  subida 0,4). La capa carga desde Storage y pinta 783 píxeles (≈ 787 celdas de 20 m). ALUV e INCEN siguen
+  en cola hasta 5.4. Capturas a 1440/768/390 revisadas; se corrigió «1 detectadas» → «1 detectada».
+- Pruebas: 6 locales de las reglas (`test_inundaciones.py`, con un valle sintético que tiene una inundación y una
+  fecha con nieve), 3 del worker y la de colores de la leyenda; 4 de referencia con red (los tres reportes y el
+  producto sobre el polígono, ~3 min). `procesamiento/` suma 84 (68 locales, 16 con red).
+- Limpieza: la de pruebas reales ahora también borra los mensajes de `consultas_historicas`.
 
 ## Paso 5.2: la cola histórica
 

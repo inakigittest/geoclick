@@ -16,12 +16,12 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.3 `POST /api/consultas` y `GET /api/consultas/{id}`, con disponibilidad en STAC | ✅ |
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
-| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 a 5.2 ✅ (cola histórica lista, registro vacío); sigue 5.3 |
+| **Objetivo 5: análisis histórico en partes de < 300 s** | **En curso**: 5.0 a 5.3 ✅ (inundaciones como el informe, 35 s en Vercel); sigue 5.4 |
 
 Pruebas al cierre: 99 de base (`npm run db:test` en la raíz), 140 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 24. Procesamiento: 60 pruebas (`python -m uv run pytest` en `procesamiento/`).
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 24. Procesamiento: 84 pruebas, 68 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 16 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -31,12 +31,13 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 5, paso 5.3:** inundaciones (INUND, tarea `radarHistory`) en `procesamiento/geoclick_proc/`, sobre la
-  base hidrológica (5.1): búsqueda S1 RTC, órbita con más pasadas, referencia de verano, escaneo de todas las
-  fechas a 100 m en paralelo (16–32 hilos), sospecha de nieve, elección de eventos y mapas a 20 m (§6.4). Validar:
-  Pichiquillaipe 81 km² 1 evento de 0,32 km² el 29-05-2026; 25 km² ninguno; San José de Maipo 0 en 347 pasadas.
-  Registrar la tarea en `worker.TAREAS` y `worker.CALCULOS` (así el worker histórico empieza a tomarla) y
-  verificar en el sitio que una consulta con Eventos procese su tarea de radar sola.
+- **Objetivo 5, paso 5.4:** aluviones e incendios (ALUV, INCEN; tarea `opticalSeasons`) por temporada seca
+  (enero a marzo) consecutiva, sobre la base hidrológica (dominio de aluvión) y Sentinel-2 (§6.5). Validar:
+  Pichiquillaipe 18,5 y 6,5 ha (25 km²), 135,9 y 71,6 ha (81 km²); San José de Maipo 173,3 y 99,4 ha. Registrar
+  la tarea en `worker.TAREAS` y `worker.CALCULOS`. Patrón: `inundaciones.py` (lectura en paralelo, producto con
+  capa solo si hay algo, CSV) y su prueba en el sitio (`inund_real.py` + `paso53.cjs` en la carpeta temporal).
+- INUND ya se procesa en el sitio: una consulta con Eventos deja ALUV e INCEN en cola (estado «procesando»)
+  hasta 5.4; la limpieza borra esos mensajes.
 - Limpieza tras pruebas reales: borrar primero las cuentas (arrastran sus consultas) y después `resultado` y
   los mensajes; al revés, la regla de `consulta_producto` impide borrar resultados en uso.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas

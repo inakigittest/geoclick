@@ -175,7 +175,7 @@ export function EventsSection({ floods, scars, burns }: { floods?: FloodData; sc
           <p className="num -mt-2 text-sm text-muted">
             {floods.events.length === 0
               ? `Ninguna detectada en ${formatInteger(floods.radarPasses)} pasadas de radar.`
-              : `${floods.events.length} detectadas en ${formatInteger(floods.radarPasses)} pasadas de radar.`}
+              : `${floods.events.length} ${floods.events.length === 1 ? 'detectada' : 'detectadas'} en ${formatInteger(floods.radarPasses)} pasadas de radar.`}
           </p>
           {floods.events.length > 0 && (
             <Table
