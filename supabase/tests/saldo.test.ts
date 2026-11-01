@@ -628,7 +628,8 @@ describe('waking the worker up (step 4.5)', () => {
     await reserve(id, ['TERRENO', 'IMAGENES'])
     const made = (await calls()).slice(before)
     expect(made).toHaveLength(2)
-    expect(made[0]).toMatchObject({ url: URL_WORKER, timeout_milliseconds: 290000 })
+    // pg_net hangs up after 3 s and the worker keeps running (step 5.6).
+    expect(made[0]).toMatchObject({ url: URL_WORKER, timeout_milliseconds: 3000 })
     expect(made[0].headers['X-Worker-Secret']).toBe(SECRET)
 
     const rich = await activePerson({}, ['10x'])
@@ -748,6 +749,13 @@ describe('the historical queue (step 5.2)', () => {
       'https://geoclick.example/worker/historica',
       'https://geoclick.example/worker/historica',
     ])
+  })
+
+  it('pg_net hangs up on every worker call after 3 s, so none holds the next batch (step 5.6)', async () => {
+    const { rows } = await db.query<{ url: string; timeout_milliseconds: number }>(
+      'select url, timeout_milliseconds from net.http_request_queue order by id desc limit 3')
+    const timeouts = Object.fromEntries(rows.map((row) => [row.url.split('/').pop(), row.timeout_milliseconds]))
+    expect(timeouts).toEqual({ rapida: 3000, historica: 3000 })
   })
 
   it('a worker takes only the task it asks for; the rest stay visible and untouched', async () => {
