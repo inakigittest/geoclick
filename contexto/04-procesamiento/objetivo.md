@@ -42,7 +42,40 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 | 4.3 ✅ | Clima del período (TEMP, PRECIP): Open-Meteo, NASA POWER de respaldo | Serie diaria y mensual; precipitación de Pichiquillaipe coherente con el informe |
 | 4.4 ✅ | Worker: toma tareas de la cola, caché, Storage, estado por producto, liquida al terminar la última; Tabla 33 | Pruebas de entrega completa, parcial con devolución y desde la caché |
 | 4.5 ✅ | Activación: pg_net al encolar + barrido con pg_cron cada minuto; secreto compartido | Una consulta recién creada se procesa sola |
+| 4.7 ✅ | Bajar K1: medir fases en Vercel y acortar la tarea óptica (autor, 31-10-2026) | P95 ≤ 15 s con 25 km² y ≤ 30 s con 81 km² en el sitio publicado |
 | 4.6 ✅ | La API entrega capas (URL firmadas) y datos; Resultado los muestra; Vercel en `gru1` | En el sitio publicado: consulta completa con capas reales; medición de K1; capturas |
+
+## Paso 4.7: K1 bajo 15 s
+
+- **Medir primero** (`geoclick_proc/cronometro.py`): cada tarea informa sus fases en la respuesta del worker,
+  que Supabase guarda en `net._http_response`. En Vercel, la tarea óptica: catálogo 0,7 s, búsqueda 1,6 s,
+  nubes 2,7–3,5 s, bandas 3,4–5,3 s, capas 0,6 s, subida 1,0–2,8 s.
+- **Cambios** (todos medidos antes y después):
+  - las bandas de la fecha más nueva se leen **mientras** se revisan las nubes (casi siempre es la elegida);
+  - todos los archivos de una tarea se suben a la vez (subida de 1–2,8 s a 0,2–0,6 s);
+  - el cliente del catálogo se reusa en la instancia; la búsqueda pide 24 escenas y más solo si ninguna sirve;
+  - GDAL corta una lectura colgada a los 20 s (5 s para conectar) y la reintenta.
+- **Hallazgo: el límite de tokens de Planetary Computer.** Tras unos 10 pedidos por minuto, su API de tokens SAS
+  responde 429 con `retry-after: 52`, y planetary-computer espera; eso daba tareas de 50 a 70 s. Como cada
+  token sirve ~45 min para todo un contenedor, las instancias del worker **los comparten en Supabase**
+  (migración `…002100`: `privado.token_sas`, `tokens_sas()` y `guardar_token_sas()`, solo `service_role`), y
+  `pg_cron` los **renueva por adelantado** cada 10 minutos fuera de las consultas (migración `…002200`:
+  `POST /worker/tokens` renueva los de Sentinel-2, DEM y WorldCover con menos de 20 minutos de vida;
+  `llamar_worker` ahora recibe la ruta).
+- **K1 en el sitio publicado** (`gru1`, sin caché, Terreno + Imágenes, `consulta.tiempo_resp_ms`):
+
+  | 25 km² | Arica | Antofagasta | Copiapó | La Serena | Valparaíso | Santiago | Rancagua | Talca | Concepción | Temuco | Valdivia | Puerto Montt |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | antes (4.6) | | | | 13,2 | 16,2 | 12,7 | | | 10,4 | 11,5 | | 10,6 |
+  | después | 7,6 | 11,5 | 6,2 | 9,8 | 6,5 | 8,2 | 6,5 | 10,2 | 6,5 | 9,7 | 10,6 | 6,0 |
+
+  **K1 cumple**: las 12 bajo 15 s (máximo 11,5 s, mediana ~8 s). Con 81 km² (cuenta avanzada): Santiago 8,1 s y
+  Concepción 8,1 s, bajo 30 s.
+- Pruebas: 96 de base (4 nuevas), 60 de `procesamiento/` (51 locales, 9 con red). Todo lo de prueba se borró.
+- **Pendiente de diseño (hallado al limpiar):** `consulta_producto.resultado_id` es `on delete set null`, pero un
+  producto `listo` o `desde_cache` debe tener resultado: un `resultado` usado por alguna consulta no se puede
+  borrar. Cuando se borren los resultados vencidos (30 días), habrá que decidir qué pasa con esos productos
+  (por ejemplo, un estado «vencido» o permitir el nulo); se resuelve con la limpieza programada.
 
 ## Paso 4.6: los resultados en pantalla, y K1
 
@@ -219,10 +252,10 @@ y el reporte PDF (objetivo 6). Mientras tanto, sus mensajes esperan en `consulta
 
 ## Para más adelante
 
-- **K1:** bajar la tarea óptica (10–13 s). Ideas, en orden: medir cada fase en Vercel (búsqueda, revisión de
-  nubes, lectura de bandas, PNG, subida); subir los archivos en paralelo; reusar el cliente del catálogo entre
-  invocaciones; WebP en vez de PNG para el color real (750 KB a 1 MB por capa); menos fechas por lote de nubes.
-  La prueba de carga CP-12 (20 consultas simultáneas) es del objetivo 7.
+- K1 con carga: la prueba CP-12 (20 consultas simultáneas, P95 ≤ 15 s) es del objetivo 7; los tokens
+  compartidos ya evitan el 429 de Planetary Computer, pero la concurrencia de Vercel y del catálogo no se midió.
+- WebP en vez de PNG para el color real (750 KB a 1 MB por capa) si el tiempo de carga en el navegador lo pide.
+- Limpieza programada de resultados vencidos (ver «Pendiente de diseño» en el paso 4.7).
 - Exponer los GeoTIFF para descargar (URL firmadas), junto con el reporte PDF del objetivo 6.
 - Catálogo de respaldo (Copernicus Data Space) para Planetary Computer.
 
