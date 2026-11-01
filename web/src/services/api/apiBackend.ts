@@ -621,20 +621,19 @@ export function createBackendOn(supabase: Client): Backend {
       return toTriaged(must(await supabase.from('incidencia').select('*, perfil(nombre, correo)').eq('id', id).single()) as IncidentRow)
     },
     async stats() {
-      const me = await requireProfile()
-      if (me.rol !== 'admin') throw new AuthError('sin_permiso')
-      const [queryCount, accounts, charged, incidents] = await Promise.all([
-        supabase.from('consulta').select('id', { count: 'exact', head: true }),
+      await requireAdmin()
+      // RLS shows the admin every query: their times and products are K1, K3, K4 and K9 (step 6.5).
+      const [rows, accounts, incidents] = await Promise.all([
+        supabase.from('consulta').select(QUERY_COLUMNS).order('creada_en', { ascending: false }),
         supabase.from('perfil').select('id', { count: 'exact', head: true }).eq('estado', 'activa'),
-        supabase.from('consulta').select('creditos_cobrados').not('creditos_cobrados', 'is', null),
         supabase.from('incidencia').select('*'),
       ])
+      const all = (must(rows) as unknown as QueryRow[]).map(toQuery)
       return {
-        queries: queryCount.count ?? 0,
+        queries: all.length,
         accounts: accounts.count ?? 0,
-        creditsCharged: must(charged).reduce((sum, row) => sum + (row.creditos_cobrados ?? 0), 0),
-        // The query KPIs read the queries' products and times; they arrive with the API (objective 3).
-        kpis: computeKpis([], must(incidents).map(toIncident), new Date()),
+        creditsCharged: all.reduce((sum, query) => sum + (query.chargedCredits ?? 0), 0),
+        kpis: computeKpis(all, must(incidents).map(toIncident), new Date()),
       }
     },
   }

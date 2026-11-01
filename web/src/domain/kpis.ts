@@ -56,7 +56,8 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
     (i) => i.respondedAt !== null && Date.parse(i.respondedAt) - Date.parse(i.createdAt) <= FIRST_RESPONSE_MS,
   ).length
 
-  // Each query with climate makes one Open-Meteo call for its series and one for the history.
+  // Each query with climate makes one Open-Meteo call for its series and at least one for the history (the
+  // cell lookup; the 45 years only when the cell is new, step 5.5).
   const today = now.toISOString().slice(0, 10)
   const openMeteoCalls = queries
     .filter((q) => q.createdAt.slice(0, 10) === today)
@@ -130,7 +131,7 @@ export function computeKpis(queries: Query[], incidents: Incident[], now: Date):
       value: `${openMeteoCalls} de ${OPEN_METEO_DAILY_LIMIT.toLocaleString('es-CL')}`,
       target: '≤ 80 % del límite diario',
       met: openMeteoCalls <= OPEN_METEO_DAILY_LIMIT * OPEN_METEO_ALERT_SHARE,
-      detail: 'Llamadas estimadas: una por serie de clima y una por clima histórico',
+      detail: 'Llamadas estimadas: una por serie de clima y una por clima histórico (la celda en caché evita bajar los 45 años)',
     },
     {
       id: 'K9',
