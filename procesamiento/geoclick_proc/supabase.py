@@ -53,6 +53,10 @@ class Supabase:
         )
         self._check(response, f"storage {path}")
 
+    def download(self, path: str) -> bytes:
+        response = self._client.get(f"{self._url}/storage/v1/object/{BUCKET}/{path}", headers=self._headers, timeout=TIMEOUT_S)
+        return self._check(response, f"storage {path}").content
+
     def remove(self, paths: list[str]) -> None:
         response = self._client.request(
             "DELETE", f"{self._url}/storage/v1/object/{BUCKET}", json={"prefixes": paths}, headers=self._headers, timeout=TIMEOUT_S

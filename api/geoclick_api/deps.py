@@ -8,6 +8,7 @@ from fastapi import Request
 from .config import Settings, load_settings
 from .database import Database, SupabaseDatabase
 from .stac import Catalog, StacCatalog
+from .worker import HttpWorker, Worker
 
 
 @lru_cache
@@ -27,3 +28,15 @@ def get_database(request: Request) -> Database | None:
 def get_catalog(request: Request) -> Catalog:
     client: httpx.AsyncClient = request.app.state.http
     return StacCatalog(client)
+
+
+def get_worker(request: Request) -> Worker | None:
+    """The worker service of the same deployment (Vercel Services: /worker/* next to /api/*); None without
+    the shared secret."""
+    settings = get_settings()
+    if not settings.worker_secret:
+        return None
+    host = request.headers.get("host", "")
+    scheme = "http" if host.startswith(("localhost", "127.0.0.1", "testserver")) else "https"
+    client: httpx.AsyncClient = request.app.state.http
+    return HttpWorker(f"{scheme}://{host}", settings.worker_secret, client)

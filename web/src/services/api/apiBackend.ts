@@ -468,11 +468,13 @@ export function createBackendOn(supabase: Client): Backend {
     },
   }
 
-  // The PDF report comes with objective 6; meanwhile each product downloads its table.
-  const notYet = 'El reporte PDF todavía no está disponible. Por ahora, descarga la tabla CSV de cada producto.'
   const storage: StorageApi = {
-    async getReportUrl() {
-      throw new RequestRejectedError(notYet)
+    async getReportUrl(queryId) {
+      // Made by the worker the first time it is asked for (step 6.2), then kept 30 days; a signed download.
+      const response = await callApi(`/api/consultas/${queryId}/reporte`, { method: 'POST' })
+      // The API's sentence (still running, try again later) arrives as a RequestRejectedError, shown as is.
+      if (!response.ok) throw await failure(response)
+      return ((await response.json()) as { url: string }).url
     },
     async getTableUrl(queryId, product) {
       // Built from the figures the API delivered, like the mock's.

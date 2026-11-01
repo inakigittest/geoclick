@@ -2,8 +2,9 @@
 
 import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Literal, Protocol
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -79,7 +80,9 @@ class Database(Protocol):
 
     async def read_json(self, path: str) -> dict[str, Any]: ...
 
-    async def sign(self, paths: list[str], seconds: int) -> dict[str, str]: ...
+    async def sign(self, paths: list[str], seconds: int, download: str | None = None) -> dict[str, str]: ...
+
+    async def get_report(self, query_id: UUID) -> str | None: ...
 
 
 PROFILE_COLUMNS = (
@@ -193,11 +196,27 @@ class SupabaseDatabase:
             raise DatabaseError(f"storage {path}: estado {response.status_code}")
         return response.json()
 
-    async def sign(self, paths: list[str], seconds: int) -> dict[str, str]:
-        """Signed URLs for files of the private bucket, valid `seconds`, in one request."""
+    async def sign(self, paths: list[str], seconds: int, download: str | None = None) -> dict[str, str]:
+        """Signed URLs for files of the private bucket, valid `seconds`, in one request. With `download`, the
+        file comes as an attachment with that name (a cross-origin link ignores the download attribute)."""
         response = await self._client.post(
             f"{self._storage}/object/sign/{BUCKET}", json={"expiresIn": seconds, "paths": paths}, headers=self._headers, timeout=TIMEOUT_S
         )
         if response.status_code != 200:
             raise DatabaseError(f"storage sign: estado {response.status_code}")
-        return {item["path"]: f"{self._storage}{item['signedURL']}" for item in response.json() if item.get("signedURL")}
+        suffix = f"&download={quote(download)}" if download else ""
+        return {item["path"]: f"{self._storage}{item['signedURL']}{suffix}" for item in response.json() if item.get("signedURL")}
+
+    async def get_report(self, query_id: UUID) -> str | None:
+        """The path of the query's report while it lasts (30 days), or None."""
+        now = datetime.now(UTC).isoformat()
+        response = await self._client.get(
+            f"{self._rest}/reporte",
+            params={"select": "ruta_storage", "consulta_id": f"eq.{query_id}", "expira_en": f"gt.{now}"},
+            headers=self._headers,
+            timeout=TIMEOUT_S,
+        )
+        if response.status_code != 200:
+            raise DatabaseError(f"reporte: estado {response.status_code}")
+        rows = response.json()
+        return rows[0]["ruta_storage"] if rows else None

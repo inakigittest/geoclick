@@ -703,6 +703,30 @@ describe('shared Planetary Computer tokens (step 4.7)', () => {
   })
 })
 
+describe('the PDF report of a query (step 6.2)', () => {
+  it('the worker records it for 30 days; asking again later renews it', async () => {
+    const id = await activePerson()
+    const { id: query } = (await reserve(id, ['TERRENO'])).rows[0]
+    await service('select guardar_reporte($1, $2)', [query, `reportes/${query}.pdf`])
+    const first = await as<{ ruta_storage: string; dias: number }>(id,
+      'select ruta_storage, round(extract(epoch from expira_en - creado_en) / 86400) as dias from reporte where consulta_id = $1', [query])
+    expect(first.rows).toEqual([{ ruta_storage: `reportes/${query}.pdf`, dias: '30' }])
+    await service('select guardar_reporte($1, $2)', [query, `reportes/${query}-2.pdf`])
+    const again = await service<{ n: number; ruta_storage: string }>('select count(*)::int as n, max(ruta_storage) as ruta_storage from reporte where consulta_id = $1', [query])
+    expect(again.rows).toEqual([{ n: 1, ruta_storage: `reportes/${query}-2.pdf` }])
+  })
+
+  it("only the worker writes it, and nobody reads another person's", async () => {
+    const owner = await activePerson()
+    const other = await activePerson()
+    const { id: query } = (await reserve(owner, ['TERRENO'])).rows[0]
+    expect(await errorOf(() => as(owner, 'select guardar_reporte($1, $2)', [query, 'x.pdf']))).toMatch(/permission denied/)
+    await service('select guardar_reporte($1, $2)', [query, 'reportes/x.pdf'])
+    expect((await as(other, 'select * from reporte where consulta_id = $1', [query])).rows).toEqual([])
+    expect((await as(owner, 'select * from reporte where consulta_id = $1', [query])).rows).toHaveLength(1)
+  })
+})
+
 describe('the climate record per model cell (step 5.5)', () => {
   const cell = (lat: number, lon: number) =>
     service<{ fuente: string; desde: string; hasta: string; serie: { precip_mm: number[] } }>(

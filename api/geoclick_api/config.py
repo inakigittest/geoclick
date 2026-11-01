@@ -14,6 +14,8 @@ class Settings:
     supabase_secret_key: str | None
     # Vercel sets it on every deployment; "local" otherwise.
     version: str
+    # Shared with the worker: the API calls it for the PDF report (step 6.2), as Supabase does for the queues.
+    worker_secret: str | None = None
 
     @property
     def configured(self) -> bool:
@@ -41,5 +43,6 @@ def load_settings(env: dict[str, str] | None = None, env_file: Path = LOCAL_ENV)
     return Settings(
         supabase_url=url.rstrip("/") if url else None,
         supabase_secret_key=merged.get("SUPABASE_SECRET_KEY") or None,
+        worker_secret=merged.get("WORKER_SECRET") or None,
         version=(merged.get("VERCEL_GIT_COMMIT_SHA") or "local")[:7],
     )

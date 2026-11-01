@@ -14,9 +14,10 @@ import json
 import secrets
 import traceback
 from functools import lru_cache
+from uuid import UUID
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Body, FastAPI, Header, HTTPException
 
 from geoclick_proc.config import Settings, load_settings
 
@@ -102,3 +103,25 @@ def renew_tokens(x_worker_secret: str | None = Header(default=None)) -> dict:
     with httpx.Client() as client:
         return logged({"tokens": tokens.refresh(SupabaseBackend(Supabase(settings, client)))})
 
+
+
+@app.post("/worker/reporte")
+def report(body: dict = Body(...), x_worker_secret: str | None = Header(default=None)) -> dict:
+    """The PDF of a finished query (step 6.2): the API calls this the first time someone asks for it."""
+    settings = get_settings()
+    check_secret(settings, x_worker_secret)
+    try:
+        consulta = str(UUID(str(body.get("consulta"))))
+    except ValueError:
+        raise HTTPException(422, "Falta el id de la consulta.") from None
+    from geoclick_proc.entrega_reporte import ReporteNoListo, make_report
+    from geoclick_proc.supabase import Supabase
+
+    with httpx.Client() as client:
+        try:
+            path = make_report(Supabase(settings, client), consulta)
+        except LookupError:
+            raise HTTPException(404, "La consulta no existe.") from None
+        except ReporteNoListo:
+            raise HTTPException(409, "La consulta todavía no termina.") from None
+    return logged({"reporte": path})

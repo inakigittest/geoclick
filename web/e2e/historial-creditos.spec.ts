@@ -73,6 +73,8 @@ test.describe('credits (CU-15, CU-16)', () => {
 })
 
 test('an organisation member sees the monthly cap', async ({ page }) => {
+  // The sample movements are October 2026's: "this month" is read on the sample data's own last day.
+  await page.clock.setFixedTime(new Date('2026-10-31T12:00:00-03:00'))
   await startSignedIn(page, 'admin_org')
   await page.goto('/creditos')
   await expect(page.getByText('Tope mensual de tu organización')).toBeVisible()

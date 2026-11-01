@@ -56,6 +56,7 @@ export function ResultsPage() {
   const [chosenLayer, setChosenLayer] = useState<string | null>(null)
   const [opacity, setOpacity] = useState(0.85)
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [preparingReport, setPreparingReport] = useState(false)
 
   const query = useLiveQuery(queryId)
 
@@ -86,11 +87,15 @@ export function ResultsPage() {
 
   async function handleDownloadReport() {
     setDownloadError(null)
+    // The first time, the report is drawn from the delivered products: a few seconds.
+    setPreparingReport(true)
     try {
-      download(await backend.storage.getReportUrl(query!.id), `geoclick_${query!.id}.pdf`)
+      download(await backend.storage.getReportUrl(query!.id), `geoclick_${formatQueryId(query!.id)}.pdf`)
     } catch (error) {
       // A reason the backend explains (no report yet) is shown as is; anything else may pass on retrying.
       setDownloadError(error instanceof RequestRejectedError ? error.message : 'No se pudo preparar el reporte. Intenta de nuevo.')
+    } finally {
+      setPreparingReport(false)
     }
   }
 
@@ -133,8 +138,8 @@ export function ResultsPage() {
                 Comparar períodos
               </LinkButton>
             )}
-            <Button variant={finished ? 'primary' : 'secondary'} disabled={!finished} onClick={handleDownloadReport}>
-              Descargar reporte PDF
+            <Button variant={finished ? 'primary' : 'secondary'} disabled={!finished || preparingReport} onClick={handleDownloadReport}>
+              {preparingReport ? 'Preparando el reporte…' : 'Descargar reporte PDF'}
             </Button>
           </div>
           {downloadError && <p className="text-sm text-negative">{downloadError}</p>}
