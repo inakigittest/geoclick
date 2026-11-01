@@ -20,6 +20,7 @@ informe sigue en `../CONTEXTO_PROTOTIPO_GEOCLICK.md`; aquí va lo que se decide 
 | `03-api/objetivo.md` | API FastAPI en Vercel (objetivo 3) |
 | `04-procesamiento/objetivo.md` | Paquete de procesamiento y worker de consulta rápida (objetivo 4) |
 | `05-historico/objetivo.md` | Análisis histórico en el plan Hobby (objetivo 5) |
+| `06-reporte-admin/objetivo.md` | Reporte PDF, descargas, soporte y panel de administración (objetivo 6) |
 
 Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuentra Claude Code.
 
@@ -32,7 +33,7 @@ Las habilidades (skills) están en `../.claude/skills/`, porque ahí las encuent
 | 3 | API FastAPI en Vercel: `POST /consultas`, `GET /consultas/{id}`, `/api/health` | T08, T09 | ✅ Terminado (pasos 3.0–3.4) |
 | 4 | Paquete `procesamiento/` extraído del notebook + worker de consulta rápida | T09–T11 | ✅ Terminado (4.0–4.7); K1 cumple (máx. 11,5 s a 25 km²) |
 | 5 | Worker de análisis histórico (INUND, ALUV/INCEN, CLIMA_HIST) | T09, T12 | ✅ Terminado (5.0–5.6); K9 y CP-14 cumplen (Informe 81 km² 2019–2026 en 31–112 s) |
-| 6 | Reporte PDF, panel admin, incidencias | T13 | Pendiente |
+| 6 | Reporte PDF, descargas, soporte y panel admin | T13 | En curso (`06-reporte-admin/objetivo.md`) |
 | 7 | Pruebas CP-01 a CP-16, carga, seguridad y monitoreo | T14, T15 | Pendiente |
 
 El orden de 2 a 7 es una propuesta; se confirma al cerrar cada objetivo.

@@ -18,7 +18,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
-| **Objetivo 6: reporte PDF, panel admin, incidencias** | Pendiente: proponer pasos al autor |
+| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | Pasos 6.0–6.6 confirmados (`06-reporte-admin/objetivo.md`); sigue 6.0 |
 
 Pruebas al cierre: 103 de base (`npm run db:test` en la raíz), 141 unitarias y 79 de interfaz en `web/`, 68 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -33,10 +33,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6** (`../CONTEXTO_PROTOTIPO_GEOCLICK.md`, T13): reporte PDF (secciones del notebook; los productos ya
-  traen las cifras del reporte: `years`, `months`, `largest` del clima histórico, `burns` y `composites` de las
-  temporadas, el escaneo de radar en CSV), panel de administración e incidencias. Empezar proponiendo los pasos al
-  autor, como en los objetivos anteriores. Pendiente del 5: contraste de quemas con CONAF y «Datos para Resiliencia».
+- **Objetivo 6, paso 6.0:** diseño del reporte PDF (índice y maqueta) a partir de la celda 25 del notebook y los tres
+  reportes PDF de la carpeta; secciones según los productos de la consulta. Decisiones del autor (01-11-2026): PDF
+  para toda consulta terminada, al pedirlo, guardado 30 días; gráficos con ReportLab; descargas GeoTIFF y CSV por
+  producto; el admin hace de soporte. Pendiente del 5: contraste de quemas con CONAF y «Datos para Resiliencia».
 - pg_net corta toda llamada al worker a los 3 s (paso 5.6): lo que hace cada llamada está en el log de Vercel, no en
   `net._http_response`. Línea de tiempo de una consulta: archivos de pgmq (`vt` − visibilidad, `archived_at`).
 - Pruebas en el sitio: `informe_real.py` (secuencial / ráfaga), `sin_espera_real.py`, `shots/paso56.cjs` en la
