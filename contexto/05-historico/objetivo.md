@@ -37,9 +37,43 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | 5.1 ✅ | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
 | 5.2 ✅ | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
 | 5.3 ✅ | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
-| 5.4 | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
+| 5.4 ✅ | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.4: aluviones e incendios
+
+- `geoclick_proc/temporadas.py`: las celdas 13 y 17 del notebook con sus mismos umbrales. Por cada año del período,
+  la temporada seca (enero a marzo, cortada en la fecha final); Sentinel-2 con nubes de tesela < 30 %, los 5 días
+  menos nublados; reflectancia con el desfase de la línea base 04.00, solo píxeles despejados y sin nieve (SCL 2, 4,
+  5, 6, 7), apilados en float16 como el notebook y mediana. Entre temporadas consecutivas (si una no tiene imágenes,
+  el intervalo salta sobre ella): agua conocida (mar, ríos, JRC, cobertura 80) y NDWI > 0 fuera; **cicatriz** con
+  ΔNDVI < −0,10, Δbrillo > 0,02, dominio de aluvión, fuera de zona urbana, bajo 2.500 m y manchas de 4 píxeles;
+  **quema** con dNBR > 0,27, ΔNDVI < −0,10, NDVI previo ≥ 0,3, apertura morfológica y manchas de 1 ha.
+- Búsquedas de las 8 temporadas y lectura de las ~40 escenas **en paralelo**. La búsqueda STAC con reintentos
+  pasó a `stac.search_items` (la usan también las inundaciones).
+- **Validación con los reportes** (2019-01-01 a 2026-10-15, grilla completa):
+  - **Pichiquillaipe 25 y 81 km²: exactos.** Las mismas 5 escenas por temporada (fechas desde/hasta), y por
+    intervalo las mismas hectáreas de cicatrices, número de manchas y hectáreas quemadas; totales 18,52/6,52 ha y
+    135,92/71,64 ha (reporte: 18,5/6,5 y 135,9/71,6); el detalle de cada quema (% del área, cobertura más afectada
+    con su %, elevación y pendiente medianas) igual al reporte.
+  - **San José de Maipo:** las mismas temporadas y escenas. El reporte salió de una versión anterior del notebook:
+    sus cicatrices se reproducen **exactas** (hectáreas y manchas en los 7 intervalos) sin la exclusión de agua
+    conocida y NDWI que el notebook agregó después; sus quemas no se reproducen con ninguna combinación de las
+    reglas actuales (se probaron todas: agua por partes, NDWI, NDVI mínimo, apertura, zona urbana, cota). Con el
+    notebook actual: 169,2 ha de cicatrices y 73,6 ha quemadas (reporte 173,3 y 99,4). Anotado como hallazgo.
+- **Productos** (tarea `opticalSeasons`, registrada en el worker): ALUV e INCEN con `SeasonData` (`seasons` por
+  intervalo; ALUV con `patches`), `totalHa` (unión de los intervalos, como el reporte), `composites` (escenas y
+  fechas de cada temporada) e INCEN con `burns` (el detalle de cada quema). Capas «Cicatrices de aluvión o
+  remoción» y «Áreas quemadas» si hay algo; `cicatrices.tif` y `quemas.tif` con una banda por intervalo (255 fuera
+  del polígono). Con menos de dos temporadas con imágenes: no disponibles, con devolución (`SIN_TEMPORADAS`).
+- **En el sitio:** una consulta Eventos de 80,3 km² sobre Pichiquillaipe, 2019–2026, quedó **completada en 44,5 s**
+  con los 98 créditos cobrados: radar en 34,1 s y temporadas en 36,4 s, cada una en su invocación y en paralelo
+  (temporadas: búsqueda 1,7 s, lectura de escenas 24,0 s, cambios 2,7 s). Sobre el polígono (un poco menor que la
+  grilla) da 132,5 ha de cicatrices y 62,0 quemadas. Capas y tabla por temporada revisadas a 1440/768/390.
+- Pruebas: 5 locales de las reglas (`test_temporadas.py`), 1 del worker y la de colores; 4 de referencia con red
+  (los dos reportes de Pichiquillaipe exactos, San José de Maipo, y los productos sobre el polígono).
+  `procesamiento/` suma 94 (74 locales, 20 con red).
 
 ## Paso 5.3: inundaciones
 
