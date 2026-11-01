@@ -4,7 +4,7 @@ Tarea del informe: **T13** (reportes PDF y panel de administración). Fuente: `C
 incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (reporte y archivos), §9 (K3, K4, K7) y
 §10 (CP-10, CP-11).
 
-**Estado: 6.0 a 6.5 terminados (01-11-2026); sigue 6.6.**
+**Estado: terminado (01-11-2026): pasos 6.0 a 6.6.**
 
 ## Decisiones (01-11-2026, autor)
 
@@ -39,10 +39,43 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 | 6.3 ✅ | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
 | 6.4 ✅ | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
 | 6.5 ✅ | Estadísticas con datos reales: K1, K3, K4, K9 desde `consulta` y `consulta_producto`; estado de proveedores | Panel con cifras reales; **CP-11** (un no admin no modifica el catálogo) |
-| 6.6 | Vencimiento a 30 días de `resultado` y `reporte`: limpieza programada sin romper las consultas que los usan (pendiente del 4.7) | Prueba de base y una corrida en el sitio |
+| 6.6 ✅ | Vencimiento (decisión del autor: archivos 24 h, cifras para siempre): limpieza programada sin romper las consultas que los usan (pendiente del 4.7) | Prueba de base y una corrida en el sitio |
 
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
+
+## Paso 6.6: archivos 24 horas, cifras para siempre
+
+- **Decisión del autor (01-11-2026):** guardar 24 horas y decirlo en las políticas de uso, con la recomendación de no
+  perder la consulta: una mezcla. Los **mapas, GeoTIFF, CSV y el PDF** se borran 24 h después de terminar la consulta; las
+  **cifras y tablas** (el `producto.json` de cada producto, unos KB) quedan para siempre; una consulta vencida se puede
+  **repetir**. Costo aceptado: la caché también dura 24 h (K4 más difícil).
+- **Base** (migración `…003000`): `resultado.expira_en` y `reporte.expira_en` a 24 h; `resultado.archivos_borrados_en`;
+  `completar_tarea` renueva un resultado recalculado (24 h y archivos de nuevo) y **extiende 24 h** uno servido desde la
+  caché, para que la consulta nueva tenga su plazo; `guardar_reporte` a 24 h; `tomar_resultados_vencidos` (los marca
+  primero: la caché deja de servirlos y nadie más los toma) y `tomar_reportes_vencidos` (borra las filas), solo para el
+  worker; `llamar_worker('limpieza')`; `privado.barrer_vencidos()` y `pg_cron` cada 15 minutos
+  (`geoclick-limpieza-vencidos`), que llama solo si hay algo vencido. Así se resolvió el pendiente del 4.7: la fila de
+  `resultado` no se borra (la consulta la sigue usando), solo sus archivos.
+- **Worker:** `/worker/limpieza` (`geoclick_proc/limpieza.py`): toma los vencidos, lista cada carpeta en Storage y borra
+  todo menos `producto.json`, y los PDF (de a 1.000 rutas). La caché (`cached`) sirve solo resultados con archivos y con
+  al menos 10 minutos por delante. `Supabase.files_in` (listar una carpeta).
+- **API:** lee `expira_en` y `archivos_borrados_en` de cada resultado; un producto vigente trae `filesUntil`; uno vencido
+  trae sus cifras con `expired: true`, sin capas ni archivos (no se firma nada suyo). El reporte: si ya existía se sigue
+  entregando; si no y los archivos vencieron, 410 `reporte_vencido` con la explicación.
+- **Frontend:** Resultado dice «Los mapas, archivos y el reporte se guardan 24 horas: descárgalos antes del <fecha> a las
+  <hora>»; vencida, «Los mapas y archivos de esta consulta vencieron… Las cifras y tablas siguen aquí» con **Repetir
+  consulta** (abre Nueva consulta con la misma área, fechas, servicios y comparación; no cobra hasta enviarla); cada
+  producto vencido dice «Mapas y archivos vencidos». Políticas de uso: sección «Conservación de los resultados» y la
+  caché «en las últimas 24 horas»; preguntas frecuentes: «¿Cuánto tiempo se guardan mis resultados?».
+- **En el sitio:** una consulta de Terreno, Imágenes y Clima con su PDF mostró «descárgalos antes del 02-11-2026 a las
+  03:37»; vencida a mano y con el barrido real (`barrer_vencidos` → pg_net → worker), quedaron sus 7 resultados marcados
+  y en Storage solo sus 7 `producto.json`; el PDF y su fila, borrados. La página mostró las cifras (terreno, cobertura,
+  clima histórico, tablas CSV) sin mapas ni archivos, el reporte explicó que venció, y «Repetir consulta» abrió Nueva
+  consulta con 24,9 km², los 3 servicios y 60 créditos. Capturas a 1440/768/390 revisadas.
+- Pruebas: base 111 (4 nuevas: 24 h y extensión por caché, toma única y recálculo, reportes vencidos, barrido cada 15
+  min), API 80 (2 nuevas), procesamiento 92 locales (2 nuevas), web 144 unitarias (polígono de ida y vuelta) y 82 de
+  interfaz.
 
 ## Paso 6.5: estadísticas con datos reales
 

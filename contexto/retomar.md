@@ -1,6 +1,6 @@
 # Para retomar
 
-Última sesión: 01-11-2026. Objetivos 1 a 5 terminados: cualquier consulta, incluido el Informe completo con el
+Última sesión: 01-11-2026. Objetivos 1 a 6 terminados: cualquier consulta, incluido el Informe completo con el
 análisis histórico, se crea en el sitio, se procesa sola y muestra sus capas y cifras reales. K1 cumple (12 consultas
 de 25 km² entre 6 y 11,5 s); K9 y CP-14 también (Informe de 81 km² 2019–2026 en 31–112 s, ninguna invocación sobre 300 s).
 Sitio publicado en https://geoclick-three.vercel.app (app + API con Vercel Services), en `origin/main`, contra el
@@ -18,12 +18,13 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | 3.4 Frontend contra la API, con Realtime | ✅ |
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
-| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | 6.0 a 6.5 ✅ (PDF, descargas, soporte, estadísticas reales); sigue 6.6 (vencimiento a 30 días) |
+| **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | ✅ 6.0 a 6.6 (archivos 24 h, cifras para siempre) |
+| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | Pendiente: proponer pasos al autor |
 
-Pruebas al cierre: 107 de base (`npm run db:test` en la raíz), 143 unitarias y 82 de interfaz en `web/`, 78 de
+Pruebas al cierre: 111 de base (`npm run db:test` en la raíz), 144 unitarias y 82 de interfaz en `web/`, 80 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 30. Procesamiento: 112 pruebas, 90 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 31. Procesamiento: 114 pruebas, 92 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -33,11 +34,15 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Objetivo 6, paso 6.6:** vencimiento a 30 días de `resultado` y `reporte` (pendiente de diseño del paso 4.7): un
-  `resultado` usado por una `consulta_producto` en estado listo/desde_cache no se puede borrar (FK `set null` contra la
-  regla `listo ⇒ resultado`). Proponer al autor qué pasa con las consultas cuyos resultados vencen (por ejemplo, el
-  producto pasa a un estado «vencido» o la caché solo deja de servir y los archivos se borran) y programar la limpieza
-  con pg_cron (archivos de Storage y filas). Mirar `…000300_consultas.sql` (checks) y `…001900_worker.sql`.
+- **Objetivo 7** (`../CONTEXTO_PROTOTIPO_GEOCLICK.md` §10, T14–T15): pruebas CP-01 a CP-16 (muchas ya cubiertas en
+  pasos anteriores: reunirlas y completar las que falten), CP-12 carga (20 consultas rápidas simultáneas, P95 ≤ 15 s;
+  ojo con Fluid compute: con 3 Informes a la vez las tareas duraron 2–3 veces más, paso 5.6), seguridad (asesor de
+  Supabase, secretos, RLS) y monitoreo (UptimeRobot sobre /api/health para K2; incidencias de origen «monitoreo»).
+  Empezar proponiendo los pasos al autor. Pendiente anotado: texto de la pregunta frecuente «¿Esta versión usa datos
+  reales?», que quedó desactualizado.
+- Conservación (6.6): archivos 24 h, cifras para siempre; `pg_cron` `geoclick-limpieza-vencidos` cada 15 min →
+  `/worker/limpieza`. Para probarla en el sitio: vencer a mano (`update resultado set expira_en = now() - …`) y llamar
+  `select privado.barrer_vencidos()`.
 - Soporte (6.4): `/admin/incidencias`; para probar en el sitio hace falta una cuenta admin de prueba (`update perfil set
   rol = 'admin'` sobre una `geoclick.prueba.*`, que se borra al final).
 - Reporte PDF (6.2): `POST /api/consultas/{id}/reporte` → worker `/worker/reporte` → `reportes/<consulta>.pdf` y

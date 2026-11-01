@@ -95,6 +95,7 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 | 31-10-2026 | **Colas (paso 3.2):** pgmq 1.5.1 con `consultas_rapidas` y `consultas_historicas`; un mensaje por tarea de la cotización en la cola de su grupo, enviado por un trigger en la misma transacción que la reserva; las roles de la API no tienen acceso al esquema `pgmq` (`03-api/objetivo.md`) | Propuesta |
 | 31-10-2026 | **CU-17 (paso 3.3):** antes de cobrar, la API busca en Planetary Computer al menos una escena en el período por tarea satelital (Sentinel-2 L2A con nubes de tesela < 80 % para imagen reciente y aluviones/incendios; Sentinel-1 RTC para inundaciones; Sentinel-2 en la ventana de comparación). Sin escenas: 422 con `sin_imagenes` y no se cobra; catálogo caído tras un reintento: 503 y no se cobra. Elegir la escena despejada sobre el área es del worker | Propuesta |
 | 31-10-2026 | **API de consultas (paso 3.3):** `POST /api/consultas` revisa primero en la base (`revisar_consulta`), luego STAC, luego reserva; `GET /api/consultas/{id}` lee con el token de la persona para que decida la RLS (la de otro = 404, igual que inexistente). Respuestas con la forma de `Query` del frontend; saldo y tope = 402, cuenta inactiva = 403, problemas = 422 con `issues` (`03-api/objetivo.md`) | Propuesta |
+| 01-11-2026 | **Conservación (paso 6.6):** mapas, archivos y PDF se guardan **24 horas**; las cifras y tablas de cada producto, **para siempre**; una consulta vencida se puede repetir; va en las políticas de uso y en las preguntas frecuentes. La caché dura 24 h (servir desde ella extiende el plazo). Limpieza por el worker cada 15 min (`pg_cron`). Reemplaza los 30 días del informe (§5: `resultado.expira_en`, `reporte.expira_en`) | Autor |
 | 01-11-2026 | **Estadísticas (paso 6.5):** K1, K3, K4 y K9 con las consultas reales; K7 no cuenta como atrasada una incidencia aún dentro de sus 24 h; «Sin medir aquí» solo para K2, K5 y K6 (se miden fuera) y «Sin datos aún» para los propios sin datos. CP-11 verificado en el sitio (RLS) | Propuesta |
 | 01-11-2026 | **Soporte (paso 6.4):** el admin atiende las incidencias en `/admin/incidencias` con `gestionar_incidencia`: la primera respuesta fija `respondida_en` (K7), «resuelta» exige respuesta, una cerrada no se toca; prioridades P1 servicio caído, P2 función clave, P3 problema acotado, P4 duda o mejora | Propuesta |
 | 01-11-2026 | **Entrega del PDF (paso 6.2):** `POST /api/consultas/{id}/reporte` (solo consultas terminadas y legibles por RLS); la API pide al worker que lo genere la primera vez (`/worker/reporte`, con `WORKER_SECRET`), queda en `reportes/<consulta>.pdf` y en `reporte` por 30 días, y se entrega con URL firmada como adjunto. El bucket `resultados` admite ahora PDF | Propuesta |
@@ -140,6 +141,10 @@ El informe (`.docx`), los PDF y la carpeta `primera iteración/` quedan fuera de
 - **Objetivo 3:** endpoint de cotización con el número real de escenas del catálogo STAC.
 
 ## Pendientes del frontend
+
+- **Preguntas frecuentes, «¿Esta versión usa datos reales?»:** dice que el procesamiento no está conectado y que los
+  resultados son de ejemplo; desde el objetivo 4 el sitio procesa datos reales (solo los pagos siguen simulados).
+  Proponer el texto nuevo al autor.
 
 - **Mapas base Esri** (`World_Imagery`, `World_Boundaries_and_Places`, `World_Street_Map`) se usan sin
   API key; confirmar sus condiciones de uso o migrar a ArcGIS Location Platform con key (Tabla 45).
