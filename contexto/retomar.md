@@ -65,6 +65,8 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 - Portada: *El producto en acción*, con imágenes reales del reporte de San José de Maipo (`01-frontend/portada.md`).
 - Logo: propuesta 02 «Clic sobre el terreno», cursor naranja sobre curvas en tinta, Sora solo en el nombre
   (`01-frontend/logo.md`).
+- San José de Maipo, aluviones e incendios: su reporte salió de una versión anterior del notebook; se mantiene el
+  notebook actual (169,2 ha de cicatrices y 73,6 quemadas, reporte 173,3 y 99,4) y queda como hallazgo (autor, 01-11-2026).
 - Dirección visual: taste-skill, modo app screens, estilo `framed-sheet` con la paleta turquesa del boceto.
 
 ## Cómo trabajar

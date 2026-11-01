@@ -37,7 +37,7 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | 5.1 ✅ | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
 | 5.2 ✅ | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
 | 5.3 ✅ | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
-| 5.4 ✅ | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
+| 5.4 ✅ | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²); San José de Maipo, hallazgo (versión anterior del notebook) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
 
@@ -61,7 +61,9 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
     sus cicatrices se reproducen **exactas** (hectáreas y manchas en los 7 intervalos) sin la exclusión de agua
     conocida y NDWI que el notebook agregó después; sus quemas no se reproducen con ninguna combinación de las
     reglas actuales (se probaron todas: agua por partes, NDWI, NDVI mínimo, apertura, zona urbana, cota). Con el
-    notebook actual: 169,2 ha de cicatrices y 73,6 ha quemadas (reporte 173,3 y 99,4). Anotado como hallazgo.
+    notebook actual: 169,2 ha de cicatrices y 73,6 ha quemadas (reporte 173,3 y 99,4). **Decisión del autor
+    (01-11-2026): se mantiene el notebook actual y estas cifras quedan como hallazgo**; las del reporte, como
+    referencia de la versión anterior.
 - **Productos** (tarea `opticalSeasons`, registrada en el worker): ALUV e INCEN con `SeasonData` (`seasons` por
   intervalo; ALUV con `patches`), `totalHa` (unión de los intervalos, como el reporte), `composites` (escenas y
   fechas de cada temporada) e INCEN con `burns` (el detalle de cada quema). Capas «Cicatrices de aluvión o
