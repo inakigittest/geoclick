@@ -261,7 +261,7 @@ def season_products(area: Area, date_from: date, date_to: date) -> list[Producto
             return Producto(
                 product=code, source=source,
                 data={"kind": "temporadas", "seasons": per_interval, "totalHa": hectares(union_mask), "composites": seasons, **extra},
-                layers=layers, files={f"{legend}.tif": geotiff(bands, base.grid, nodata=255)}, **common,
+                layers=layers, files={f"{legend}.tif": geotiff(bands, base.grid, nodata=255, descriptions=[f"{i.start}–{i.end}" for i in result.intervals])}, **common,
             )
 
         return [

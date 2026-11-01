@@ -105,3 +105,7 @@ def test_png_and_geotiff_round_trip():
         assert tiff.crs.to_epsg() == 32719
         assert tiff.compression.value == "DEFLATE"
         assert tiff.read(1).tolist() == values.tolist()
+    # Several bands, each with its name: the season intervals of ALUV and INCEN.
+    stack = np.stack([values, values * 2]).astype("float32")
+    with MemoryFile(geotiff(stack, grid, descriptions=["2019–2020", "2020–2021"])) as memory, memory.open() as tiff:
+        assert tiff.count == 2 and tiff.descriptions == ("2019–2020", "2020–2021")

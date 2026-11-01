@@ -112,9 +112,9 @@ def png(rgba: np.ndarray) -> bytes:
         return memory.read()
 
 
-def geotiff(values: np.ndarray, grid: GeoBox, nodata: float = np.nan) -> bytes:
+def geotiff(values: np.ndarray, grid: GeoBox, nodata: float = np.nan, descriptions: list[str] | None = None) -> bytes:
     """The layer in its UTM grid, deflate-compressed, as the notebook saved them. A 3-D array
-    (bands, y, x) is written as several bands."""
+    (bands, y, x) is written as several bands, named by `descriptions` (QGIS shows them)."""
     dtype = values.dtype.name
     bands = values if values.ndim == 3 else values[None]
     with MemoryFile() as memory:
@@ -130,4 +130,6 @@ def geotiff(values: np.ndarray, grid: GeoBox, nodata: float = np.nan) -> bytes:
             compress="deflate",
         ) as tiff:
             tiff.write(bands)
+            for i, description in enumerate(descriptions or [], start=1):
+                tiff.set_band_description(i, description)
         return memory.read()
