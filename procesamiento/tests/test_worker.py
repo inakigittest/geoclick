@@ -31,10 +31,15 @@ class FakeBackend:
         self.blocked: set[str] = set()
         self.provider_log: list[tuple[str, bool]] = []
         self.shared_tokens: list[dict] = []
+        self.taken: list[tuple[str, int, str | None]] = []
         self.saved_tokens: list[tuple[str, str, str]] = []
 
-    def take(self, cola, seconds):
-        return self.tasks.pop(0) if self.tasks else None
+    def take(self, cola, seconds, tarea=None):
+        self.taken.append((cola, seconds, tarea))
+        for i, waiting in enumerate(self.tasks):
+            if waiting.cola == cola and (tarea is None or waiting.tarea == tarea):
+                return self.tasks.pop(i)
+        return None
 
     def archive(self, cola, msg_id):
         self.archived.append(msg_id)
@@ -358,3 +363,41 @@ def test_the_tokens_endpoint_needs_the_secret(monkeypatch):
     with TestClient(main.app) as client:
         assert client.post("/worker/tokens").status_code == 401
         assert client.post("/worker/tokens", headers={"X-Worker-Secret": "otro"}).status_code == 401
+
+
+# --- the historical queue (step 5.2) -------------------------------------------------------------
+
+
+def historical(tarea: str = "climateHistory", msg_id: int = 20) -> Tarea:
+    return Tarea(msg_id=msg_id, intentos=1, consulta_id="c1", tarea=tarea, cola=worker.COLA_HISTORICA)
+
+
+def test_with_no_historical_task_computed_yet_nothing_is_taken():
+    backend = FakeBackend(tasks=[historical()])
+    assert worker.historical_tasks() == []
+    assert worker.drain_historical(backend).tareas == []
+    # The task stays in the queue, untouched: no attempt is counted against it.
+    assert backend.taken == [] and len(backend.tasks) == 1
+
+
+def test_one_historical_task_per_call_archived_in_its_queue(monkeypatch):
+    def climate(q):
+        return [Producto("CLIMA_HIST", "climateHistory", "ERA5/ERA5-Land vía Open-Meteo", None, "2026-10-25", {"kind": "clima_historico"})]
+
+    monkeypatch.setitem(worker.TAREAS, "climateHistory", (("CLIMA_HIST",), "Open-Meteo", "Sin datos de clima; no se cobró."))
+    monkeypatch.setitem(worker.CALCULOS, "climateHistory", climate)
+    backend = FakeBackend(tasks=[historical(msg_id=20), historical(msg_id=21), task(msg_id=1)])
+    summary = worker.drain_historical(backend)
+    assert [(t["tarea"], t["resultado"]) for t in summary.tareas] == [("climateHistory", "listo")]
+    assert backend.taken == [(worker.COLA_HISTORICA, worker.VISIBILIDAD_HISTORICA_S, "climateHistory")]
+    assert backend.archived == [20]
+    # The other historical task and the fast one wait for their own calls.
+    assert [t.msg_id for t in backend.tasks] == [21, 1]
+
+
+def test_the_historical_endpoint_needs_the_secret(monkeypatch):
+    settings = Settings(supabase_url="https://x.supabase.co", supabase_secret_key="sb_secret_x", worker_secret="s3cret", version="v")
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+    with TestClient(main.app) as client:
+        assert client.post("/worker/historica").status_code == 401
+        assert client.post("/worker/historica", headers={"X-Worker-Secret": "otro"}).status_code == 401

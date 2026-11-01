@@ -616,7 +616,7 @@ describe('waking the worker up (step 4.5)', () => {
     expect(await errorOf(() => as(id, 'select configurar_worker($1, $2)', [URL_WORKER, SECRET]))).toMatch(/permission denied/)
   })
 
-  it('once configured, each fast task queued makes one call with the secret; historical ones none', async () => {
+  it('once configured, each fast task queued makes one call with the secret (historical ones: step 5.2)', async () => {
     await service('select configurar_worker($1, $2)', [URL_WORKER, 'y'.repeat(40)])
     // Configuring again replaces the values instead of adding secrets.
     await service('select configurar_worker($1, $2)', [URL_WORKER, SECRET])
@@ -634,7 +634,11 @@ describe('waking the worker up (step 4.5)', () => {
     const rich = await activePerson({}, ['10x'])
     const beforeEvents = (await calls()).length
     await reserve(rich, ['EVENTOS'])
-    expect((await calls()).length).toBe(beforeEvents)
+    // Since step 5.2 each historical task wakes the historical worker.
+    expect((await calls()).slice(beforeEvents).map((call) => call.url)).toEqual([
+      'https://geoclick.example/worker/historica',
+      'https://geoclick.example/worker/historica',
+    ])
   })
 
   it('a rejected reservation calls nobody', async () => {
@@ -695,6 +699,44 @@ describe('shared Planetary Computer tokens (step 4.7)', () => {
     expect(await errorOf(() => as(id, 'select * from tokens_sas()'))).toMatch(/permission denied/)
     expect(await errorOf(() => as(id, `select guardar_token_sas('u', 't', now())`))).toMatch(/permission denied/)
     expect(await errorOf(() => as(id, 'select * from privado.token_sas'))).toMatch(/permission denied/)
+  })
+})
+
+describe('the historical queue (step 5.2)', () => {
+  const calls = () => db.query<{ url: string }>('select url from net.http_request_queue order by id').then(({ rows }) => rows.map((row) => row.url))
+
+  it('each historical task queued wakes the historical worker; each fast one, the fast worker', async () => {
+    const before = (await calls()).length
+    const rich = await activePerson({}, ['10x'])
+    await reserve(rich, ['TERRENO', 'EVENTOS'])
+    const made = (await calls()).slice(before)
+    expect(made).toEqual([
+      'https://geoclick.example/worker/rapida',
+      'https://geoclick.example/worker/historica',
+      'https://geoclick.example/worker/historica',
+    ])
+  })
+
+  it('a worker takes only the task it asks for; the rest stay visible and untouched', async () => {
+    await db.query(`select pgmq.purge_queue('consultas_historicas')`)
+    const rich = await activePerson({}, ['10x'])
+    const consulta = (await reserve(rich, ['EVENTOS', 'CLIMA'])).rows[0].id
+    const { rows } = await service<{ tarea_codigo: string; intentos: number }>(`select * from tomar_tareas('consultas_historicas', 10, 330, 'climateHistory')`)
+    expect(rows.map((row) => [row.tarea_codigo, row.intentos])).toEqual([['climateHistory', 1]])
+    const waiting = await db.query<{ tarea: string; read_ct: number }>(
+      `select message ->> 'tarea' as tarea, read_ct from pgmq.q_consultas_historicas where message ->> 'consulta' = $1 and vt <= now() order by msg_id`,
+      [consulta],
+    )
+    expect(waiting.rows).toEqual([{ tarea: 'radarHistory', read_ct: 0 }, { tarea: 'opticalSeasons', read_ct: 0 }])
+  })
+
+  it('the historical sweep calls while a historical task is waiting, every minute', async () => {
+    const sweep = () => db.query<{ id: number | null }>('select privado.barrer_cola_historica() as id').then(({ rows }) => rows[0]?.id ?? null)
+    expect(await sweep()).not.toBeNull()
+    await db.query(`select pgmq.purge_queue('consultas_historicas')`)
+    expect(await sweep()).toBeNull()
+    const { rows } = await db.query<{ schedule: string }>(`select schedule from cron.job where jobname = 'geoclick-barrido-cola-historica'`)
+    expect(rows).toEqual([{ schedule: '* * * * *' }])
   })
 })
 

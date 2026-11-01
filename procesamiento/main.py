@@ -69,6 +69,20 @@ def fast_queue(x_worker_secret: str | None = Header(default=None)) -> dict:
     return {"tareas": summary.tareas}
 
 
+@app.post("/worker/historica")
+def historical_queue(x_worker_secret: str | None = Header(default=None)) -> dict:
+    """One historical task per call (objective 5): Supabase calls this when one is queued and every
+    minute as a sweep, like /worker/rapida."""
+    settings = get_settings()
+    check_secret(settings, x_worker_secret)
+    from geoclick_proc.supabase import Supabase, SupabaseBackend
+    from geoclick_proc.worker import drain_historical
+
+    with httpx.Client() as client:
+        summary = drain_historical(SupabaseBackend(Supabase(settings, client)))
+    return {"tareas": summary.tareas}
+
+
 @app.post("/worker/tokens")
 def renew_tokens(x_worker_secret: str | None = Header(default=None)) -> dict:
     """Planetary Computer tokens renewed ahead of expiry (pg_cron, every 10 minutes; step 4.7)."""

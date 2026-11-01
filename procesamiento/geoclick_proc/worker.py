@@ -26,6 +26,11 @@ from .salidas import Capa, Producto
 from .terreno import load_terrain, terrain_products
 
 COLA_RAPIDA = "consultas_rapidas"
+COLA_HISTORICA = "consultas_historicas"
+# Historical tasks: one per invocation, hidden longer than a function may live (300 s), so no other
+# invocation takes it while it runs.
+VISIBILIDAD_HISTORICA_S = 330
+HISTORICAS = ("radarHistory", "opticalSeasons", "climateHistory")
 # Seconds a taken task stays hidden: more than a fast task takes, less than a function's 300 s.
 VISIBILIDAD_S = 120
 MAX_INTENTOS = 3
@@ -43,6 +48,7 @@ class Tarea:
     intentos: int
     consulta_id: str
     tarea: str
+    cola: str = COLA_RAPIDA
 
 
 @dataclass
@@ -56,7 +62,7 @@ class Consulta:
 
 
 class Backend(Protocol):
-    def take(self, cola: str, seconds: int) -> Tarea | None: ...
+    def take(self, cola: str, seconds: int, tarea: str | None = None) -> Tarea | None: ...
     def archive(self, cola: str, msg_id: int) -> None: ...
     def query(self, consulta_id: str) -> Consulta | None: ...
     def cached(self, clave: str) -> str | None: ...
@@ -158,30 +164,30 @@ def unavailable(products: tuple[str, ...], message: str) -> list[dict]:
 def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCULOS) -> str:
     """Processes one task; returns what happened, for the logs and the tests."""
     if task.tarea not in TAREAS:
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "tarea_desconocida"
     products, provider, empty_message = TAREAS[task.tarea]
     consulta = backend.query(task.consulta_id)
     if consulta is None or consulta.settled:
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "descartada"
     if task.intentos > MAX_INTENTOS:
         # Taken again and again without an answer (the function died each time): give up and refund.
         backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "no_disponible"
 
     keys = {code: cache_key(code, consulta) for code in products}
     cached = {code: backend.cached(key) for code, key in keys.items()}
     if all(cached.values()):
         backend.complete(consulta.id, task.tarea, [{"producto": code, "estado": "desde_cache", "resultado_id": cached[code]} for code in products])
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "cache"
 
     if provider == PLANETARY_COMPUTER and backend.provider_blocked(provider):
         # Tabla 33: an open circuit and no backup provider yet (Copernicus Data Space comes later).
         backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "no_disponible"
 
     try:
@@ -194,14 +200,14 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
             # Not archived: it comes back after VISIBILIDAD_S with one more attempt.
             return "reintento"
         backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "no_disponible"
 
     if provider == PLANETARY_COMPUTER:
         backend.record_provider(provider, True)
     if delivered is None:
         backend.complete(consulta.id, task.tarea, unavailable(products, empty_message))
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
         return "no_disponible"
 
     records = []
@@ -218,13 +224,34 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         })
     with fase("base"):
         backend.complete(consulta.id, task.tarea, records)
-        backend.archive(COLA_RAPIDA, task.msg_id)
+        backend.archive(task.cola, task.msg_id)
     return "listo"
 
 
 @dataclass
 class Resumen:
     tareas: list[dict] = field(default_factory=list)
+
+
+def run_measured(backend: Backend, task: Tarea, clock: Callable[[], float]) -> dict:
+    """One task with its phases and the shared tokens around it; a failure is logged and the task
+    comes back after its visibility timeout."""
+    t0 = clock()
+    with medir() as fases:
+        with fase("tokens"):
+            before = tokens.load(backend)
+        try:
+            outcome = run_task(backend, task)
+        except Exception:
+            # Storage or the database failed: logged, and the task comes back after its timeout.
+            traceback.print_exc()
+            outcome = "error"
+        tokens.save_new(backend, before)
+    return {
+        "consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1),
+        # Where the time went (step 4.7); Supabase keeps it in net._http_response.
+        "fases": fases,
+    }
 
 
 def drain(backend: Backend, budget_s: float, clock: Callable[[], float] = time.monotonic) -> Resumen:
@@ -235,20 +262,22 @@ def drain(backend: Backend, budget_s: float, clock: Callable[[], float] = time.m
         task = backend.take(COLA_RAPIDA, VISIBILIDAD_S)
         if task is None:
             break
-        t0 = clock()
-        with medir() as fases:
-            with fase("tokens"):
-                before = tokens.load(backend)
-            try:
-                outcome = run_task(backend, task)
-            except Exception:
-                # Storage or the database failed: logged, and the task comes back after its timeout.
-                traceback.print_exc()
-                outcome = "error"
-            tokens.save_new(backend, before)
-        summary.tareas.append({
-            "consulta": task.consulta_id, "tarea": task.tarea, "resultado": outcome, "segundos": round(clock() - t0, 1),
-            # Where the time went (step 4.7); Supabase keeps it in net._http_response.
-            "fases": fases,
-        })
+        summary.tareas.append(run_measured(backend, task, clock))
+    return summary
+
+
+def historical_tasks() -> list[str]:
+    """The historical tasks this worker can compute; the others stay in the queue untouched."""
+    return [tarea for tarea in HISTORICAS if tarea in CALCULOS and tarea in TAREAS]
+
+
+def drain_historical(backend: Backend, clock: Callable[[], float] = time.monotonic) -> Resumen:
+    """One historical task, the first one waiting among those this worker computes: each may take
+    minutes, so one invocation runs one (objective 5)."""
+    summary = Resumen()
+    for tarea in historical_tasks():
+        task = backend.take(COLA_HISTORICA, VISIBILIDAD_HISTORICA_S, tarea)
+        if task is not None:
+            summary.tareas.append(run_measured(backend, task, clock))
+            break
     return summary

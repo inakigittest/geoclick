@@ -66,12 +66,12 @@ class SupabaseBackend:
     def __init__(self, supabase: Supabase) -> None:
         self._db = supabase
 
-    def take(self, cola: str, seconds: int) -> Tarea | None:
-        rows = self._db.rpc("tomar_tareas", {"p_cola": cola, "p_cantidad": 1, "p_segundos": seconds})
+    def take(self, cola: str, seconds: int, tarea: str | None = None) -> Tarea | None:
+        rows = self._db.rpc("tomar_tareas", {"p_cola": cola, "p_cantidad": 1, "p_segundos": seconds, "p_tarea": tarea})
         if not rows:
             return None
         row = rows[0]
-        return Tarea(msg_id=row["msg_id"], intentos=row["intentos"], consulta_id=row["consulta_id"], tarea=row["tarea_codigo"])
+        return Tarea(msg_id=row["msg_id"], intentos=row["intentos"], consulta_id=row["consulta_id"], tarea=row["tarea_codigo"], cola=cola)
 
     def archive(self, cola: str, msg_id: int) -> None:
         self._db.rpc("archivar_tarea", {"p_cola": cola, "p_msg_id": msg_id})
