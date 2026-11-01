@@ -1,6 +1,7 @@
 import { NavArrowDown } from 'iconoir-react'
 import { Link } from 'react-router-dom'
 import { LinkButton } from '../components/ui/Button'
+import { isMockData } from '../services'
 
 interface FaqItem {
   question: string
@@ -56,7 +57,9 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: '¿Esta versión usa datos reales?',
     answer:
-      'Esta es la versión prototipo del Proyecto de Título. Mientras el procesamiento no esté conectado, los resultados de la aplicación son datos de ejemplo y los pagos son simulados, y cada pantalla lo indica. Las imágenes de la portada sí son resultados reales del procesamiento para San José de Maipo.',
+      isMockData
+        ? 'Esta copia de la aplicación funciona con datos de ejemplo: los resultados se generan en el navegador y no describen el área real, y los pagos son simulados; cada pantalla lo indica. La versión publicada calcula con datos reales. Las imágenes de la portada sí son resultados reales del procesamiento para San José de Maipo.'
+        : 'Sí. Las imágenes, el terreno, el clima y los eventos se calculan en el momento de tu consulta con datos satelitales y climáticos reales: Copernicus Sentinel-1 y Sentinel-2, Copernicus DEM, ESA WorldCover, JRC y ERA5-Land. Es la versión prototipo de un Proyecto de Título, así que los pagos todavía son simulados: no se cobra dinero real y la pantalla de pago lo indica.',
   },
 ]
 

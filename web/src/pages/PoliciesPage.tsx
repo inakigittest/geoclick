@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isMockData } from '../services'
 
 interface PolicySection {
   title: string
@@ -12,8 +13,10 @@ const SECTIONS: PolicySection[] = [
       <p>
         GeoClick! entrega una evaluación preliminar de un área de Chile continental a partir de imágenes satelitales y datos climáticos
         abiertos. Describe lo que ocurrió y cómo es el área; no calcula probabilidades ni pronósticos. Esta versión es el prototipo de
-        un Proyecto de Título: mientras el procesamiento no esté conectado, los resultados de la aplicación son datos de ejemplo y los
-        pagos son simulados, y cada pantalla lo indica.
+        un Proyecto de Título:{' '}
+        {isMockData
+          ? 'esta copia funciona con datos de ejemplo y pagos simulados, y cada pantalla lo indica.'
+          : 'los resultados se calculan con datos reales, pero los pagos son simulados y no se cobra dinero real.'}
       </p>
     ),
   },
