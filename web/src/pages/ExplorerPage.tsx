@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { CoordinateBoundsForm } from '../components/map/CoordinateBoundsForm'
 import { LocationSearch } from '../components/map/LocationSearch'
 import { MapControls } from '../components/map/MapControls'
@@ -30,10 +30,16 @@ export function ExplorerPage() {
   const { selectedArea, setSelectedArea } = useSelectedArea()
   const [drawShape, setDrawShape] = useState<DrawShape | null>(null)
   const [coordinateMode, setCoordinateMode] = useState(false)
-  const [services, setServices] = useState<ServiceCode[]>([])
+  // «Repetir consulta» (Resultado, step 6.6) brings the request; the area comes in the selected-area context.
+  const repeat = (useLocation().state as { repeat?: QueryRequest } | null)?.repeat
+  const [services, setServices] = useState<ServiceCode[]>(() => repeat?.services ?? [])
   const [today] = useState(todayIso)
-  const [period, setPeriod] = useState<Period>(() => ({ preset: '8', ...lastYears(DEFAULT_PERIOD_YEARS, today) }))
-  const [compare, setCompare] = useState<CompareChoice>(() => ({ enabled: false, preset: '3', date: yearsBefore(today, 3) }))
+  const [period, setPeriod] = useState<Period>(() =>
+    repeat ? { preset: 'otro', dateFrom: repeat.dateFrom, dateTo: repeat.dateTo } : { preset: '8', ...lastYears(DEFAULT_PERIOD_YEARS, today) },
+  )
+  const [compare, setCompare] = useState<CompareChoice>(() =>
+    repeat?.compare ? { enabled: true, preset: 'otra', date: repeat.compare.dateTo } : { enabled: false, preset: '3', date: yearsBefore(today, 3) },
+  )
   const [unavailable, setUnavailable] = useState<ServiceCode[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -53,6 +59,13 @@ export function ExplorerPage() {
       cancelled = true
     }
   }, [backend])
+
+  // A repeated query opens framed on its area.
+  useEffect(() => {
+    if (repeat && selectedArea) mapRef.current?.fitToArea(selectedArea)
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const check = useMemo(
     () => (selectedArea ? validateArea(toGeoJsonPolygon(selectedArea.vertices), userType) : null),

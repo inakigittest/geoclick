@@ -93,7 +93,7 @@ PROFILE_COLUMNS = (
 QUERY_COLUMNS = (
     "id,area,area_km2,fecha_desde,fecha_hasta,comparar_desde,comparar_hasta,servicios,estado,"
     "cotizacion,creditos_reservados,creditos_cobrados,creada_en,terminada_en,"
-    "consulta_producto(estado,mensaje_error,producto(codigo,tarea_codigo),resultado(ruta_storage))"
+    "consulta_producto(estado,mensaje_error,producto(codigo,tarea_codigo),resultado(ruta_storage,expira_en,archivos_borrados_en))"
 )
 
 

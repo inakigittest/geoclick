@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Legend } from '../components/results/Legend'
 import { layerKey } from '../components/results/layers'
 import { ProductList } from '../components/results/ProductList'
@@ -11,10 +11,12 @@ import { LoadingState } from '../components/ui/LoadingState'
 import { PRODUCTS } from '../domain/products'
 import type { ProductCode, ProductData, ProductResult, Query } from '../domain/types'
 import { useLiveQuery } from '../hooks/useLiveQuery'
+import { useSelectedArea } from '../hooks/useSelectedArea'
 import { useSession } from '../hooks/useSession'
 import { isMockData } from '../services'
 import { RequestRejectedError } from '../services/contracts'
 import { formatDate } from '../utils/dates'
+import { buildArea, fromGeoJsonPolygon } from '../utils/area'
 import { formatCredits, formatKm2, formatQueryId } from '../utils/format'
 
 /** Which layer to show first when several have arrived: the picture of the place, then its data. */
@@ -59,6 +61,8 @@ export function ResultsPage() {
   const [preparingReport, setPreparingReport] = useState(false)
 
   const query = useLiveQuery(queryId)
+  const navigate = useNavigate()
+  const { setSelectedArea } = useSelectedArea()
 
   const layers = useMemo(
     () =>
@@ -104,6 +108,17 @@ export function ResultsPage() {
     if (file) download(file.url, file.fileName)
   }
 
+  // Maps and files last 24 hours, the figures for good (step 6.6).
+  const delivered = query.products.filter((p) => p.status === 'listo' || p.status === 'desde_cache')
+  const expired = delivered.some((p) => p.expired)
+  const until = delivered.map((p) => p.filesUntil).filter((d): d is string => Boolean(d)).sort()[0]
+
+  function repeatQuery() {
+    // The same area, dates and services in Nueva consulta; nothing is charged until it is sent.
+    setSelectedArea(buildArea('polygon', fromGeoJsonPolygon(query!.area)))
+    navigate('/consultar', { state: { repeat: query!.request } })
+  }
+
   const terrain = dataOf(query, 'DEM', 'terreno')
   const cover = dataOf(query, 'COB', 'cobertura')
   const precip = dataOf(query, 'PRECIP', 'serie_mensual')
@@ -146,6 +161,24 @@ export function ResultsPage() {
         </div>
       </div>
 
+      {expired ? (
+        <div className="flex flex-col items-start gap-3 rounded-md border border-line bg-raised px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink">
+            Los mapas y archivos de esta consulta vencieron: se guardan 24 horas. Las cifras y tablas siguen aquí.
+          </p>
+          <Button variant="secondary" className="shrink-0" onClick={repeatQuery}>
+            Repetir consulta
+          </Button>
+        </div>
+      ) : (
+        until && (
+          <p className="num self-start text-sm text-muted">
+            Los mapas, archivos y el reporte se guardan 24 horas: descárgalos antes del {formatDate(until)} a las{' '}
+            {timeFormat.format(new Date(until))}.
+          </p>
+        )
+      )}
+
       {isMockData && (
         <p className="self-start rounded-md border border-pill-warning-line bg-pill-warning-bg px-3 py-2 text-sm text-pill-warning-ink">
           Datos de ejemplo: las capas y tablas se generan en el navegador y no describen el área real.
@@ -176,7 +209,9 @@ export function ResultsPage() {
               </label>
             </div>
           ) : (
-            <p className="text-sm text-muted">Las capas aparecen aquí a medida que llegan.</p>
+            <p className="text-sm text-muted">
+              {expired ? 'Los mapas vencieron; repite la consulta para verlos.' : 'Las capas aparecen aquí a medida que llegan.'}
+            </p>
           )}
         </div>
 

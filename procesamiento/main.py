@@ -125,3 +125,15 @@ def report(body: dict = Body(...), x_worker_secret: str | None = Header(default=
         except ReporteNoListo:
             raise HTTPException(409, "La consulta todavía no termina.") from None
     return logged({"reporte": path})
+
+
+@app.post("/worker/limpieza")
+def clean_up(x_worker_secret: str | None = Header(default=None)) -> dict:
+    """The files of results and reports past their 24 hours (step 6.6); pg_cron calls this when there are some."""
+    settings = get_settings()
+    check_secret(settings, x_worker_secret)
+    from geoclick_proc.limpieza import clean_expired
+    from geoclick_proc.supabase import Supabase
+
+    with httpx.Client() as client:
+        return logged({"limpieza": clean_expired(Supabase(settings, client))})

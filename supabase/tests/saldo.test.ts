@@ -703,6 +703,82 @@ describe('shared Planetary Computer tokens (step 4.7)', () => {
   })
 })
 
+describe('files kept 24 hours, figures for good (step 6.6)', () => {
+  const complete = (consulta: string, tarea: string, productos: object[]) =>
+    service('select * from completar_tarea($1, $2, $3)', [consulta, tarea, JSON.stringify(productos)])
+  const result = (clave: string) => ({ clave, ruta: `${clave}/producto.json`, fecha_dato: '2021-04-22', proveedor: 'Microsoft Planetary Computer' })
+  const hoursLeft = (clave: string) =>
+    db.query<{ h: string; borrados: boolean }>(
+      'select round(extract(epoch from expira_en - now()) / 3600) as h, archivos_borrados_en is not null as borrados from resultado where clave_cache = $1', [clave])
+      .then(({ rows }) => rows[0])
+
+  async function deliver(clave: string) {
+    const id = await activePerson()
+    const consulta = (await reserve(id, ['TERRENO'])).rows[0].id
+    await complete(consulta, 'terrain', [
+      { producto: 'DEM', estado: 'listo', resultado: result(`${clave}-dem`) },
+      { producto: 'COB', estado: 'listo', resultado: result(`${clave}-cob`) },
+    ])
+    return consulta
+  }
+
+  it('a new result keeps its files 24 hours; served from the cache, it gets 24 more', async () => {
+    await deliver('v1')
+    expect(await hoursLeft('v1-dem')).toEqual({ h: '24', borrados: false })
+    await db.query(`update resultado set expira_en = now() + interval '2 hours' where clave_cache = 'v1-dem'`)
+    const { rows } = await db.query<{ id: string }>(`select id from resultado where clave_cache = 'v1-dem'`)
+    const id = await activePerson()
+    const again = (await reserve(id, ['TERRENO'])).rows[0].id
+    await complete(again, 'terrain', [
+      { producto: 'DEM', estado: 'desde_cache', resultado_id: rows[0].id },
+      { producto: 'COB', estado: 'listo', resultado: result('v1b-cob') },
+    ])
+    expect(await hoursLeft('v1-dem')).toEqual({ h: '24', borrados: false })
+  })
+
+  it('the worker takes the expired results once; the query keeps them; a recomputation brings the files back', async () => {
+    const consulta = await deliver('v2')
+    await db.query(`update resultado set expira_en = now() - interval '1 minute' where clave_cache like 'v2-%'`)
+    const taken = await service<{ clave_cache: string }>('select clave_cache from tomar_resultados_vencidos(100)')
+    expect(taken.rows.map((r) => r.clave_cache).filter((c) => c.startsWith('v2-')).sort()).toEqual(['v2-cob', 'v2-dem'])
+    expect((await service<{ clave_cache: string }>('select clave_cache from tomar_resultados_vencidos(100)')).rows.filter((r) => r.clave_cache.startsWith('v2-'))).toEqual([])
+    // The query still points at its results (their producto.json, its figures, stays).
+    const products = await db.query<{ estado: string; con_resultado: boolean }>(
+      'select estado, resultado_id is not null as con_resultado from consulta_producto where consulta_id = $1', [consulta])
+    expect(products.rows).toEqual([{ estado: 'listo', con_resultado: true }, { estado: 'listo', con_resultado: true }])
+    expect(await hoursLeft('v2-dem')).toMatchObject({ borrados: true })
+    // The same area computed again: the result is renewed, files and 24 hours included.
+    await deliver('v2')
+    expect(await hoursLeft('v2-dem')).toEqual({ h: '24', borrados: false })
+  })
+
+  it('expired reports are taken and removed; only the worker may take anything', async () => {
+    const id = await activePerson()
+    const consulta = (await reserve(id, ['TERRENO'])).rows[0].id
+    await service('select guardar_reporte($1, $2)', [consulta, `reportes/${consulta}.pdf`])
+    await db.query(`update reporte set expira_en = now() - interval '1 minute' where consulta_id = $1`, [consulta])
+    const taken = await service<{ ruta_storage: string }>('select * from tomar_reportes_vencidos(100)')
+    expect(taken.rows.map((r) => r.ruta_storage)).toContain(`reportes/${consulta}.pdf`)
+    expect((await db.query('select 1 from reporte where consulta_id = $1', [consulta])).rows).toEqual([])
+    expect(await errorOf(() => as(id, 'select * from tomar_resultados_vencidos(1)'))).toMatch(/permission denied/)
+    expect(await errorOf(() => as(id, 'select * from tomar_reportes_vencidos(1)'))).toMatch(/permission denied/)
+  })
+
+  it('every 15 minutes the clean-up is called, only when something expired', async () => {
+    const sweep = () => db.query<{ id: number | null }>('select privado.barrer_vencidos() as id').then(({ rows }) => rows[0]?.id ?? null)
+    await service('select * from tomar_resultados_vencidos(10000)')
+    await service('select * from tomar_reportes_vencidos(10000)')
+    expect(await sweep()).toBeNull()
+    await deliver('v3')
+    await db.query(`update resultado set expira_en = now() - interval '1 minute' where clave_cache = 'v3-dem'`)
+    const id = await sweep()
+    const { rows } = await db.query<{ url: string; timeout_milliseconds: number }>('select url, timeout_milliseconds from net.http_request_queue where id = $1', [id])
+    expect(rows).toEqual([{ url: 'https://geoclick.example/worker/limpieza', timeout_milliseconds: 3000 }])
+    const { rows: jobs } = await db.query<{ schedule: string; command: string }>(`select schedule, command from cron.job where jobname = 'geoclick-limpieza-vencidos'`)
+    expect(jobs).toEqual([{ schedule: '*/15 * * * *', command: 'select privado.barrer_vencidos()' }])
+  })
+})
+
 describe('support handles incidents (step 6.4)', () => {
   async function incident(owner: string) {
     const { rows } = await db.query<{ id: string }>(
@@ -747,13 +823,13 @@ describe('support handles incidents (step 6.4)', () => {
 })
 
 describe('the PDF report of a query (step 6.2)', () => {
-  it('the worker records it for 30 days; asking again later renews it', async () => {
+  it('the worker records it for 24 hours (step 6.6); asking again later renews it', async () => {
     const id = await activePerson()
     const { id: query } = (await reserve(id, ['TERRENO'])).rows[0]
     await service('select guardar_reporte($1, $2)', [query, `reportes/${query}.pdf`])
     const first = await as<{ ruta_storage: string; dias: number }>(id,
-      'select ruta_storage, round(extract(epoch from expira_en - creado_en) / 86400) as dias from reporte where consulta_id = $1', [query])
-    expect(first.rows).toEqual([{ ruta_storage: `reportes/${query}.pdf`, dias: '30' }])
+      'select ruta_storage, round(extract(epoch from expira_en - creado_en) / 3600) as dias from reporte where consulta_id = $1', [query])
+    expect(first.rows).toEqual([{ ruta_storage: `reportes/${query}.pdf`, dias: '24' }])
     await service('select guardar_reporte($1, $2)', [query, `reportes/${query}-2.pdf`])
     const again = await service<{ n: number; ruta_storage: string }>('select count(*)::int as n, max(ruta_storage) as ruta_storage from reporte where consulta_id = $1', [query])
     expect(again.rows).toEqual([{ n: 1, ruta_storage: `reportes/${query}-2.pdf` }])

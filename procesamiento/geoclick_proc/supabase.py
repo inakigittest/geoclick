@@ -4,7 +4,7 @@ The worker's SQL functions (supabase/migrations/…001900_worker.sql) do the wri
 atomic; Storage holds the files of each result in the private `resultados` bucket.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -15,6 +15,8 @@ from .worker import Consulta, Tarea
 
 TIMEOUT_S = 20.0
 BUCKET = "resultados"
+# A cached result must keep its files at least this long after it is served.
+MARGEN_CACHE = timedelta(minutes=10)
 
 
 class SupabaseError(Exception):
@@ -56,6 +58,13 @@ class Supabase:
     def download(self, path: str) -> bytes:
         response = self._client.get(f"{self._url}/storage/v1/object/{BUCKET}/{path}", headers=self._headers, timeout=TIMEOUT_S)
         return self._check(response, f"storage {path}").content
+
+    def files_in(self, folder: str) -> list[str]:
+        """The paths of the files in a folder of the bucket (one level)."""
+        response = self._client.post(
+            f"{self._url}/storage/v1/object/list/{BUCKET}", json={"prefix": folder, "limit": 1000}, headers=self._headers, timeout=TIMEOUT_S
+        )
+        return [f"{folder}/{item['name']}" for item in self._check(response, f"storage list {folder}").json() if item.get("id")]
 
     def remove(self, paths: list[str]) -> None:
         response = self._client.request(
@@ -101,7 +110,9 @@ class SupabaseBackend:
         )
 
     def cached(self, clave: str) -> str | None:
-        rows = self._db.select("resultado", {"clave_cache": f"eq.{clave}", "expira_en": "gt.now()", "select": "id"})
+        """A result whose files still exist, with a margin: one about to expire is not served (step 6.6)."""
+        until = (datetime.now(UTC) + MARGEN_CACHE).isoformat()
+        rows = self._db.select("resultado", {"clave_cache": f"eq.{clave}", "expira_en": f"gt.{until}", "archivos_borrados_en": "is.null", "select": "id"})
         return rows[0]["id"] if rows else None
 
     def upload(self, path: str, data: bytes, content_type: str) -> None:

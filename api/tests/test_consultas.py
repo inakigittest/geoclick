@@ -466,6 +466,28 @@ def test_a_delivered_product_brings_its_signed_layers_and_figures():
     assert dem["files"] == [{"name": "elevacion.tif", "url": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.tif?token=t&download=elevacion.tif"}]
 
 
+def test_a_product_says_until_when_its_files_last_and_after_that_keeps_its_figures_only():
+    """Step 6.6: files 24 hours, figures for good."""
+    database = DeliveringDatabase()
+    item = next(i for i in database.visible["token-dueno"][QUERY_ID]["consulta_producto"] if i["producto"]["codigo"] == "DEM")
+    item["resultado"] |= {"expira_en": "2099-01-01T00:00:00+00:00", "archivos_borrados_en": None}
+    with client_for(database) as client:
+        dem = next(p for p in client.get(f"/api/consultas/{QUERY_ID}").json()["products"] if p["product"] == "DEM")
+    assert dem["filesUntil"] == "2099-01-01T00:00:00+00:00" and "expired" not in dem and dem["layers"]
+
+    for gone in ({"expira_en": "2026-10-01T00:00:00+00:00", "archivos_borrados_en": None},
+                 {"expira_en": "2026-10-01T00:00:00+00:00", "archivos_borrados_en": "2026-10-01T00:15:00+00:00"}):
+        database = DeliveringDatabase()
+        item = next(i for i in database.visible["token-dueno"][QUERY_ID]["consulta_producto"] if i["producto"]["codigo"] == "DEM")
+        item["resultado"] |= gone
+        with client_for(database) as client:
+            dem = next(p for p in client.get(f"/api/consultas/{QUERY_ID}").json()["products"] if p["product"] == "DEM")
+        assert dem["expired"] is True and dem["layers"] == [] and "files" not in dem and "filesUntil" not in dem
+        assert dem["data"]["elevationM"]["max"] == 627.5
+        # Nothing of an expired product is signed.
+        assert database.signed == []
+
+
 def test_the_comparison_layers_are_signed_too():
     manifest = {**MANIFEST, "comparison": {"dataDate": "2023-10-15", "layers": [{**MANIFEST["layers"][0], "id": "elevacion_anterior", "path": "k1/elevacion_anterior.png"}]}}
     with client_for(DeliveringDatabase({"k1/producto.json": manifest})) as client:

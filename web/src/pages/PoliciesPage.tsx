@@ -40,9 +40,19 @@ const SECTIONS: PolicySection[] = [
     content: (
       <p>
         Los créditos se compran por adelantado y no vencen. Cada consulta reserva su costo y, al terminar, cobra solo lo que se entregó:
-        lo que no se pudo entregar vuelve al saldo. Un área ya calculada se entrega desde la caché al mismo precio. Los pagos se hacen con
+        lo que no se pudo entregar vuelve al saldo. Un área ya calculada en las últimas 24 horas se entrega desde la caché al mismo precio. Los pagos se hacen con
         Flow (tarjeta) o Khipu (transferencia); los créditos se cargan solo cuando la pasarela confirma el pago, y una orden sin pagar en
         15 minutos se anula.
+      </p>
+    ),
+  },
+  {
+    title: 'Conservación de los resultados',
+    content: (
+      <p>
+        Los mapas, los archivos (GeoTIFF y CSV) y el reporte PDF de cada consulta se guardan 24 horas desde que termina; después se
+        borran. Descárgalos dentro de ese plazo: la consulta te indica hasta cuándo. Las cifras y tablas de cada producto se guardan
+        siempre y siguen en tu historial, y puedes repetir una consulta vencida para tener de nuevo sus mapas, pagando sus créditos.
       </p>
     ),
   },

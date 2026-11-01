@@ -106,3 +106,16 @@ def test_without_the_worker_secret_the_service_is_unavailable():
     app.dependency_overrides[get_database] = lambda: FakeDatabase()
     app.dependency_overrides[get_worker] = lambda: None
     assert TestClient(app).post(URL).status_code == 503
+
+
+def expire(database: FakeDatabase) -> FakeDatabase:
+    for item in database.rows["token-dueno"][QUERY_ID]["consulta_producto"]:
+        item["resultado"] = {"ruta_storage": "k/producto.json", "expira_en": "2026-10-01T00:00:00+00:00", "archivos_borrados_en": "2026-10-01T00:15:00+00:00"}
+    return database
+
+
+def test_after_24_hours_a_new_report_cannot_be_made_but_one_made_before_still_serves():
+    worker = FakeWorker()
+    response = client_for(expire(FakeDatabase()), worker).post(URL)
+    assert response.status_code == 410 and response.json()["detail"]["codigo"] == "reporte_vencido" and worker.made == []
+    assert client_for(expire(FakeDatabase(report=PATH)), worker).post(URL).status_code == 200

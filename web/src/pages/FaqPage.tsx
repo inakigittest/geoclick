@@ -41,7 +41,12 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: '¿Qué pasa si una parte no se puede entregar?',
     answer:
-      'Si una fuente no tiene datos para tus fechas, por ejemplo por nubes en todas las escenas, ese producto queda como no disponible y sus créditos vuelven a tu saldo. Si alguien ya consultó la misma área, se entrega desde la caché al mismo precio.',
+      'Si una fuente no tiene datos para tus fechas, por ejemplo por nubes en todas las escenas, ese producto queda como no disponible y sus créditos vuelven a tu saldo. Si alguien consultó la misma área en las últimas 24 horas, se entrega desde la caché al mismo precio.',
+  },
+  {
+    question: '¿Cuánto tiempo se guardan mis resultados?',
+    answer:
+      'Los mapas, los archivos y el reporte PDF, 24 horas desde que termina la consulta: descárgalos en ese plazo. Las cifras y tablas quedan siempre en tu historial, y una consulta vencida se puede repetir para tener de nuevo sus mapas.',
   },
   {
     question: '¿Sirve para una organización?',

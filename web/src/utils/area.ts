@@ -17,6 +17,13 @@ export function toGeoJsonPolygon(vertices: GeographicCoordinates[]): Polygon {
   return { type: 'Polygon', coordinates: [[...ccw, ccw[0]]] }
 }
 
+/** The vertices of a GeoJSON polygon's outer ring, without the repeated closing point. */
+export function fromGeoJsonPolygon(polygon: Polygon): GeographicCoordinates[] {
+  const ring = polygon.coordinates[0] ?? []
+  const open = ring.length > 1 && ring[0][0] === ring.at(-1)![0] && ring[0][1] === ring.at(-1)![1] ? ring.slice(0, -1) : ring
+  return open.map(([lng, lat]) => ({ lat, lng }))
+}
+
 /** Geodesic area on the WGS84 sphere; PostGIS (geography) gives the authoritative value. */
 export function calculateAreaKm2(vertices: GeographicCoordinates[]): number {
   if (vertices.length < 3) return 0

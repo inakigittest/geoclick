@@ -10,6 +10,7 @@ from .auth import Session, get_session
 from .database import Database, DatabaseError
 from .deps import get_database, get_worker
 from .errors import ApiError
+from .resultados import files_expired
 from .worker import ReportNotReady, Worker, WorkerError
 
 router = APIRouter()
@@ -17,6 +18,10 @@ FIRMA_S = 3600
 TERMINADA = ("completada", "parcial")
 NO_LISTO = "El reporte se prepara cuando la consulta termina."
 SIN_REPORTE = "No se pudo preparar el reporte. Intenta de nuevo en unos minutos."
+VENCIDO = (
+    "Los mapas y archivos de una consulta se guardan 24 horas y los de esta ya vencieron: el reporte no se puede armar. "
+    "Las cifras siguen en la página; repite la consulta para tener el reporte."
+)
 
 
 @router.post("/api/consultas/{query_id}/reporte")
@@ -41,6 +46,9 @@ async def report(
     try:
         path = await database.get_report(query_id)
         if path is None:
+            # A report made before still serves; a new one needs the maps, which last 24 hours (step 6.6).
+            if any(files_expired(item.get("resultado")) for item in row.get("consulta_producto") or []):
+                raise ApiError(410, "reporte_vencido", VENCIDO)
             path = await worker.make_report(query_id)
         signed = await database.sign([path], FIRMA_S, names={path: name})
     except ReportNotReady:

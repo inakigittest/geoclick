@@ -82,6 +82,7 @@ export function ProductList({ query, activeLayer, onSelectLayer, onDownloadTable
                         )}
                       </div>
                     )}
+                    {delivered && product.expired && <p className="text-xs text-muted">Mapas y archivos vencidos (se guardan 24 horas).</p>}
                     {delivered && product.files && product.files.length > 0 && (
                       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted">
                         <span>Archivos:</span>

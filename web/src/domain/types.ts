@@ -194,6 +194,10 @@ export interface ProductResult {
   comparison?: { dataDate: IsoDate; layers: RasterLayer[] }
   /** Files to download (GeoTIFF in the area's UTM, CSV), signed for an hour (step 6.3). */
   files?: { name: string; url: string }[]
+  /** Until when its maps and files exist: they are kept 24 hours, its figures for good (step 6.6). */
+  filesUntil?: string
+  /** Its maps and files are gone; its figures remain. */
+  expired?: true
 }
 
 /** `consulta` in the data model, as the API returns it. */
