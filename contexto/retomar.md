@@ -38,8 +38,7 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
   pasos anteriores: reunirlas y completar las que falten), CP-12 carga (20 consultas rápidas simultáneas, P95 ≤ 15 s;
   ojo con Fluid compute: con 3 Informes a la vez las tareas duraron 2–3 veces más, paso 5.6), seguridad (asesor de
   Supabase, secretos, RLS) y monitoreo (UptimeRobot sobre /api/health para K2; incidencias de origen «monitoreo»).
-  Empezar proponiendo los pasos al autor. Pendiente anotado: texto de la pregunta frecuente «¿Esta versión usa datos
-  reales?», que quedó desactualizado.
+  Empezar proponiendo los pasos al autor.
 - Conservación (6.6): archivos 24 h, cifras para siempre; `pg_cron` `geoclick-limpieza-vencidos` cada 15 min →
   `/worker/limpieza`. Para probarla en el sitio: vencer a mano (`update resultado set expira_en = now() - …`) y llamar
   `select privado.barrer_vencidos()`.
