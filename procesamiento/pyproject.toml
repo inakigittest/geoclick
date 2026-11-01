@@ -17,10 +17,14 @@ dependencies = [
     "fastapi==0.162.0",
     # Objective 5: patches, distances and dilations of the notebook, and the climate statistics.
     "scipy==1.18.1",
+    "reportlab==4.4.4",
 ]
 
 [dependency-groups]
-dev = ["pytest==9.2.0"]
+dev = [
+    "pypdf==6.21.4",
+    "pytest==9.2.0",
+]
 
 [tool.vercel]
 entrypoint = "main:app"

@@ -4,7 +4,7 @@ Tarea del informe: **T13** (reportes PDF y panel de administración). Fuente: `C
 incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (reporte y archivos), §9 (K3, K4, K7) y
 §10 (CP-10, CP-11).
 
-**Estado: propuesta confirmada por el autor (01-11-2026); sigue el paso 6.0.**
+**Estado: 6.0 y 6.1 terminados (01-11-2026); sigue 6.2.**
 
 ## Decisiones (01-11-2026, autor)
 
@@ -33,8 +33,8 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
-| 6.0 | Diseño del reporte: secciones del notebook (resumen, terreno, inundaciones, aluviones e incendios, precipitaciones, temperatura, limitaciones, referencias, archivos) según los productos de la consulta; dónde y cuándo se genera; tamaño y tiempo | Índice y maqueta acordados con el autor |
-| 6.1 | Generador del PDF en `procesamiento/` con ReportLab y DejaVu (tildes y ñ), desde lo guardado en Storage; mapas sobre la imagen Sentinel-2 y gráficos | PDF de Pichiquillaipe 81 km² con las secciones y cifras de su reporte |
+| 6.0 ✅ | Diseño del reporte: secciones del notebook (resumen, terreno, inundaciones, aluviones e incendios, precipitaciones, temperatura, limitaciones, referencias, archivos) según los productos de la consulta; dónde y cuándo se genera; tamaño y tiempo | Índice y maqueta acordados con el autor |
+| 6.1 ✅ | Generador del PDF en `procesamiento/` con ReportLab e IBM Plex Sans (tildes y ñ), desde lo guardado en Storage; mapas sobre la imagen Sentinel-2 y gráficos | PDF de Pichiquillaipe 81 km² con las secciones y cifras de su reporte |
 | 6.2 | Entrega: la API lo genera la primera vez que se pide, lo guarda en `reporte` (30 días) y lo firma; el botón solo se ofrece con la consulta terminada | **CP-10**: el PDF trae área, productos, fuentes y fechas; capturas |
 | 6.3 | Descargas: los GeoTIFF y CSV de cada producto (URL firmadas) | Archivos abren en QGIS; capturas |
 | 6.4 | Soporte: pantalla del admin (hace de soporte) con todas las incidencias, prioridad P1–P4, respuesta y resolución; la persona ve la respuesta y confirma el cierre; K7 | Recorrido completo de una incidencia en el sitio |
@@ -44,7 +44,29 @@ incidencias, CU-06, CU-08 a CU-10), §5 (`reporte`, `incidencia`), §6.7 (report
 Cada paso cierra como siempre: pruebas en verde, capturas a 1440/768/390 si cambia la interfaz, contexto al día y
 commit + push a `main`.
 
-## Paso 6.0: diseño del reporte (propuesta para revisar)
+## Paso 6.1: el generador
+
+- `geoclick_proc/reporte.py`: `build_report(DatosReporte, read, generated)` arma el PDF desde lo que la consulta dejó
+  en Storage: el `producto.json` de cada producto entregado, sus capas PNG y sus CSV (`read` trae los bytes de una
+  ruta; en producción, de Storage). Cada sección aparece solo con sus productos; los no entregados se nombran en la
+  portada con su motivo. Secciones: portada y resumen, terreno, imagen y NDVI (con la comparación de CU-05),
+  inundaciones (eventos, mapa, agua anómala pasada por pasada desde `escaneo_radar.csv`, historial por mes), aluviones e
+  incendios (tabla, mapa, detalle de quemas, escenas por temporada), clima del período, precipitaciones (cifras,
+  totales anuales, climatología, retorno, mayores lluvias, últimos 25 años) y temperatura, limitaciones, referencias y
+  archivos. Las limitaciones y referencias son las del reporte del notebook, filtradas por producto.
+- **Fuente IBM Plex Sans** (aprobada por el autor junto con la maqueta): TTF estáticas de IBM con su licencia OFL en
+  `geoclick_proc/fuentes/` (0,8 MB, con hashes).
+- **Peso:** el fondo Sentinel-2 y las capas de rampa continua (NDVI, elevación) van en JPEG a 900 px como máximo, y el
+  fondo se incrusta una sola vez; las capas por clases van en PNG; sin ASCII85. Pichiquillaipe 81 km² con los diez
+  productos: **13 páginas, 0,44 MB, 0,7 s** (la primera versión pesaba 1,6 MB: el NDVI a 10 m en RGBA, 1,2 MB).
+- ReportLab 4.4.4 y Pillow 13.0.0 suman ~23 MB al worker (~435 de 500 MB); pypdf 6.21.4 solo en desarrollo, para leer
+  el texto del PDF en las pruebas.
+- Pruebas: 6 locales (`test_reporte.py`: formato de números y fechas, CP-10 con área, productos, fuentes y fechas,
+  secciones solo de los productos presentes, producto no disponible con su motivo, mapa de portada sin imagen). Una
+  prueba encontró «más de 100 años» partido en dos líneas: la columna se ensanchó. `procesamiento/` suma 109 (87
+  locales, 22 con red).
+
+## Paso 6.0: diseño del reporte (aprobado por el autor, 01-11-2026)
 
 Maqueta de 4 páginas con datos reales (Pichiquillaipe 81 km², 2019–2026, los diez productos calculados en local):
 portada con resumen, terreno, inundaciones con aluviones e incendios, y precipitaciones. Se armó con ReportLab en
