@@ -80,7 +80,7 @@ class Database(Protocol):
 
     async def read_json(self, path: str) -> dict[str, Any]: ...
 
-    async def sign(self, paths: list[str], seconds: int, download: str | None = None) -> dict[str, str]: ...
+    async def sign(self, paths: list[str], seconds: int, names: dict[str, str] | None = None) -> dict[str, str]: ...
 
     async def get_report(self, query_id: UUID) -> str | None: ...
 
@@ -196,16 +196,20 @@ class SupabaseDatabase:
             raise DatabaseError(f"storage {path}: estado {response.status_code}")
         return response.json()
 
-    async def sign(self, paths: list[str], seconds: int, download: str | None = None) -> dict[str, str]:
-        """Signed URLs for files of the private bucket, valid `seconds`, in one request. With `download`, the
-        file comes as an attachment with that name (a cross-origin link ignores the download attribute)."""
+    async def sign(self, paths: list[str], seconds: int, names: dict[str, str] | None = None) -> dict[str, str]:
+        """Signed URLs for files of the private bucket, valid `seconds`, in one request. A path in `names` comes
+        as an attachment with that name (a cross-origin link ignores the download attribute)."""
         response = await self._client.post(
             f"{self._storage}/object/sign/{BUCKET}", json={"expiresIn": seconds, "paths": paths}, headers=self._headers, timeout=TIMEOUT_S
         )
         if response.status_code != 200:
             raise DatabaseError(f"storage sign: estado {response.status_code}")
-        suffix = f"&download={quote(download)}" if download else ""
-        return {item["path"]: f"{self._storage}{item['signedURL']}{suffix}" for item in response.json() if item.get("signedURL")}
+        names = names or {}
+        return {
+            item["path"]: f"{self._storage}{item['signedURL']}" + (f"&download={quote(names[item['path']])}" if item["path"] in names else "")
+            for item in response.json()
+            if item.get("signedURL")
+        }
 
     async def get_report(self, query_id: UUID) -> str | None:
         """The path of the query's report while it lasts (30 days), or None."""

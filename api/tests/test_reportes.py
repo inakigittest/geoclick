@@ -17,7 +17,7 @@ class FakeDatabase:
         self.rows = {"token-dueno": {QUERY_ID: stored_row(QUERY_ID) | {"estado": estado}}, "token-otro": {}}
         self.report = report
         self.down = down
-        self.signed: list[tuple[list[str], int, str | None]] = []
+        self.signed: list[tuple[list[str], int, dict | None]] = []
 
     async def get_query(self, query_id, user_token):
         return self.rows.get(user_token, {}).get(query_id)
@@ -27,9 +27,9 @@ class FakeDatabase:
             raise DatabaseError("caída")
         return self.report
 
-    async def sign(self, paths, seconds, download=None):
-        self.signed.append((paths, seconds, download))
-        return {path: f"https://x.supabase.co/storage/v1/object/sign/resultados/{path}?token=t&download={download}" for path in paths}
+    async def sign(self, paths, seconds, names=None):
+        self.signed.append((paths, seconds, names))
+        return {path: f"https://x.supabase.co/storage/v1/object/sign/resultados/{path}?token=t&download={names[path]}" for path in paths}
 
 
 class FakeWorker:
@@ -63,7 +63,7 @@ def test_the_first_request_makes_the_report_and_hands_out_a_signed_download():
     assert response.status_code == 200
     name = f"geoclick_{str(QUERY_ID)[:8]}.pdf"
     assert response.json() == {"url": f"https://x.supabase.co/storage/v1/object/sign/resultados/{PATH}?token=t&download={name}", "fileName": name}
-    assert worker.made == [QUERY_ID] and database.signed == [([PATH], 3600, name)]
+    assert worker.made == [QUERY_ID] and database.signed == [([PATH], 3600, {PATH: name})]
     assert response.headers["cache-control"] == "no-store"
 
 

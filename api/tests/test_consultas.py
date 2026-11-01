@@ -439,12 +439,14 @@ class DeliveringDatabase(FakeDatabase):
             raise DatabaseError(f"storage {path}: estado 400")
         return self.manifests[path]
 
-    async def sign(self, paths, seconds):
+    async def sign(self, paths, seconds, names=None):
         if self.sign_fails:
             raise DatabaseError("storage sign: estado 500")
         self.signed.append(paths)
         assert seconds == 3600
-        return {path: f"https://x.supabase.co/storage/v1/object/sign/resultados/{path}?token=t" for path in paths}
+        names = names or {}
+        return {path: f"https://x.supabase.co/storage/v1/object/sign/resultados/{path}?token=t" + (f"&download={names[path]}" if path in names else "")
+                for path in paths}
 
 
 def test_a_delivered_product_brings_its_signed_layers_and_figures():
@@ -459,8 +461,9 @@ def test_a_delivered_product_brings_its_signed_layers_and_figures():
         "range": [563.1, 627.5], "url": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.png?token=t",
     }
     assert "range" not in dem["layers"][1] and "message" not in dem and "comparison" not in dem
-    # All layers signed in one request; the GeoTIFF is not exposed yet.
-    assert database.signed == [["k1/elevacion.png", "k1/pendiente.png"]]
+    # Layers and files signed in one request; a file downloads with its name (step 6.3).
+    assert database.signed == [["k1/elevacion.png", "k1/pendiente.png", "k1/elevacion.tif"]]
+    assert dem["files"] == [{"name": "elevacion.tif", "url": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.tif?token=t&download=elevacion.tif"}]
 
 
 def test_the_comparison_layers_are_signed_too():
@@ -505,13 +508,17 @@ def test_storage_reads_and_signs_with_the_secret_key():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             database = SupabaseDatabase(settings, client)
             manifest = await database.read_json("k1/producto.json")
-            signed = await database.sign(["k1/elevacion.png"], 3600)
+            signed = await database.sign(["k1/elevacion.png", "k1/elevacion.tif"], 3600, {"k1/elevacion.tif": "elevación.tif"})
             with pytest.raises(DatabaseError):
                 await database.read_json("k1/otro.json")
             return manifest, signed
 
     manifest, signed = asyncio.run(run())
     assert manifest["product"] == "DEM"
-    assert signed == {"k1/elevacion.png": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.png?token=t"}
+    # A file to download comes as an attachment with its name, encoded.
+    assert signed == {
+        "k1/elevacion.png": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.png?token=t",
+        "k1/elevacion.tif": "https://x.supabase.co/storage/v1/object/sign/resultados/k1/elevacion.tif?token=t&download=elevaci%C3%B3n.tif",
+    }
     assert all(request.headers["apikey"] == "sb_secret_prueba" for request in seen)
-    assert json.loads(seen[1].content) == {"expiresIn": 3600, "paths": ["k1/elevacion.png"]}
+    assert json.loads(seen[1].content) == {"expiresIn": 3600, "paths": ["k1/elevacion.png", "k1/elevacion.tif"]}

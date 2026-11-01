@@ -192,6 +192,8 @@ export interface ProductResult {
   message?: string
   /** The earlier scene, when the query asked for a comparison. */
   comparison?: { dataDate: IsoDate; layers: RasterLayer[] }
+  /** Files to download (GeoTIFF in the area's UTM, CSV), signed for an hour (step 6.3). */
+  files?: { name: string; url: string }[]
 }
 
 /** `consulta` in the data model, as the API returns it. */

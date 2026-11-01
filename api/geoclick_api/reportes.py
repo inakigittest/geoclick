@@ -42,7 +42,7 @@ async def report(
         path = await database.get_report(query_id)
         if path is None:
             path = await worker.make_report(query_id)
-        signed = await database.sign([path], FIRMA_S, download=name)
+        signed = await database.sign([path], FIRMA_S, names={path: name})
     except ReportNotReady:
         raise ApiError(409, "reporte_no_listo", NO_LISTO) from None
     except (DatabaseError, WorkerError):

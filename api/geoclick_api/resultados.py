@@ -1,5 +1,5 @@
 """What each delivered product carries: its producto.json in the private `resultados` bucket (written
-by the worker), with the PNG layers signed for an hour. The browser gets signed URLs, never the key
+by the worker), with the PNG layers and the files to download (GeoTIFF, CSV; step 6.3) signed for an hour. The browser gets signed URLs, never the key
 (contexto §3: "la API solo devuelve estados y URL firmadas")."""
 
 import asyncio
@@ -40,6 +40,9 @@ def delivered(manifest: dict[str, Any], signed: dict[str, str]) -> dict[str, Any
         }
     if manifest.get("message"):
         out["message"] = manifest["message"]
+    files = [{"name": f["name"], "url": signed[f["path"]]} for f in manifest.get("files") or [] if f["path"] in signed]
+    if files:
+        out["files"] = files
     return out
 
 
@@ -65,8 +68,11 @@ async def deliveries(database: Database, row: dict[str, Any]) -> dict[str, dict[
         for manifest in manifests.values()
         for entry in manifest.get("layers", []) + ((manifest.get("comparison") or {}).get("layers") or [])
     ]
+    # The files download with their own names (elevacion.tif, precipitacion_diaria.csv...).
+    names = {f["path"]: f["name"] for manifest in manifests.values() for f in manifest.get("files") or []}
+    paths += list(names)
     try:
-        signed = await database.sign(paths, FIRMA_S) if paths else {}
+        signed = await database.sign(paths, FIRMA_S, names) if paths else {}
     except Exception as error:  # noqa: BLE001 - the figures still go out without their maps
         log.warning("no se pudieron firmar las capas: %s", error)
         signed = {}
