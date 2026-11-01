@@ -27,6 +27,7 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 - **Radar con menos imágenes (idea del autor):** hasta ~100 pasadas en vez de ~316, si la medición lo justifica
   y sin perder eventos: se conservarían todas las de los meses lluviosos (mayo a agosto) y se espaciarían las de
   los meses secos. Se decide con números en 5.0 y se valida en 5.3 (el evento del 29-05-2026 debe seguir).
+  **Resuelto en 5.0:** no hace falta; las 316 fechas se leen en menos de 20 s.
 
 ## Pasos
 
@@ -35,7 +36,7 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 | 5.0 ✅ | Medir: costo de una fecha de radar, de una temporada óptica y de la hidrología, en local y en Vercel; tamaño del paquete con scipy en Linux | Tamaño de las partes (y la reducción del radar) decidido con números |
 | 5.1 | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
 | 5.2 | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
-| 5.3 | Inundaciones por tramos de fechas | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
+| 5.3 | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
