@@ -172,3 +172,31 @@ def test_the_climate_of_a_period_as_the_frontend_reads_it():
     assert 2000 < sum(m["value"] for m in precip.data["months"]) < 4500
     assert all(-5 < m["value"] < 25 for m in temp.data["months"])
     assert precip.data_date == "2025-12-31"
+
+
+# --- the hydrological base (step 5.1): the reports' terrain table and pysheds' HAND coverage --------
+
+
+@pytest.mark.parametrize(
+    ("area", "report", "hand_share"),
+    [
+        (Area.square(*PICHIQUILLAIPE, 2.5), {"aguaKm2": 17.353, "riosKm2": 0.566, "marKm2": 16.64, "quebradasKm": 49.16, "urbanoKm2": 0.082}, 0.249),
+        (Area.square(*PICHIQUILLAIPE, 4.5), {"aguaKm2": 48.371, "riosKm2": 0.564, "marKm2": 47.411, "quebradasKm": 278.46, "urbanoKm2": 0.209}, 0.213),
+        (Area.square(-33.642, -70.352, 8), {"aguaKm2": 1.47, "riosKm2": 0.976, "marKm2": 0.0, "quebradasKm": 458.06, "urbanoKm2": 1.57}, 0.818),
+    ],
+    ids=["Pichiquillaipe 25", "Pichiquillaipe 81", "San José de Maipo"],
+)
+def test_the_hydrological_base_is_the_reports(area, report, hand_share):
+    """Water, rivers, sea, ravine length and built-up area as in the reports (pysheds there). The share of
+    cells with a flow-based HAND is pysheds' too (checked cell by cell on 31-10-2026)."""
+    from geoclick_proc.base_hidrologica import load_base
+    from geoclick_proc.hidrologia import flow_directions, height_above_drainage, resolve_flats, fill_depressions
+
+    base = load_base(area)
+    assert base.summary() == report
+    z = np.where(np.isfinite(base.dem), base.dem, np.nanmin(base.dem))
+    resolved = resolve_flats(fill_depressions(z))
+    flow_hand = height_above_drainage(flow_directions(resolved, 20), resolved, base.river)
+    assert round(float(np.isfinite(flow_hand).mean()), 3) == hand_share
+    # After the notebook's fallback (nearest river cell) every cell has a HAND.
+    assert np.isfinite(base.hand).all()

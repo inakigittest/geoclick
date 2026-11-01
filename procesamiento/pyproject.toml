@@ -15,6 +15,8 @@ dependencies = [
     "shapely==2.2.0",
     "httpx==0.28.1",
     "fastapi==0.162.0",
+    # Objective 5: patches, distances and dilations of the notebook, and the climate statistics.
+    "scipy==1.18.1",
 ]
 
 [dependency-groups]
