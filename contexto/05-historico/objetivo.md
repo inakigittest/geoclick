@@ -35,11 +35,28 @@ Resiliencia»; autor, 31-10-2026: para después) y el reporte PDF (objetivo 6).
 |---|---|---|
 | 5.0 ✅ | Medir: costo de una fecha de radar, de una temporada óptica y de la hidrología, en local y en Vercel; tamaño del paquete con scipy en Linux | Tamaño de las partes (y la reducción del radar) decidido con números |
 | 5.1 ✅ | Base hidrológica: agua JRC, mar, ríos, relleno de depresiones, D8, acumulación, HAND, quebradas, dominio de aluvión, zona inundable | Tabla de terreno de los reportes: agua, ríos, mar, largo de quebradas |
-| 5.2 | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
+| 5.2 ✅ | Cola histórica: worker `/worker/historica` (una invocación por tarea), activación con pg_net y barrido; partes solo si una tarea pasara de ~240 s (ver 5.0) | Una tarea histórica encolada se procesa sola, en paralelo con las demás |
 | 5.3 | Inundaciones (las ~316 fechas, en paralelo, en una invocación) | Pichiquillaipe 81 km²: 1 evento, 0,32 km² el 29-05-2026; 25 km²: ninguno |
 | 5.4 | Aluviones e incendios por temporada seca | Pichiquillaipe: 18,5 y 6,5 ha (25 km²); 135,9 y 71,6 ha (81 km²) |
 | 5.5 | Clima histórico con caché por celda | Máxima 133 mm (08-04-1990, 26 años), −107 mm por década (p = 0,03), +0,12 °C por década, 2,1 heladas al año |
 | 5.6 | En el sitio: resultados en Resultado, K9 y CP-14 | 81 km² 2019–2026 en ≤ 10 min, ninguna invocación sobre 300 s; capturas |
+
+## Paso 5.2: la cola histórica
+
+- **Solo se toma lo que se sabe calcular.** `tomar_tareas` acepta `p_tarea` (lectura condicional de pgmq,
+  `message @> {"tarea": …}`). El worker histórico pide, en orden, las tareas que tiene registradas
+  (`worker.historical_tasks()`: las de `HISTORICAS` con cálculo en `CALCULOS`); **el registro parte vacío** y lo
+  llenan 5.3 a 5.5. Así una tarea sin cálculo no se toma, no suma intentos y no se devuelve por un motivo falso.
+- **Una tarea por invocación** (`/worker/historica`, `drain_historical`), oculta 330 s: más de lo que puede
+  vivir una función (300 s), para que ninguna otra invocación la tome mientras corre. Se archiva en su cola.
+- **Activación** (migración `…002300`): al encolar, una llamada a `/worker/historica` por tarea histórica (y a
+  `/worker/rapida` por tarea rápida); `pg_cron` barre la cola histórica cada minuto
+  (`geoclick-barrido-cola-historica`). Mientras haya tareas sin cálculo, el barrido llama cada minuto y el
+  worker responde enseguida sin tocar nada.
+- Verificado en producción: `/worker/historica` → 200 `{"tareas":[]}`; tres trabajos de `pg_cron` activos. El
+  recorrido con una tarea real se verifica con la primera que se registre.
+- Pruebas: 99 de base (3 nuevas y una del 4.5 actualizada: ahora las históricas sí llaman), 60 de `procesamiento/`
+  locales (3 nuevas).
 
 ## Paso 5.1: la base hidrológica
 
