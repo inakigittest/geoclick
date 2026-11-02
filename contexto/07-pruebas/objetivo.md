@@ -20,27 +20,27 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | CP | Caso | Hoy | Falta |
 |---|---|---|---|
 | CP-01 | Registro válido: cuenta y correo | Base, interfaz; **en el sitio con correo real** (01-11-2026): confirmación de correo por Gmail SMTP, enlace, pago del paquete x, cuenta activa | — |
-| CP-02 | Contraseña incorrecta: error y sin token | Interfaz (mock), API | Comprobarlo en el sitio |
+| CP-02 | Contraseña incorrecta: error y sin token | Interfaz (mock), API; **en el sitio (7.0)**: «Correo o contraseña incorrectos.», sin sesión en el navegador | — |
 | CP-03 | 3 km² en Chile: consulta pendiente | API, interfaz; en el sitio (3.3) | — |
-| CP-04 | Normal con 30 km²: rechazo y oferta de avanzado | Base, API, interfaz | Comprobarlo en el sitio |
-| CP-05 | Fuera de Chile: rechazo | Base, API, interfaz | Comprobarlo en el sitio |
+| CP-04 | Normal con 30 km²: rechazo y oferta de avanzado | Base, API, interfaz; **en el sitio (7.0)**: «pasa a usuario avanzado» y la API 422 `area_excede_tipo` con `upgradeTo: avanzado` | — |
+| CP-05 | Fuera de Chile: rechazo | Base, API, interfaz; **en el sitio (7.0)**: Mendoza, «fuera de Chile continental» y la API 422 `fuera_de_chile` | — |
 | CP-06 | Imagen con fecha de captura y fuente | Interfaz; en el sitio (4.2, 4.6) | — |
 | CP-07 | NDVI: leyenda −1 a 1 y fecha | Interfaz; en el sitio (4.6) | — |
 | CP-08 | Open-Meteo caído: NASA POWER, con la fuente | Unitaria (respaldo con transporte simulado) | Simularlo en el sitio (ver 7.1) |
-| CP-09 | Comparar dos períodos: misma escala y leyenda | Interfaz (mock) | Comprobarlo en el sitio |
+| CP-09 | Comparar dos períodos: misma escala y leyenda | Interfaz (mock); **en el sitio (7.0)**: escenas reales del 15-10-2023 y 14-10-2026, dos mapas y una sola leyenda NDVI de −1 a 1 | — |
 | CP-10 | PDF con área, productos, fuentes y fecha | Unitaria; en el sitio (6.2) | — |
 | CP-11 | Sin rol admin no modifica el catálogo | Base, interfaz; en el sitio (6.5) | — |
 | CP-12 | 20 consultas rápidas simultáneas de 25 km²: P95 ≤ 15 s | — | La prueba de carga (7.2) |
-| CP-13 | A pide la consulta de B: rechazo por RLS | Base, API | Comprobarlo en el sitio |
+| CP-13 | A pide la consulta de B: rechazo por RLS | Base, API; **en el sitio (7.0)**: «Consulta no encontrada» y la API 404, igual que una inexistente | — |
 | CP-14 | Histórico de 81 km² 2019–2026: ≤ 10 min | En el sitio (5.6): 31–112 s, ninguna invocación sobre 300 s | — |
-| CP-15 | Avanzado, Terreno en 60 km²: cobra 40 | Unitaria (cotización), interfaz | Comprobarlo en el sitio |
-| CP-16 | `admin_org` asigna 300 con tope 200 | Base, interfaz | Comprobarlo en el sitio |
+| CP-15 | Avanzado, Terreno en 60 km²: cobra 40 | Unitaria (cotización), interfaz; **en el sitio (7.0)**: «Consultar por 40 créditos» y «Se cobraron 40 créditos.» | — |
+| CP-16 | `admin_org` asigna 300 con tope 200 | Base, interfaz; **en el sitio (7.0)**: bolsa 1.100 → 800 y persona +300 (movimientos −300 y +300), Informe de 160 y luego «te quedan 40 créditos» con Consultar deshabilitado | — |
 
 ## Propuesta de pasos
 
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
-| 7.0 | **Humo en producción:** un recorrido de Playwright contra el sitio publicado, con cuentas de prueba que se borran al final, para los CP que faltan comprobar en el sitio (02, 04, 05, 09, 13, 15, 16); la matriz de arriba con la evidencia de cada uno | Matriz CP-01…CP-16 completa, cada caso con su prueba o su verificación |
+| 7.0 ✅ | **Humo en producción:** un recorrido de Playwright contra el sitio publicado, con cuentas de prueba que se borran al final, para los CP que faltan comprobar en el sitio (02, 04, 05, 09, 13, 15, 16); la matriz de arriba con la evidencia de cada uno | Matriz CP-01…CP-16 completa, cada caso con su prueba o su verificación |
 | 7.1 | **CP-08, proveedor caído:** el circuito de la Tabla 33 también para Open-Meteo (hoy solo Planetary Computer); con Open-Meteo bloqueado en `proveedor` (como lo dejaría el circuito, o a mano desde la base), el clima sale de NASA POWER y la pantalla lo dice | Consulta de clima en el sitio con la fuente «NASA POWER» |
 | 7.2 | **CP-12, carga:** 20 consultas rápidas de 25 km² a la vez, en áreas distintas (sin caché), con un script (k6 o Python asíncrono); P95 de `tiempo_resp_ms`, fases del worker y errores; si no cumple, ajustar (concurrencia de Fluid compute, lecturas en paralelo) | P95 ≤ 15 s con 20 a la vez, o el ajuste y su medición |
 | 7.3 | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
@@ -59,6 +59,30 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
   presentadas: dominio propio con Resend, o Gmail por SMTP con una contraseña de aplicación (sin comprar dominio).
 - Monitoreo: se le explicó la diferencia entre UptimeRobot y el vigilante propio, y otras opciones; esperando su
   elección.
+
+- **Herramientas (01-11-2026):** Docker no se puede instalar en el equipo del autor (versión de Windows incompatible).
+  Sin k6 ni OWASP ZAP en Docker: la carga (CP-12, pospuesta) con un script de Python asíncrono y la seguridad (7.3)
+  con revisiones propias (RLS «de ataque», cabeceras, secretos en el repositorio y en el JavaScript publicado, asesor
+  de Supabase). ZAP queda opcional con su instalador de Windows, que no necesita Docker.
+
+## Paso 7.0: humo en producción (01-11-2026) ✅
+
+`shots/humo.cjs` (Playwright, Chrome) contra https://geoclick-three.vercel.app con tres cuentas
+`geoclick.prueba.humo*@mailinator.com` creadas por `humo_cuentas.py` (A persona normal, B persona avanzada, O
+organización avanzada con el paquete x y 10x en su bolsa); al final se borraron las cuentas, sus 3 consultas, 12
+resultados (ninguno compartido con cuentas reales), 48 archivos de Storage, 8 mensajes archivados y la organización.
+
+| CP | Resultado en el sitio | Tiempo |
+|---|---|---|
+| CP-02 | «Correo o contraseña incorrectos.», sigue en Ingresar, sin `auth-token` en el navegador | 2,8 s |
+| CP-04 | «pasa a usuario avanzado» sin servicios; la API: 422 `area_excede_tipo`, `limitKm2: 25`, `upgradeTo: avanzado` | 2,4 s |
+| CP-05 | Mendoza: «fuera de Chile continental»; la API: 422 `fuera_de_chile` (12,45 km² fuera) | 1,9 s |
+| CP-15 | Pichiquillaipe 60 km², Terreno: «Consultar por 40 créditos», completada, «Se cobraron 40 créditos.» | 9,2 s |
+| CP-09 | Santiago 3,4 km², imágenes con 3 años antes: Antes 15-10-2023, Después 14-10-2026, dos mapas, una leyenda NDVI −1…1 | 11,7 s |
+| CP-13 | A abre la consulta de B: «Consulta no encontrada»; `GET /api/consultas/{id}` con el token de A: 404 | 1,6 s |
+| CP-16 | Tope 200 y 300 asignados en Organización: bolsa 1.100 → 800, persona 300 con «0 de 200»; Informe de 160; luego imágenes de 60: «Supera el tope mensual… te quedan 40 créditos» y Consultar deshabilitado. En la base: movimientos −300 (bolsa) y +300 (persona), consumo −160, `creditos_mes` 160 | 7,1 s |
+
+Sin errores de página. Con esto la matriz queda completa salvo CP-08 (7.1) y CP-12 (7.2, pospuesta).
 
 ## Recuperar la contraseña (pedido del autor, 01-11-2026)
 
