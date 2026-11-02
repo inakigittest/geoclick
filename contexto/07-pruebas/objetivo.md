@@ -26,7 +26,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | CP-05 | Fuera de Chile: rechazo | Base, API, interfaz; **en el sitio (7.0)**: Mendoza, «fuera de Chile continental» y la API 422 `fuera_de_chile` | — |
 | CP-06 | Imagen con fecha de captura y fuente | Interfaz; en el sitio (4.2, 4.6) | — |
 | CP-07 | NDVI: leyenda −1 a 1 y fecha | Interfaz; en el sitio (4.6) | — |
-| CP-08 | Open-Meteo caído: NASA POWER, con la fuente | Unitaria (respaldo con transporte simulado) | Simularlo en el sitio (ver 7.1) |
+| CP-08 | Open-Meteo caído: NASA POWER, con la fuente | Unitarias (respaldo y circuito); **en el sitio (7.1)**: con el circuito de Open-Meteo abierto, Clima en 13,2 s desde NASA POWER y la pantalla lo dice | — |
 | CP-09 | Comparar dos períodos: misma escala y leyenda | Interfaz (mock); **en el sitio (7.0)**: escenas reales del 15-10-2023 y 14-10-2026, dos mapas y una sola leyenda NDVI de −1 a 1 | — |
 | CP-10 | PDF con área, productos, fuentes y fecha | Unitaria; en el sitio (6.2) | — |
 | CP-11 | Sin rol admin no modifica el catálogo | Base, interfaz; en el sitio (6.5) | — |
@@ -41,7 +41,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | Paso | Contenido | Hecho cuando |
 |---|---|---|
 | 7.0 ✅ | **Humo en producción:** un recorrido de Playwright contra el sitio publicado, con cuentas de prueba que se borran al final, para los CP que faltan comprobar en el sitio (02, 04, 05, 09, 13, 15, 16); la matriz de arriba con la evidencia de cada uno | Matriz CP-01…CP-16 completa, cada caso con su prueba o su verificación |
-| 7.1 | **CP-08, proveedor caído:** el circuito de la Tabla 33 también para Open-Meteo (hoy solo Planetary Computer); con Open-Meteo bloqueado en `proveedor` (como lo dejaría el circuito, o a mano desde la base), el clima sale de NASA POWER y la pantalla lo dice | Consulta de clima en el sitio con la fuente «NASA POWER» |
+| 7.1 ✅ | **CP-08, proveedor caído:** el circuito de la Tabla 33 también para Open-Meteo (hoy solo Planetary Computer); con Open-Meteo bloqueado en `proveedor` (como lo dejaría el circuito, o a mano desde la base), el clima sale de NASA POWER y la pantalla lo dice | Consulta de clima en el sitio con la fuente «NASA POWER» |
 | 7.2 | **CP-12, carga:** 20 consultas rápidas de 25 km² a la vez, en áreas distintas (sin caché), con un script (k6 o Python asíncrono); P95 de `tiempo_resp_ms`, fases del worker y errores; si no cumple, ajustar (concurrencia de Fluid compute, lecturas en paralelo) | P95 ≤ 15 s con 20 a la vez, o el ajuste y su medición |
 | 7.3 | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
 | 7.4 | **Monitoreo (K2, OLA-01):** UptimeRobot cada 5 min sobre `/api/health`; un vigilante propio con `pg_cron` que, si el health check falla dos veces seguidas o la cuota de Open-Meteo pasa el 80 % (K8), abre una incidencia de origen «monitoreo» (P1/P2) que el admin ve en Incidencias | Una caída simulada abre su incidencia; K2 medido |
@@ -88,6 +88,23 @@ resultados (ninguno compartido con cuentas reales), 48 archivos de Storage, 8 me
 | CP-16 | Tope 200 y 300 asignados en Organización: bolsa 1.100 → 800, persona 300 con «0 de 200»; Informe de 160; luego imágenes de 60: «Supera el tope mensual… te quedan 40 créditos» y Consultar deshabilitado. En la base: movimientos −300 (bolsa) y +300 (persona), consumo −160, `creditos_mes` 160 | 7,1 s |
 
 Sin errores de página. Con esto la matriz queda completa salvo CP-08 (7.1) y CP-12 (7.2, pospuesta).
+
+## Paso 7.1: CP-08, Open-Meteo caído (01-11-2026) ✅
+
+- **Circuito de la Tabla 33 también para el clima.** Antes, el respaldo a NASA POWER ocurría dentro de cada consulta
+  (tras esperar a que Open-Meteo fallara), y el estado de Open-Meteo en `proveedor` no se movía. Ahora el worker, en las
+  tareas de clima, lee qué circuitos están abiertos (Open-Meteo y NASA POWER) y se los pasa al cálculo en
+  `clima.CIRCUITO` (un `ContextVar`, como `ALMACEN`): un proveedor con el circuito abierto no se consulta. Lo que respondió
+  cada uno queda en `Circuito.respuestas` y el worker lo registra con `registrar_proveedor`: 3 fallas seguidas abren el
+  circuito 5 minutos; una respuesta lo cierra. Una respuesta sin valores no cuenta como caída. Vale para la serie del
+  período (`daily_series`) y para el clima histórico (`history_series`, que con Open-Meteo abierto va directo a NASA POWER).
+- **Pruebas:** 4 nuevas (104 locales): con el circuito abierto no se pregunta a Open-Meteo y responde NASA POWER; una
+  caída de Open-Meteo (503) queda anotada; el histórico también lo salta; el worker pasa el circuito y registra las
+  respuestas.
+- **En el sitio:** con Open-Meteo como lo dejaría el circuito (`no_disponible`, 3 fallos, bloqueado 10 min), una cuenta de
+  prueba pidió Clima en Rancagua (3,3 km²): completada en 13,2 s; Temperatura, Precipitación y Clima histórico dicen
+  «NASA POWER (MERRA-2) · 27-10-2026» en la pantalla y sus resultados quedaron con el proveedor NASA POWER. Luego se
+  restauró Open-Meteo (`operativo`) y se borró la cuenta, su consulta, 3 resultados y 8 archivos.
 
 ## Recuperar la contraseña (pedido del autor, 01-11-2026)
 
