@@ -59,7 +59,8 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
   `geoclick.prueba.*@mailinator.com` creadas con `/auth/v1/admin/users` y la clave de `api/.env.local` (sin
   imprimirla), paquete x pagado con `crear_orden` + `confirmar_pago` como la persona, llamadas a la API con su
   token. Al terminar: borrar los mensajes de la cola por `message ->> 'consulta'` y luego las cuentas; la base
-  debe quedar con el perfil admin del autor, 1 orden y 1 movimiento (más las celdas de clima en caché).
+  debe quedar con el perfil admin del autor y su propia actividad (sus órdenes, movimientos y consultas: no se tocan), más
+  las celdas de clima en caché. Borrar solo lo de las cuentas `geoclick.prueba.*`.
 - Para revisar las colas en la base real: `select * from pgmq.metrics_all()`. Si una prueba deja mensajes,
   borrarlos por `message ->> 'consulta'` antes de borrar la cuenta.
 - **Correo (pregunta abierta):** Resend como servidor de correo de Supabase necesita un dominio verificado;
