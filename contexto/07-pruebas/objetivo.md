@@ -68,7 +68,8 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 - **Monitoreo (01-11-2026):** UptimeRobot más el vigilante propio (opción recomendada). El autor creó su cuenta de
   UptimeRobot; los monitores los crea él, sin compartir claves: `GET /api/health` (responde 503 si la base no
   contesta), la portada y `GET /worker/health`, cada 5 minutos, con aviso a su correo y una página de estado
-  pública cuya URL sirve de evidencia de K2.
+  pública cuya URL sirve de evidencia de K2. **Hecho (02-11-2026):** https://stats.uptimerobot.com/WXwNhVFoFJ con 3
+  monitores (portada, «api health» y «health» del worker), 100 % desde su creación.
 
 ## Paso 7.0: humo en producción (01-11-2026) ✅
 

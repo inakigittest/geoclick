@@ -40,8 +40,9 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 - **Objetivo 7** (`07-pruebas/objetivo.md`): 7.0 hecho (humo en producción con `humo_cuentas.py` + `shots/humo.cjs`
   en la carpeta temporal). Sin Docker en el equipo del autor: carga con Python y seguridad con revisiones propias.
   Monitoreo: página de estado del autor https://stats.uptimerobot.com/WXwNhVFoFJ (sus monitores se leen sin clave en
-  `https://stats.uptimerobot.com/api/getMonitorList/WXwNhVFoFJ`); se le pidió dejar portada, `/api/health` y `/worker/health`
-  y borrar las rutas genéricas que UptimeRobot sugirió. Cabeceras y CSP en `vercel.json`: una URL externa nueva en la app
+  `https://stats.uptimerobot.com/api/getMonitorList/WXwNhVFoFJ`): desde el 02-11-2026, 3 monitores HTTP(s) cada 5 min,
+  portada, «api health» (`/api/health`) y «health» (`/worker/health`), todos al 100 %. La página pública no muestra las
+  URLs; el autor las configuró. Cabeceras y CSP en `vercel.json`: una URL externa nueva en la app
   necesita entrar en la CSP. La base real tiene ahora dos
   perfiles del autor (su admin y una cuenta de usuario creada el 02-11): no se tocan.
 - Conservación (6.6): archivos 24 h, cifras para siempre; `pg_cron` `geoclick-limpieza-vencidos` cada 15 min →
