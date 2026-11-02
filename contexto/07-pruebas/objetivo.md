@@ -3,7 +3,8 @@
 Tareas del informe: **T14** (pruebas unitarias y de integración, continuas) y **T15** (QA: sistema, carga y seguridad).
 Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramientas) y §3 (monitoreo con UptimeRobot).
 
-**Estado: propuesta (01-11-2026), por confirmar con el autor.**
+**Estado (02-11-2026): terminado salvo 7.2 (CP-12, carga), pospuesto por el autor.** Informe de pruebas: `informe-pruebas.md`
+(y `informe-pruebas.docx`, local, fuera de git; versión comentable en https://claude.ai/artifact/XeNtWXBxXTNswsEts6Ecgo).
 
 ## Lo que ya existe
 
@@ -46,7 +47,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | 7.3 ✅ | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
 | 7.4 ✅ | **Monitoreo (K2, OLA-01):** UptimeRobot cada 5 min sobre `/api/health`; un vigilante propio con `pg_cron` que, si el health check falla dos veces seguidas o la cuota de Open-Meteo pasa el 80 % (K8), abre una incidencia de origen «monitoreo» (P1/P2) que el admin ve en Incidencias | Una caída simulada abre su incidencia; K2 medido |
 | 7.5 ✅ | **Regresión y cobertura:** GitHub Actions en cada push: pruebas de base, API, procesamiento sin red y `web/` (lint, unitarias, build, Playwright con datos de ejemplo); cobertura del backend ≥ 70 % (pytest-cov) | CI en verde en `main`; cobertura medida |
-| 7.6 | **Cierre:** informe de pruebas para la tesis (matriz CP, KPI medidos, carga, seguridad, monitoreo) | Documento revisado por el autor |
+| 7.6 ✅ | **Cierre:** informe de pruebas para la tesis (matriz CP, KPI medidos, carga, seguridad, monitoreo) | Documento revisado por el autor |
 
 ## Respuestas del autor (01-11-2026)
 

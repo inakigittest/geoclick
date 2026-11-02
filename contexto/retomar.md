@@ -19,7 +19,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
 | **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | ✅ 6.0 a 6.6 (archivos 24 h, cifras para siempre) |
-| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras), 7.4 ✅ (UptimeRobot + vigilante `geoclick-vigilante`), 7.5 ✅ (GitHub Actions en verde). 7.2 pospuesto. Sigue 7.6 (informe de pruebas); monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
+| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras), 7.4 ✅ (UptimeRobot + vigilante `geoclick-vigilante`), 7.5 ✅ (GitHub Actions en verde), 7.6 ✅ (informe de pruebas: `07-pruebas/informe-pruebas.md`, Word local y versión en claude.ai). 7.2 pospuesto; monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
 
 Pruebas al cierre (02-11-2026), todas en verde también en GitHub Actions: 117 de base (`npm run db:test` en la
 raíz), 148 unitarias y 93 de interfaz en `web/`, 80 de la API (`python -m uv run pytest` en `api/`; con
