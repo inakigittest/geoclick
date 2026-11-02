@@ -233,6 +233,9 @@ ReportLab suma ~4 MB al worker (hoy 412 de 500 MB); las fuentes, ~0,8 MB.
   solo si no cabe su título con la primera figura. Las tablas de pendiente y cobertura van entre los dos mapas del
   terreno. El reporte de la consulta sigue en 11 páginas, pero llenas.
 - Además: la fecha de «Mayores lluvias diarias» ya no se corta en dos líneas.
+- Segunda revisión: se agrega el **mapa de pendiente** (las cinco clases del notebook, con su leyenda) junto al de
+  cobertura, y una **marca de agua** en cada página: el símbolo del logo (curvas de nivel con el cursor), vectorial y
+  aclarado, en el margen inferior derecho, al lado del número de página, fuera del contenido.
 
 ## Fuera de este objetivo
 

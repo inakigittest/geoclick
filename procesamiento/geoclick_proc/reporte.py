@@ -29,7 +29,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from .leyendas import BRBG, CICATRICES, COBERTURA, INUNDACIONES, QUEMAS, VIRIDIS
+from .leyendas import BRBG, CICATRICES, COBERTURA, INUNDACIONES, PENDIENTE, PENDIENTE_ETIQUETAS, QUEMAS, VIRIDIS
 
 FUENTES = Path(__file__).parent / "fuentes"
 # Binary streams, not ASCII85: a quarter smaller.
@@ -686,7 +686,7 @@ class Reporte:
             ]), Spacer(1, 0.2 * cm),
                 self.map_figure([self.capa(self.layer("DEM", "elevacion"), photo=True)], "Elevación (viridis sobre el rango del área).", "DEM",
                                 ramp=(VIRIDIS, f"{num(t['elevationM']['min'])} m", f"{num(t['elevationM']['max'])} m"))]
-        # The tables go between the two maps: under the elevation they fill its page, and two maps rarely fit on one.
+        # The tables go under the elevation, which fills its page with them; the slope and cover maps follow, two to a page.
         tables = []
         area = dem["data"]["areaKm2"] if dem else sum(c["km2"] for c in M["COB"]["data"]["classes"])
         if dem:
@@ -698,6 +698,11 @@ class Reporte:
             tables.append(table(rows, [3.4 * cm, 2.2 * cm, 2.6 * cm], numeric=(1, 2)))
         self.story += [KeepTogether([Paragraph("Pendiente y cobertura" if len(tables) == 2 else "Pendiente" if dem else "Cobertura", S["h2"]),
                                      side_by_side(*tables) if len(tables) == 2 else tables[0]])]
+        slope = self.layer("DEM", "pendiente")
+        if slope:
+            keys = [(PENDIENTE[i], label) for i, label in enumerate(PENDIENTE_ETIQUETAS)
+                    if any(c["label"] == label and c["km2"] > 0 for c in t["slopeClasses"])]
+            self.story += [Spacer(1, 0.3 * cm), self.map_figure([self.capa(slope)], "Pendiente en las clases del notebook.", "DEM", keys=keys)]
         if "COB" in M:
             present = [c["code"] for c in sorted(M["COB"]["data"]["classes"], key=lambda c: -c["km2"])
                        if c["km2"] >= 0.01 and c["code"] in COBERTURA_NOMBRES]
@@ -918,6 +923,7 @@ class Reporte:
         c.drawString(2 * cm, 1.1 * cm, f"GeoClick! · Consulta {self.d.short_id} · {num(self.d.area_km2, 1)} km² · "
                                        f"{fdate(self.d.date_from)} a {fdate(self.d.date_to)}")
         c.drawRightString(w - 2 * cm, 1.1 * cm, f"Página {doc.page}")
+        brand_symbol(c, w - 1.75 * cm, 0.55 * cm, 1.3 * cm, alpha=0.35)
         if doc.page > 1:
             c.setFont("Plex-SemiBold", 9)
             c.setFillColor(INK)
@@ -928,6 +934,35 @@ class Reporte:
             c.setFillColor(FAINT)
             c.drawRightString(w - 2 * cm, h - 1.3 * cm, TITULO)
         c.restoreState()
+
+
+def brand_symbol(c, x: float, y: float, size: float, alpha: float = 1.0) -> None:
+    """The GeoClick! symbol (web/src/components/layout/BrandMark.tsx): a cursor clicking on contour lines, drawn in
+    its SVG units (viewBox 1.5 13.5 82 82, y down) so it stays vector; as the pages' watermark, faded. The fading
+    mixes each colour with white instead of using transparency, which some viewers and printers ignore."""
+
+    def faded(colour, amount: float):
+        return colors.Color(*(1 - amount * (1 - v) for v in (colour.red, colour.green, colour.blue)))
+
+    c.saveState()
+    c.translate(x, y + size)
+    c.scale(size / 82, -size / 82)
+    c.translate(-1.5, -13.5)
+    c.setLineWidth(5)
+    c.setStrokeColor(faded(INK, alpha))
+    c.ellipse(42 - 38, 44 - 28, 42 + 38, 44 + 28, stroke=1, fill=0)
+    c.setStrokeColor(faded(INK, alpha * 0.7))
+    c.ellipse(42 - 24, 44 - 17.5, 42 + 24, 44 + 17.5, stroke=1, fill=0)
+    cursor = c.beginPath()
+    for i, (px, py) in enumerate(((42, 44), (42, 88), (52.5, 77.5), (60, 93), (67.5, 89.5), (60, 74.5), (75, 74.5))):
+        (cursor.moveTo if i == 0 else cursor.lineTo)(px, py)
+    cursor.close()
+    c.setLineWidth(4)
+    c.setLineJoin(1)
+    c.setStrokeColor(colors.white)
+    c.setFillColor(faded(CLICK, alpha))
+    c.drawPath(cursor, stroke=1, fill=1)
+    c.restoreState()
 
 
 def build_report(datos: DatosReporte, read: Callable[[str], bytes], generated: date | None = None) -> bytes:

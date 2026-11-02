@@ -134,3 +134,10 @@ def test_axis_labels_that_would_touch_keep_the_later_one():
     labels = ["2018", "", "2019"] + [""] * 40 + ["2020"]
     assert spaced(labels, 200) == ["", "", "2019"] + [""] * 40 + ["2020"]
     assert spaced(["Ene", "Feb", "Mar"], 60) == ["Ene", "Feb", "Mar"]
+
+
+def test_the_terrain_has_elevation_slope_and_cover_maps():
+    text = report({"DEM": TERRAIN, "COB": COVER})
+    assert "Elevación (viridis" in text and "Pendiente en las clases del notebook" in text and "Cobertura de suelo ESA WorldCover." in text
+    # The slope's legend, with the classes the area has.
+    assert "0–5°" in text and "Más de 35°" in text
