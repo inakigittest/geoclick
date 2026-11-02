@@ -88,6 +88,9 @@ export function SignUpPage() {
   const [errors, setErrors] = useState<Partial<Record<SignUpField, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  // With «Confirm email» on, the account waits for its link before paying.
+  const [checkEmail, setCheckEmail] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const isOrganization = input.accountType === 'organizacion'
 
   const set = <K extends keyof SignUpInput>(key: K) => (value: SignUpInput[K]) => setInput((current) => ({ ...current, [key]: value }))
@@ -101,10 +104,15 @@ export function SignUpPage() {
 
     setSubmitting(true)
     try {
-      const { order } = await backend.auth.signUp(input)
+      const outcome = await backend.auth.signUp(input)
+      if ('checkEmail' in outcome) {
+        setCheckEmail(true)
+        setSubmitting(false)
+        return
+      }
       // The simulator lives in the app; a real gateway is another site.
-      if (order.paymentUrl.startsWith('/')) navigate(order.paymentUrl)
-      else window.location.assign(order.paymentUrl)
+      if (outcome.order.paymentUrl.startsWith('/')) navigate(outcome.order.paymentUrl)
+      else window.location.assign(outcome.order.paymentUrl)
     } catch (caught) {
       if (caught instanceof SignUpRejectedError) {
         setErrors(Object.fromEntries(caught.issues.map((issue) => [issue.field, issue.message])))
@@ -115,6 +123,35 @@ export function SignUpPage() {
       }
       setSubmitting(false)
     }
+  }
+
+  async function resend() {
+    try {
+      await backend.auth.resendConfirmation(input.email)
+      setNotice('Te lo reenviamos. Revisa también la carpeta de spam.')
+    } catch (caught) {
+      setNotice(caught instanceof RequestRejectedError ? caught.message : 'No se pudo reenviar. Intenta de nuevo.')
+    }
+  }
+
+  if (checkEmail) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-12 sm:py-16">
+        <title>Revisa tu correo · GeoClick!</title>
+        <h1 className="text-[28px] font-semibold text-ink">Revisa tu correo</h1>
+        <p className="text-sm text-ink">
+          Te enviamos un enlace a <span className="font-medium">{input.email.trim()}</span> para confirmar que es tuyo. Ábrelo y
+          luego paga el paquete x: con eso tu cuenta queda activa con sus {formatCredits(signupPackage.credits)}.
+        </p>
+        <p className="text-sm text-muted">¿No llegó? Revisa la carpeta de spam o pide otro.</p>
+        <Button type="button" variant="secondary" className="self-start" onClick={() => void resend()}>
+          Reenviar el enlace
+        </Button>
+        <p role="status" className={notice ? 'rounded-md bg-pill-positive-bg px-3 py-2 text-sm text-pill-positive-ink' : 'sr-only'}>
+          {notice}
+        </p>
+      </div>
+    )
   }
 
   return (

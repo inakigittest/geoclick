@@ -24,10 +24,11 @@ activada; en una cuenta recién creada Google puede tardar en ofrecer la opción
 *Authentication → URL Configuration*:
 
 - **Site URL:** `https://geoclick-three.vercel.app`
-- **Redirect URLs** (agregar): `https://geoclick-three.vercel.app/restablecer-clave` y, para probar en local,
-  `http://localhost:5173/restablecer-clave`
+- **Redirect URLs** (agregar): `https://geoclick-three.vercel.app/restablecer-clave` (recuperar la contraseña) y
+  `https://geoclick-three.vercel.app/confirmar-cuenta` (confirmar el correo); para probar en local, las mismas con
+  `http://localhost:5173`.
 
-Sin esa entrada, Supabase manda el enlace a la portada en vez de a la página para elegir la contraseña nueva.
+Sin esas entradas, Supabase manda el enlace a la portada en vez de a la página que corresponde.
 
 ## 3. Plantilla «Reset Password» (recuperar la contraseña)
 
@@ -51,7 +52,8 @@ Elige una contraseña nueva para GeoClick!
 
 ## 4. Plantilla «Confirm signup» (verificar el correo al crear la cuenta)
 
-Para cuando se active *Confirm email* (después de probar el SMTP).
+Para cuando se active *Confirm email* (*Authentication → Sign In / Providers → Email → Confirm email*). El enlace
+abre `/confirmar-cuenta`, que lleva a pagar el paquete x.
 
 *Authentication → Emails → Templates → Confirm signup*
 

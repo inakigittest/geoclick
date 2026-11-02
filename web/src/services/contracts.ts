@@ -30,7 +30,7 @@ import type {
  */
 
 /** `sin_permiso`: signed in, but the role may not do this (CP-11); the real barrier is RLS. */
-export type AuthFailure = 'credenciales_invalidas' | 'cuenta_pendiente' | 'sin_sesion' | 'sin_permiso'
+export type AuthFailure = 'credenciales_invalidas' | 'correo_sin_confirmar' | 'cuenta_pendiente' | 'sin_sesion' | 'sin_permiso'
 
 export class AuthError extends Error {
   readonly reason: AuthFailure
@@ -53,11 +53,15 @@ export class SignUpRejectedError extends Error {
  * account pending payment and opens the order for package x; the account
  * is activated, and the session opened, only when the gateway confirms.
  */
+/** Sign-up goes on to pay package x, or waits for the e-mail to be confirmed (Supabase's «Confirm email»). */
+export type SignUpOutcome = { order: PaymentOrder } | { checkEmail: true }
+
 export interface AuthApi {
   /** The signed-in profile, or null. */
   getSession(): Promise<Profile | null>
   signIn(email: string, password: string): Promise<Profile>
-  signUp(input: SignUpInput): Promise<{ order: PaymentOrder }>
+  /** The order for package x, or, when the e-mail must be confirmed first, a request to check the inbox. */
+  signUp(input: SignUpInput): Promise<SignUpOutcome>
   signOut(): Promise<void>
   /** The signed-in profile; fails without a session. */
   getProfile(): Promise<Profile>
@@ -65,8 +69,13 @@ export interface AuthApi {
   setUserType(userType: UserType): Promise<Profile>
   /** Sends a link to choose a new password; the same answer whether the address has an account or not. */
   requestPasswordReset(email: string): Promise<void>
-  /** Whether the page was opened from a valid reset link (or, with sample data, after asking for one). */
-  hasRecoverySession(): Promise<boolean>
+  /** Whether the page was opened from a valid e-mail link (reset or confirmation), or, with sample data, after asking for one. */
+  hasLinkSession(): Promise<boolean>
+  /** An account in session (from the confirmation link or a sign-in) that has not paid package x yet: a new order
+   * for it. Null when there is none. */
+  continueSignUp(): Promise<{ order: PaymentOrder } | null>
+  /** Sends the confirmation link again. */
+  resendConfirmation(email: string): Promise<void>
   /** The new password of the account the reset link opened; the session is then closed. */
   updatePassword(password: string): Promise<void>
 }

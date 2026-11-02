@@ -3,16 +3,17 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
 import { useSession } from '../hooks/useSession'
-import { AuthError } from '../services/contracts'
+import { AuthError, RequestRejectedError, type AuthFailure } from '../services/contracts'
 
 /** Only paths inside the app, so the link cannot send anyone elsewhere. */
 function safeReturn(path: string | null): string {
   return path && path.startsWith('/') && !path.startsWith('//') ? path : '/consultar'
 }
 
-const MESSAGES = {
+const MESSAGES: Record<AuthFailure, string> = {
   credenciales_invalidas: 'Correo o contraseña incorrectos.',
-  cuenta_pendiente: 'Tu cuenta aún no está activa: falta confirmar el pago del paquete x. Crea la cuenta de nuevo para pagarlo.',
+  correo_sin_confirmar: 'Confirma tu correo con el enlace que te enviamos al crear la cuenta.',
+  cuenta_pendiente: 'Tu cuenta aún no está activa: falta pagar el paquete x.',
   sin_sesion: 'No se pudo abrir la sesión. Intenta de nuevo.',
   sin_permiso: 'Tu cuenta no tiene permiso para esto.',
 }
@@ -27,20 +28,45 @@ export function SignInPage() {
   const passwordChanged = params.get('clave') === 'actualizada'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<AuthFailure | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   if (status === 'con_sesion' && !submitting) return <Navigate to={destination} replace />
 
   async function enter(emailValue: string, passwordValue: string) {
     setSubmitting(true)
-    setError(null)
+    setFailure(null)
+    setNotice(null)
     try {
       await signIn(emailValue, passwordValue)
       navigate(destination, { replace: true })
     } catch (caught) {
-      setError(caught instanceof AuthError ? MESSAGES[caught.reason] : MESSAGES.sin_sesion)
+      setFailure(caught instanceof AuthError ? caught.reason : 'sin_sesion')
       setSubmitting(false)
+    }
+  }
+
+  /** An account that confirmed its e-mail but did not pay package x goes to pay it. */
+  async function payPackage() {
+    setSubmitting(true)
+    const next = await backend.auth.continueSignUp().catch(() => null)
+    if (!next) {
+      setFailure('sin_sesion')
+      setSubmitting(false)
+      return
+    }
+    // The simulator lives in the app; a real gateway is another site.
+    if (next.order.paymentUrl.startsWith('/')) navigate(next.order.paymentUrl)
+    else window.location.assign(next.order.paymentUrl)
+  }
+
+  async function resend() {
+    try {
+      await backend.auth.resendConfirmation(email)
+      setNotice(`Te reenviamos el enlace a ${email.trim()}. Revisa también la carpeta de spam.`)
+    } catch (caught) {
+      setNotice(caught instanceof RequestRejectedError ? caught.message : 'No se pudo reenviar. Intenta de nuevo.')
     }
   }
 
@@ -79,9 +105,24 @@ export function SignInPage() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        {error && (
-          <p role="alert" className="rounded-md bg-pill-negative-bg px-3 py-2 text-sm text-pill-negative-ink">
-            {error}
+        {failure && (
+          <div role="alert" className="flex flex-col items-start gap-2 rounded-md bg-pill-negative-bg px-3 py-2 text-sm text-pill-negative-ink">
+            <p>{MESSAGES[failure]}</p>
+            {failure === 'cuenta_pendiente' && (
+              <Button type="button" variant="secondary" disabled={submitting} onClick={() => void payPackage()}>
+                Pagar el paquete x
+              </Button>
+            )}
+            {failure === 'correo_sin_confirmar' && (
+              <Button type="button" variant="secondary" onClick={() => void resend()}>
+                Reenviar el enlace
+              </Button>
+            )}
+          </div>
+        )}
+        {notice && (
+          <p role="status" className="rounded-md bg-pill-positive-bg px-3 py-2 text-sm text-pill-positive-ink">
+            {notice}
           </p>
         )}
         <Button type="submit" size="lg" disabled={submitting || !email || !password}>

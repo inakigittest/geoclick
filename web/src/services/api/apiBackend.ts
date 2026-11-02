@@ -30,6 +30,7 @@ import {
   QueryRejectedError,
   RequestRejectedError,
   SignUpRejectedError,
+  type SignUpOutcome,
   type QueryRejection,
   type AdminApi,
   type AuthApi,
@@ -303,10 +304,17 @@ export function createBackendOn(supabase: Client): Backend {
     return readOrder(created.id)
   }
 
-  /** A pending account that comes back to sign up again pays its package x (P1). */
-  async function resumePendingSignUp(email: string, password: string): Promise<{ order: PaymentOrder }> {
+  /** Where the confirmation link comes back to (in Supabase's allowed redirect URLs). */
+  const confirmUrl = () => `${window.location.origin}/confirmar-cuenta`
+
+  /** A pending account that comes back to sign up again pays its package x (P1); one still unconfirmed gets its link again. */
+  async function resumePendingSignUp(email: string, password: string): Promise<SignUpOutcome> {
     const taken = new SignUpRejectedError([{ field: 'email', message: 'Ya hay una cuenta con este correo. Ingresa con él.' }])
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error?.code === 'email_not_confirmed') {
+      await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: confirmUrl() } })
+      return { checkEmail: true }
+    }
     if (error || !data.user) throw taken
     const row = await profileRow(data.user.id)
     if (row?.estado !== 'pendiente_pago') {
@@ -325,12 +333,11 @@ export function createBackendOn(supabase: Client): Backend {
 
     async signIn(email, password) {
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+      if (error?.code === 'email_not_confirmed') throw new AuthError('correo_sin_confirmar')
       if (error || !data.user) throw new AuthError('credenciales_invalidas')
       const row = await profileRow(data.user.id)
-      if (row?.estado !== 'activa') {
-        await supabase.auth.signOut()
-        throw new AuthError('cuenta_pendiente')
-      }
+      // The session stays open so the sign-in page can take the account to pay package x (continueSignUp).
+      if (row?.estado !== 'activa') throw new AuthError('cuenta_pendiente')
       return toProfile(row)
     },
 
@@ -349,6 +356,7 @@ export function createBackendOn(supabase: Client): Backend {
         email,
         password: input.password,
         options: {
+          emailRedirectTo: confirmUrl(),
           data: {
             nombre: input.name.trim(),
             tipo_cuenta: input.accountType,
@@ -363,8 +371,10 @@ export function createBackendOn(supabase: Client): Backend {
       if (error?.code === 'email_address_invalid') throw new SignUpRejectedError([{ field: 'email', message: 'Ese correo no puede recibir mensajes. Revisa la dirección.' }])
       if (error?.code === 'over_email_send_rate_limit') throw new RequestRejectedError('Hubo demasiados registros seguidos. Espera unos minutos e intenta de nuevo.')
       if (error) throw new Error(error.message)
-      // With "Confirm email" on, Supabase opens no session until the link is followed.
-      if (!data.session) throw new RequestRejectedError('Te enviamos un correo para confirmar tu cuenta. Después de confirmarla, ingresa y paga el paquete x.')
+      // With "Confirm email" on, an address already registered gets no error and no identity (Supabase hides it).
+      if (data.user && data.user.identities?.length === 0) return resumePendingSignUp(email, input.password)
+      // With "Confirm email" on, Supabase opens no session until the link is followed (/confirmar-cuenta).
+      if (!data.session) return { checkEmail: true }
 
       return { order: await newOrder(SIGNUP_PACKAGE_ID) }
     },
@@ -391,10 +401,22 @@ export function createBackendOn(supabase: Client): Backend {
       // Any other answer looks the same: whether the address has an account is not revealed.
     },
 
-    async hasRecoverySession() {
+    async hasLinkSession() {
       // supabase-js reads the link's tokens from the URL when it starts; getSession waits for that.
       const { data } = await supabase.auth.getSession()
       return data.session !== null
+    },
+
+    async continueSignUp() {
+      const id = await userId()
+      const row = id ? await profileRow(id) : null
+      if (row?.estado !== 'pendiente_pago') return null
+      return { order: await newOrder(SIGNUP_PACKAGE_ID) }
+    },
+
+    async resendConfirmation(email) {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: confirmUrl() } })
+      if (error?.code === 'over_email_send_rate_limit') throw new RequestRejectedError('Ya te enviamos un enlace hace poco. Espera un minuto y vuelve a intentarlo.')
     },
 
     async updatePassword(password) {

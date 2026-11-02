@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { SignUpInput } from '../../domain/signup'
 import { squareAround, toGeoJsonPolygon } from '../../utils/area'
-import { AuthError, RequestRejectedError, SignUpRejectedError } from '../contracts'
+import { AuthError, RequestRejectedError, SignUpRejectedError, type SignUpOutcome } from '../contracts'
 import { createMockServer, SAMPLE_PASSWORD } from './mockBackend'
+
+/** The sample data asks for no e-mail confirmation: sign-up always goes on to pay. */
+function paying(outcome: SignUpOutcome) {
+  if (!('order' in outcome)) throw new Error('el alta pidió confirmar el correo')
+  return outcome
+}
 
 const server = (signedInAs: 'usuario' | 'admin_org' | 'admin' | null = null) => createMockServer({ latencyMs: 0, signedInAs })
 
@@ -58,20 +64,36 @@ describe('sign in (CU-02)', () => {
   })
 })
 
+describe('an account that did not pay package x', () => {
+  it('signs in to a pending account, which goes on to pay and is then active', async () => {
+    const backend = server()
+    const { order } = paying(await backend.auth.signUp(PERSON))
+    await backend.simulatedGateway!.resolve(order.id, 'rechazar')
+    expect(await backend.auth.continueSignUp()).toBeNull()
+    await expect(backend.auth.signIn(PERSON.email, PERSON.password)).rejects.toEqual(new AuthError('cuenta_pendiente'))
+
+    const next = await backend.auth.continueSignUp()
+    expect(next?.order).toMatchObject({ purpose: 'alta', packageId: 'x', status: 'pendiente' })
+    await backend.simulatedGateway!.resolve(next!.order.id, 'aprobar')
+    expect((await backend.auth.signIn(PERSON.email, PERSON.password)).email).toBe(PERSON.email)
+    expect(await backend.auth.continueSignUp()).toBeNull()
+  })
+})
+
 describe('forgotten password', () => {
   it('sends a link to a real account, says the same for an unknown one, and the new password replaces the old', async () => {
     const backend = server()
     await backend.auth.requestPasswordReset('nadie@example.cl')
-    expect(await backend.auth.hasRecoverySession()).toBe(false)
+    expect(await backend.auth.hasLinkSession()).toBe(false)
     await backend.auth.requestPasswordReset(' Usuario@example.cl ')
     expect(backend.mail!.sent().at(-1)).toMatchObject({ to: 'usuario@example.cl', subject: 'Elige una contraseña nueva para GeoClick!' })
-    expect(await backend.auth.hasRecoverySession()).toBe(true)
+    expect(await backend.auth.hasLinkSession()).toBe(true)
 
     await expect(backend.auth.updatePassword('corta')).rejects.toEqual(new RequestRejectedError('La contraseña necesita al menos 8 caracteres.'))
     await expect(backend.auth.updatePassword(SAMPLE_PASSWORD)).rejects.toBeInstanceOf(RequestRejectedError)
     await backend.auth.updatePassword('unaclavenueva')
     // The link is used once and no session stays open.
-    expect(await backend.auth.hasRecoverySession()).toBe(false)
+    expect(await backend.auth.hasLinkSession()).toBe(false)
     await expect(backend.auth.signIn('usuario@example.cl', SAMPLE_PASSWORD)).rejects.toEqual(new AuthError('credenciales_invalidas'))
     expect((await backend.auth.signIn('usuario@example.cl', 'unaclavenueva')).email).toBe('usuario@example.cl')
   })
@@ -80,7 +102,7 @@ describe('forgotten password', () => {
 describe('sign up (CU-01, CU-13, CU-14)', () => {
   it('CP-01: the account is created with package x, 100 credits, a welcome e-mail and a session', async () => {
     const backend = server()
-    const { order } = await backend.auth.signUp(PERSON)
+    const { order } = paying(await backend.auth.signUp(PERSON))
     expect(order).toMatchObject({ purpose: 'alta', packageId: 'x', amountClp: 13_000, gateway: 'flow', status: 'pendiente' })
     expect(await backend.auth.getSession()).toBeNull()
 
@@ -96,7 +118,7 @@ describe('sign up (CU-01, CU-13, CU-14)', () => {
 
   it('leaves the account inactive when the payment is rejected', async () => {
     const backend = server()
-    const { order } = await backend.auth.signUp(PERSON)
+    const { order } = paying(await backend.auth.signUp(PERSON))
     await backend.simulatedGateway!.resolve(order.id, 'rechazar')
     await expect(backend.auth.signIn(PERSON.email, PERSON.password)).rejects.toEqual(new AuthError('cuenta_pendiente'))
     expect(backend.mail!.sent()).toEqual([])
@@ -104,12 +126,14 @@ describe('sign up (CU-01, CU-13, CU-14)', () => {
 
   it('makes the creator of an organisation its administrator, paying by Khipu', async () => {
     const backend = server()
-    const { order } = await backend.auth.signUp({
-      ...PERSON,
-      accountType: 'organizacion',
-      organizationName: 'Municipalidad de Ejemplo',
-      rut: '76.123.456-0',
-    })
+    const { order } = paying(
+      await backend.auth.signUp({
+        ...PERSON,
+        accountType: 'organizacion',
+        organizationName: 'Municipalidad de Ejemplo',
+        rut: '76.123.456-0',
+      }),
+    )
     expect(order.gateway).toBe('khipu')
     await backend.simulatedGateway!.resolve(order.id, 'aprobar')
     expect(await backend.auth.getSession()).toMatchObject({ role: 'admin_org', organizationName: 'Municipalidad de Ejemplo' })
@@ -205,12 +229,14 @@ describe('organisation (CU-19)', () => {
 
   it('an organisation’s package x fills its pool', async () => {
     const backend = server()
-    const { order } = await backend.auth.signUp({
-      ...PERSON,
-      accountType: 'organizacion',
-      organizationName: 'Municipalidad de Ejemplo',
-      rut: '76.123.456-0',
-    })
+    const { order } = paying(
+      await backend.auth.signUp({
+        ...PERSON,
+        accountType: 'organizacion',
+        organizationName: 'Municipalidad de Ejemplo',
+        rut: '76.123.456-0',
+      }),
+    )
     await backend.simulatedGateway!.resolve(order.id, 'aprobar')
     expect((await backend.organization.get()).poolCredits).toBe(100)
   })

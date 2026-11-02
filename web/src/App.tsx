@@ -6,6 +6,7 @@ import { SelectedAreaProvider } from './hooks/useSelectedArea'
 import { SessionProvider } from './hooks/useSession'
 import { AppLayout } from './layouts/AppLayout'
 import { MainLayout } from './layouts/MainLayout'
+import { ConfirmAccountPage } from './pages/ConfirmAccountPage'
 import { FaqPage } from './pages/FaqPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -60,6 +61,7 @@ function App() {
               <Route path="faq" element={<FaqPage />} />
               <Route path="ingresar" element={<SignInPage />} />
               <Route path="crear-cuenta" element={<SignUpPage />} />
+              <Route path="confirmar-cuenta" element={<ConfirmAccountPage />} />
               <Route path="recuperar-clave" element={<RecoverPasswordPage />} />
               <Route path="restablecer-clave" element={<ResetPasswordPage />} />
               <Route path="pago/retorno" element={<PaymentReturnPage />} />

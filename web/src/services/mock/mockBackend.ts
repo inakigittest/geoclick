@@ -271,6 +271,18 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   const outbox: SentEmail[] = []
   // The account whose reset link was "sent" (the sample data has no e-mail to follow).
   let resetFor: Account | null = null
+  // An account that signed in before paying package x.
+  let pendingSignIn: Account | null = null
+
+  /** The order of package x that activates an account; an organisation's fills its pool. */
+  function signUpOrder(account: Account) {
+    return gateway.createOrder({
+      packageId: SIGNUP_PACKAGE_ID,
+      accountType: account.profile.accountType,
+      ownerId: account.organizationId ? `org:${account.organizationId}` : account.profile.id,
+      purpose: 'alta',
+    })
+  }
   const queryOwners = new Map<string, string>()
   const processing = createMockProcessing({ timing })
   const organizations = new Map<string, Organization>([[MAULLIN.id, { ...MAULLIN, ledger: createLedger(MAULLIN_POOL) }]])
@@ -351,7 +363,11 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       const account = accounts.get(email.trim().toLowerCase())
       // The same answer for an unknown e-mail and a wrong password (CP-02).
       if (!account || account.password !== password) throw new AuthError('credenciales_invalidas')
-      if (account.status !== 'activa') throw new AuthError('cuenta_pendiente')
+      if (account.status !== 'activa') {
+        // As with Supabase, the sign-in page can take it to pay package x (continueSignUp).
+        pendingSignIn = account
+        throw new AuthError('cuenta_pendiente')
+      }
       openSession(account)
       return profileOf(account)
     },
@@ -395,14 +411,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       }
       accounts.set(email, account)
       openSession(null)
-      const order = gateway.createOrder({
-        packageId: SIGNUP_PACKAGE_ID,
-        accountType: input.accountType,
-        // Package x of an organisation fills its pool.
-        ownerId: organization ? `org:${organization.id}` : account.profile.id,
-        purpose: 'alta',
-      })
-      return { order }
+      return { order: signUpOrder(account) }
     },
 
     async signOut() {
@@ -424,10 +433,21 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       outbox.push({ to: account.profile.email, subject: 'Elige una contraseña nueva para GeoClick!', sentAt: new Date().toISOString() })
     },
 
-    async hasRecoverySession() {
+    async hasLinkSession() {
       await wait()
       // The sample data has no real link: asking for one (or being signed in) opens the page.
       return resetFor !== null || session !== null
+    },
+
+    async continueSignUp() {
+      await wait()
+      if (!pendingSignIn || pendingSignIn.status === 'activa') return null
+      return { order: signUpOrder(pendingSignIn) }
+    },
+
+    async resendConfirmation() {
+      // The sample data asks for no confirmation.
+      await wait()
     },
 
     async updatePassword(password) {

@@ -21,7 +21,7 @@ export function ResetPasswordPage() {
 
   useEffect(() => {
     let cancelled = false
-    backend.auth.hasRecoverySession().then((ok) => {
+    backend.auth.hasLinkSession().then((ok) => {
       if (!cancelled) setValid(ok)
     })
     return () => {

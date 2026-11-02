@@ -58,6 +58,16 @@ test('a rejected payment leaves the account inactive', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'El pago fue rechazado' })).toBeVisible()
   await expect(page.getByText('la cuenta no se activó')).toBeVisible()
+
+  // Signing in later takes the account to pay package x.
+  await page.getByRole('link', { name: 'Ingresar', exact: true }).first().click()
+  await page.getByLabel('Correo').fill('otra.persona@example.cl')
+  await page.getByLabel('Contraseña').fill('unaclavelarga')
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Tu cuenta aún no está activa: falta pagar el paquete x.')
+  await page.getByRole('button', { name: 'Pagar el paquete x' }).click()
+  await page.getByRole('button', { name: 'Aprobar pago' }).click()
+  await expect(page.getByRole('heading', { name: 'Tu cuenta está activa' })).toBeVisible()
 })
 
 test('CU-14: an organisation needs a valid RUT', async ({ page }) => {
@@ -118,4 +128,10 @@ test('a sign-in link in the address (#access_token=…) does not break the page'
   await page.goto('/restablecer-clave#access_token=abc.def&type=recovery')
   await expect(page.getByRole('heading', { name: 'Contraseña nueva', level: 1 })).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('the confirmation link of an account, once used or expired, says what to do', async ({ page }) => {
+  await page.goto('/confirmar-cuenta')
+  await expect(page.getByRole('alert')).toHaveText('Este enlace venció o ya se usó.')
+  await expect(page.getByRole('link', { name: 'Ingresa con tu correo y contraseña' })).toBeVisible()
 })

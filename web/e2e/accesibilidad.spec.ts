@@ -21,7 +21,7 @@ const PHONE = { width: 390, height: 844 }
 test.use({ reducedMotion: 'reduce' })
 
 const SCREENS: { role: 'usuario' | 'admin_org' | 'admin' | null; routes: string[] }[] = [
-  { role: null, routes: ['/', '/faq', '/politicas-de-uso', '/ingresar', '/crear-cuenta', '/recuperar-clave', '/restablecer-clave', '/no-existe'] },
+  { role: null, routes: ['/', '/faq', '/politicas-de-uso', '/ingresar', '/crear-cuenta', '/recuperar-clave', '/restablecer-clave', '/confirmar-cuenta', '/no-existe'] },
   { role: 'usuario', routes: ['/consultar', '/historial', '/creditos', '/soporte', '/consultas/q-0011', '/consultas/q-0007'] },
   { role: 'admin_org', routes: ['/organizacion', '/creditos'] },
   { role: 'admin', routes: ['/admin/catalogo', '/admin/estadisticas', '/admin/incidencias'] },
