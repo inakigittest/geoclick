@@ -702,7 +702,7 @@ class Reporte:
         if slope:
             keys = [(PENDIENTE[i], label) for i, label in enumerate(PENDIENTE_ETIQUETAS)
                     if any(c["label"] == label and c["km2"] > 0 for c in t["slopeClasses"])]
-            self.story += [Spacer(1, 0.3 * cm), self.map_figure([self.capa(slope)], "Pendiente en las clases del notebook.", "DEM", keys=keys)]
+            self.story += [Spacer(1, 0.3 * cm), self.map_figure([self.capa(slope)], "Pendiente del terreno en cinco clases, de 0–5° (plano) a más de 35° (muy escarpado).", "DEM", keys=keys)]
         if "COB" in M:
             present = [c["code"] for c in sorted(M["COB"]["data"]["classes"], key=lambda c: -c["km2"])
                        if c["km2"] >= 0.01 and c["code"] in COBERTURA_NOMBRES]
