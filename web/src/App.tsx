@@ -36,9 +36,9 @@ function ScrollToHash() {
   const { hash } = useLocation()
 
   useEffect(() => {
-    if (!hash) return
-    const element = document.querySelector(hash)
-    element?.scrollIntoView({ behavior: 'smooth' })
+    // Only a section id: a sign-in link from Supabase also arrives in the hash (#access_token=…).
+    if (!/^#[\w-]+$/.test(hash)) return
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
   }, [hash])
 
   return null

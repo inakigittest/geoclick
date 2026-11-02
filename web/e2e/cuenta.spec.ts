@@ -111,3 +111,11 @@ test('a used or expired reset link says so and offers a new one', async ({ page 
   await expect(page.getByRole('alert')).toContainText('Este enlace venció o ya se usó')
   await expect(page.getByRole('link', { name: 'Pide un enlace nuevo' })).toBeVisible()
 })
+
+test('a sign-in link in the address (#access_token=…) does not break the page', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/restablecer-clave#access_token=abc.def&type=recovery')
+  await expect(page.getByRole('heading', { name: 'Contraseña nueva', level: 1 })).toBeVisible()
+  expect(errors).toEqual([])
+})
