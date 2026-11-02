@@ -9,11 +9,11 @@ Estos son los textos en español para pegar en el panel. Las variables entre `{{
 
 | Campo | Valor |
 |---|---|
-| Sender email | `geoclicktest@gmail.com` |
+| Sender email | `geoclickoficial@gmail.com` |
 | Sender name | `GeoClick!` |
 | Host | `smtp.gmail.com` |
 | Port | `465` |
-| Username | `geoclicktest@gmail.com` |
+| Username | `geoclickoficial@gmail.com` |
 | Password | la contraseña de aplicación de Google (16 letras, sin espacios); la pega el autor, nadie más la ve |
 
 La contraseña de aplicación se crea en <https://myaccount.google.com/apppasswords> con la verificación en 2 pasos

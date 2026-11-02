@@ -62,7 +62,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 
 ## Recuperar la contraseña (pedido del autor, 01-11-2026)
 
-- **Correo por Gmail (SMTP)**, decisión del autor: cuenta `geoclicktest@gmail.com`. Google todavía no le ofrece la
+- **Correo por Gmail (SMTP)**, decisión del autor: cuenta `geoclickoficial@gmail.com`. Google todavía no le ofrece la
   contraseña de aplicación (cuenta recién creada); el SMTP queda pendiente de eso. Pasos y textos en `correos.md`.
 - **Programado y probado con datos de ejemplo:** «¿Olvidaste tu contraseña?» en Ingresar → `/recuperar-clave` (pide el
   correo; la misma respuesta exista o no la cuenta) → el enlace del correo abre `/restablecer-clave` (contraseña nueva y
