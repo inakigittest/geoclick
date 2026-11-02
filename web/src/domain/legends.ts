@@ -66,6 +66,16 @@ export const LEGENDS: Record<LegendId, Legend> = {
       { value: 3, label: '3 o más', color: '#08519c' },
     ],
   },
+  hidrografia: {
+    kind: 'classes',
+    title: 'Cauces, quebradas y masas de agua',
+    classes: [
+      { value: 1, label: 'Ríos / esteros (JRC)', color: '#2a78d6' },
+      { value: 2, label: 'Agua registrada alguna vez 1984–2021', color: '#1baf7a' },
+      { value: 3, label: 'Red de drenaje (más oscuro = cuenca mayor)', color: '#6da7ec' },
+      { value: 4, label: 'Mar', color: '#0d366b' },
+    ],
+  },
   cicatrices: { kind: 'classes', title: 'Cicatrices', classes: [{ value: 1, label: 'Aluvión o remoción', color: '#d95f0e' }] },
   quemas: { kind: 'classes', title: 'Quemas', classes: [{ value: 1, label: 'Área quemada', color: '#67000d' }] },
   color_real: { kind: 'none', title: 'Color real' },

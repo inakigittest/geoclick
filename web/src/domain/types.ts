@@ -103,7 +103,16 @@ export type QueryStatus = 'pendiente' | 'procesando' | 'completada' | 'parcial' 
 /** `consulta_producto.estado` in the data model. */
 export type ProductStatus = 'pendiente' | 'listo' | 'desde_cache' | 'no_disponible'
 
-export type LegendId = 'ndvi' | 'elevacion' | 'pendiente' | 'cobertura' | 'inundaciones' | 'cicatrices' | 'quemas' | 'color_real'
+export type LegendId =
+  | 'ndvi'
+  | 'elevacion'
+  | 'pendiente'
+  | 'cobertura'
+  | 'inundaciones'
+  | 'hidrografia'
+  | 'cicatrices'
+  | 'quemas'
+  | 'color_real'
 
 /** A raster as Leaflet shows it: a PNG in EPSG:4326 and its bounds (contexto §3, risk 4). */
 export interface RasterLayer {

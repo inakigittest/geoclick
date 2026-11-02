@@ -141,3 +141,17 @@ def test_the_terrain_has_elevation_slope_and_cover_maps():
     assert "Elevación (viridis" in text and "Pendiente del terreno en cinco clases" in text and "Cobertura de suelo ESA WorldCover." in text
     # The slope's legend, with the classes the area has.
     assert "0–5°" in text and "Más de 35°" in text
+
+
+def test_floods_bring_the_hydrography_map_even_without_events():
+    floods = {**FLOODS, "data": {**FLOODS["data"], "events": [], "hydrography": {"waterKm2": 0.031, "riverKm2": 0.009, "seaKm2": 0, "networkKm": 57.1}},
+              "layers": [{"id": "hidrografia", "name": "Cauces, quebradas y masas de agua", "legend": "hidrografia", "bounds": BOUNDS,
+                          "path": "INUND/hidrografia.png", "classes": [1, 2, 3]}]}
+    aluv = manifest("ALUV", "opticalSeasons", {"kind": "temporadas", "seasons": [{"from": 2024, "to": 2025, "ha": 0.3, "patches": 1}], "totalHa": 0.3,
+                                               "composites": [], "hydrography": floods["data"]["hydrography"]}, layers=("hidrografia",))
+    text = report({"INUND": floods, "ALUV": aluv})
+    assert "0 inundaciones detectadas" in text
+    assert "Cauces, quebradas y masas de agua sobre el relieve sombreado" in text and "57,1 km de red de drenaje" in text
+    assert "Ríos / esteros (JRC)" in text and "Mar" not in text.split("Figura")[1]
+    # Once, though ALUV carries it too.
+    assert text.count("sobre el relieve sombreado") == 1

@@ -21,7 +21,7 @@ from odc.geo.geobox import GeoBox
 from scipy import ndimage
 
 from .area import Area
-from .base_hidrologica import PX_KM2, BaseHidrologica, load_base
+from .base_hidrologica import PX_KM2, BaseHidrologica, hydrography_outputs, load_base
 from .cronometro import fase
 from .leyendas import CICATRICES, QUEMAS
 from .parametros import (
@@ -250,24 +250,30 @@ def season_products(area: Area, date_from: date, date_to: date) -> list[Producto
             for c in result.composites
         ]
         common = {"resolution_m": RESOLUCION, "task": "opticalSeasons", "data_date": result.composites[-1].days[-1].isoformat()}
+        # The scars stand on the ravines: ALUV carries the hydrography too.
+        hydro_layer, hydro_tif, hydro = hydrography_outputs(base, mask)
 
         def deliver(code: str, source: str, union_mask: np.ndarray, per_interval: list[dict], legend: str, name: str, colour: str, extra: dict) -> Producto:
             layers = []
             if union_mask.any():
                 image, bounds = layer_png(np.where(union_mask, 1, np.nan), base.grid, area, lambda v: by_class(v, {1: colour}))
                 layers.append(Capa(id=legend, name=name, legend=legend, png=image, bounds=bounds, classes=[1]))
+            files = {}
+            if code == "ALUV":
+                layers += [hydro_layer] if hydro_layer else []
+                files["hidrografia.tif"] = hydro_tif
             # One band per interval: 1 where it happened, 0 where not, 255 outside the polygon.
             bands = np.stack([np.where(mask, m, 255) for m in ([i.scars for i in result.intervals] if code == "ALUV" else [i.burns for i in result.intervals])]).astype("uint8")
             return Producto(
                 product=code, source=source,
                 data={"kind": "temporadas", "seasons": per_interval, "totalHa": hectares(union_mask), "composites": seasons, **extra},
-                layers=layers, files={f"{legend}.tif": geotiff(bands, base.grid, nodata=255, descriptions=[f"{i.start}–{i.end}" for i in result.intervals])}, **common,
+                layers=layers, files={f"{legend}.tif": geotiff(bands, base.grid, nodata=255, descriptions=[f"{i.start}–{i.end}" for i in result.intervals]), **files}, **common,
             )
 
         return [
             deliver("ALUV", FUENTE_ALUVIONES, scars,
                     [{"from": i.start, "to": i.end, "ha": hectares(i.scars), "patches": i.scar_patches} for i in result.intervals],
-                    "cicatrices", "Cicatrices de aluvión o remoción", CICATRICES, {}),
+                    "cicatrices", "Cicatrices de aluvión o remoción", CICATRICES, {"hydrography": hydro}),
             deliver("INCEN", FUENTE_QUEMAS, burns,
                     [{"from": i.start, "to": i.end, "ha": hectares(i.burns)} for i in result.intervals],
                     "quemas", "Áreas quemadas", QUEMAS, {"burns": burn_details(base, result, mask)}),

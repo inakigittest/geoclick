@@ -83,3 +83,25 @@ def test_the_sea_is_large_low_water_along_the_edge_and_a_pond_is_not_a_river():
     assert sea[:, :180].all() and not sea[:, 250:].any()
     assert not river_mask(np.where(sea, 0, water)).any()
     assert river_mask(np.where(sea, 0, water), min_pixels=20).sum() == 25
+
+
+def test_the_hydrography_paints_as_the_notebook_network_then_water_rivers_and_sea():
+    from types import SimpleNamespace
+
+    from geoclick_proc.base_hidrologica import hydrography_classes, hydrography_summary
+
+    shape = (4, 4)
+    base = SimpleNamespace(
+        dem=np.zeros(shape), area_km2=np.full(shape, 0.05), water=np.zeros(shape, int),
+        river=np.zeros(shape, bool), sea=np.zeros(shape, bool),
+    )
+    base.area_km2[:, 1] = 2.0  # a ravine down the second column
+    base.water[0, :] = 1  # water seen once along the top row…
+    base.river[0, 2] = True  # …part of it a river
+    base.sea[3, 3] = True
+    classes = hydrography_classes(base)
+    assert classes[:, 1].tolist() == [2, 3, 3, 3]
+    assert classes[0].tolist() == [2, 2, 1, 2] and classes[3, 3] == 4 and classes[2, 2] == 0
+    summary = hydrography_summary(base, np.ones(shape, bool))
+    # 20 m cells: four ravine cells are 80 m; four water cells, 0,0016 km².
+    assert summary == {"waterKm2": 0.002, "riverKm2": 0.0, "seaKm2": 0.0, "networkKm": 0.08}

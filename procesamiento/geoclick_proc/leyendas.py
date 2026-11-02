@@ -30,6 +30,13 @@ PENDIENTE = ("#fff7bc", "#fec44f", "#fe9929", "#d95f0e", "#993404")
 # Floods per cell: 1, 2, and 3 or more events.
 INUNDACIONES = {1: "#9ecae1", 2: "#4292c6", 3: "#08519c"}
 
+# «Cauces, quebradas y masas de agua», the notebook's colours (cell 11): rivers (JRC), water seen at some time
+# 1984–2021, the drainage network (its legend colour; the map shades it in Blues by basin) and the sea.
+HIDROGRAFIA = {1: "#2a78d6", 2: "#1baf7a", 3: "#6da7ec", 4: "#0d366b"}
+HIDROGRAFIA_ETIQUETAS = {1: "Ríos / esteros (JRC)", 2: "Agua registrada alguna vez 1984–2021", 3: "Red de drenaje (más oscuro = cuenca mayor)", 4: "Mar"}
+# matplotlib's Blues (ColorBrewer, 9 classes).
+BLUES = ("#f7fbff", "#deebf7", "#c6dbef", "#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#08519c", "#08306b")
+
 # Debris-flow or landslide scars, and burnt areas.
 CICATRICES = "#d95f0e"
 QUEMAS = "#67000d"

@@ -236,6 +236,13 @@ ReportLab suma ~4 MB al worker (hoy 412 de 500 MB); las fuentes, ~0,8 MB.
 - Segunda revisión: se agrega el **mapa de pendiente** (las cinco clases del notebook, con su leyenda) junto al de
   cobertura, y una **marca de agua** en cada página: el símbolo del logo (curvas de nivel con el cursor), vectorial y
   aclarado, en el margen inferior derecho, al lado del número de página, fuera del contenido.
+- Tercera revisión: el mapa **«Cauces, quebradas y masas de agua»** del notebook (celda 11, cuarto panel de los
+  mapas de terreno), haya o no inundaciones: relieve sombreado al 70 %, red de drenaje (área aportante ≥ 0,1 km²) en
+  azules por log10 de su cuenca, agua registrada alguna vez 1984–2021 (JRC) al 80 %, ríos y esteros (JRC) y mar. Lo
+  entregan INUND y ALUV como capa `hidrografia` (también en el mapa de la app) y `hidrografia.tif` (las clases), con
+  sus cifras dentro del polígono (km de red, km² de ríos, de agua y de mar). El reporte lo muestra una vez, en
+  Inundaciones (o en Aluviones si no hay INUND). La red se ensancha a 40 m para que se lea; la cuenca se mide dentro de
+  la grilla del área, así que un río grande que viene de fuera puede verse claro (igual que en el notebook).
 
 ## Fuera de este objetivo
 

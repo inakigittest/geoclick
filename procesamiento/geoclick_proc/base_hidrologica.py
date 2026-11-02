@@ -16,6 +16,8 @@ from scipy import ndimage
 from .area import Area
 from .cronometro import fase
 from .hidrologia import hydrology
+from .leyendas import BLUES, HIDROGRAFIA
+from .leyendas import rgb as rgb_of
 from .parametros import (
     A_MAX_KM2,
     A_MIN_KM2,
@@ -28,6 +30,7 @@ from .parametros import (
     PEND_ARRIBA_MIN_GRADOS,
     RESOLUCION,
 )
+from .salidas import Capa, geotiff, ramp, rgb_png
 from .stac import load_static, shared_catalog
 from .terreno import slope_degrees
 
@@ -133,6 +136,64 @@ def build_base(area: Area, grid: GeoBox, dem: np.ndarray, cover: np.ndarray, wat
         has_river=has_river, area_km2=area_km2, upstream_slope=upstream_slope, hand=hand,
         river_distance=river_distance, ravine=ravine, flood_zone=flood_zone, debris_domain=debris_domain,
     )
+
+
+def hillshade(dem: np.ndarray) -> np.ndarray:
+    """sombreado: the notebook's relief shading."""
+    gy, gx = np.gradient(np.nan_to_num(dem, nan=np.nanmedian(dem)), RESOLUCION)
+    return np.cos(np.arctan(np.hypot(gx, gy))) + 0.5 * np.sin(np.arctan2(-gy, gx))
+
+
+def hydrography_classes(base: BaseHidrologica) -> np.ndarray:
+    """leyendas.HIDROGRAFIA on the grid, 0 where there is none, in the notebook's order (each over the one
+    before): drainage network, water seen at some time, rivers, sea."""
+    out = np.zeros(base.dem.shape, "uint8")
+    out[base.area_km2 >= A_MIN_KM2] = 3
+    out[base.water > 0] = 2
+    out[base.river] = 1
+    out[base.sea] = 4
+    return out
+
+
+def hydrography_rgb(base: BaseHidrologica, classes: np.ndarray) -> list[np.ndarray]:
+    """The notebook's «Cauces, quebradas y masas de agua» (cell 11) as an image: the shading in grey at 70 %, the
+    drainage network in Blues by log10 of its basin (0.1 to ~300 km²), the water at 80 %, rivers and sea opaque.
+    The network is widened to 40 m so it reads on screen and in print, the larger basin on top."""
+    shade = hillshade(base.dem)
+    lo, hi = np.nanmin(shade), np.nanmax(shade)
+    grey = 1 - 0.7 * (1 - (shade - lo) / (hi - lo if hi > lo else 1))
+    rgb = np.repeat(grey[..., None], 3, axis=-1)
+    basin = np.where(base.area_km2 >= A_MIN_KM2, np.log10(base.area_km2 + 1e-4), -np.inf)
+    basin = ndimage.grey_dilation(basin, size=2)
+    network = np.isfinite(basin) & (classes != 4)
+    rgb[network] = ramp(BLUES, (np.clip(basin[network], -1, 2.5) + 1) / 3.5) / 255
+    water = classes == 2
+    rgb[water] = 0.2 * rgb[water] + 0.8 * np.array(rgb_of(HIDROGRAFIA[2])) / 255
+    for code in (1, 4):
+        rgb[classes == code] = np.array(rgb_of(HIDROGRAFIA[code])) / 255
+    rgb[~np.isfinite(base.dem)] = np.nan
+    return [rgb[..., i] * 255 for i in range(3)]
+
+
+def hydrography_summary(base: BaseHidrologica, mask: np.ndarray) -> dict:
+    """The notebook's terrain table rows, inside the polygon: water, rivers and sea in km², the network in km."""
+    return {
+        "waterKm2": round(float(((base.water > 0) & ~base.sea & mask).sum() * PX_KM2), 3),
+        "riverKm2": round(float((base.river & mask).sum() * PX_KM2), 3),
+        "seaKm2": round(float((base.sea & mask).sum() * PX_KM2), 3),
+        "networkKm": round(float(((base.area_km2 >= A_MIN_KM2) & ~base.sea & mask).sum() * RESOLUCION / 1000), 2),
+    }
+
+
+def hydrography_outputs(base: BaseHidrologica, mask: np.ndarray) -> tuple[Capa, bytes, dict]:
+    """The «Cauces, quebradas y masas de agua» layer, its GeoTIFF (the classes; 255 outside the polygon) and its
+    figures, delivered by INUND and ALUV whether or not they found events (the author's request, 01-11-2026)."""
+    classes = hydrography_classes(base)
+    image, bounds = rgb_png(hydrography_rgb(base, classes), base.grid, base.area)
+    present = sorted(int(v) for v in np.unique(classes[mask]) if v)
+    layer = Capa(id="hidrografia", name="Cauces, quebradas y masas de agua", legend="hidrografia", png=image, bounds=bounds, classes=present)
+    tif = geotiff(np.where(mask, classes, 255).astype("uint8"), base.grid, nodata=255)
+    return layer, tif, hydrography_summary(base, mask)
 
 
 def load_base(area: Area, catalog: pystac_client.Client | None = None) -> BaseHidrologica:

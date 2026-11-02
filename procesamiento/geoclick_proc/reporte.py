@@ -29,7 +29,18 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from .leyendas import BRBG, CICATRICES, COBERTURA, INUNDACIONES, PENDIENTE, PENDIENTE_ETIQUETAS, QUEMAS, VIRIDIS
+from .leyendas import (
+    BRBG,
+    CICATRICES,
+    COBERTURA,
+    HIDROGRAFIA,
+    HIDROGRAFIA_ETIQUETAS,
+    INUNDACIONES,
+    PENDIENTE,
+    PENDIENTE_ETIQUETAS,
+    QUEMAS,
+    VIRIDIS,
+)
 
 FUENTES = Path(__file__).parent / "fuentes"
 # Binary streams, not ASCII85: a quarter smaller.
@@ -537,11 +548,26 @@ class Reporte:
         self._background = [Capa(jpeg(self.pil(entry)), entry["bounds"])]
         return self._background
 
+    def hydrography(self, code: str) -> KeepTogether | None:
+        """The map of channels, ravines and water bodies that INUND and ALUV deliver, events or not."""
+        layer = self.layer(code, "hidrografia")
+        if layer is None:
+            return None
+        h = self.M[code]["data"].get("hydrography") or {}
+        keys = [(HIDROGRAFIA[c], HIDROGRAFIA_ETIQUETAS[c]) for c in (layer.get("classes") or HIDROGRAFIA)]
+        figures_text = (f" Dentro del área: {num(h['networkKm'], 1)} km de red de drenaje, {num(h['riverKm2'], 2)} km² de ríos y esteros y "
+                        f"{num(h['waterKm2'], 2)} km² con agua alguna vez." if h else "")
+        return self.map_figure([self.capa(layer, photo=True)],
+                               "Cauces, quebradas y masas de agua sobre el relieve sombreado. La red de drenaje sale del DEM: celdas a las que "
+                               "drenan al menos 0,1 km², más oscuras cuanto mayor es su cuenca (medida dentro del área analizada); ríos, "
+                               "esteros y agua, del registro JRC 1984–2021." + figures_text,
+                               keys=keys, source_text=f"JRC Global Surface Water y Copernicus DEM GLO-30 · {num(self.M[code]['resolutionM'])} m")
+
     def mapa(self, layers: list[Capa], width: float = ANCHO, max_height: float = MAPA_ALTO) -> Mapa:
         return Mapa(layers, width, self.d.polygon, max_height)
 
     def map_figure(self, layers: list[Capa], text: str, code: str | None = None, ramp: tuple[tuple[str, ...], str, str] | None = None,
-                   keys: list[tuple[str, str]] | None = None) -> KeepTogether:
+                   keys: list[tuple[str, str]] | None = None, source_text: str | None = None) -> KeepTogether:
         """A map at the page's width with its legend (a ramp or coloured keys), its source and its caption, never split."""
         m = self.mapa(layers)
         items: list = [m]
@@ -551,6 +577,8 @@ class Reporte:
             items.append(Leyenda(keys, m.fw, Mapa.LEFT))
         if code:
             items.append(self.source(code))
+        elif source_text:
+            items.append(Paragraph(source_text, self.S["source"]))
         return KeepTogether(items + [self.figure(text)])
 
     def figure(self, text: str) -> Paragraph:
@@ -753,6 +781,9 @@ class Reporte:
                 self.story += [Spacer(1, 0.3 * cm), self.map_figure(self.background() + [self.capa(layer, 5)],
                                                                     "Inundaciones por punto sobre Sentinel-2; las manchas se engruesan para que se "
                                                                     "vean impresas.", "INUND", keys=keys)]
+        hydrography = self.hydrography("INUND")
+        if hydrography:
+            self.story += [Spacer(1, 0.3 * cm), hydrography]
         scan = self.csv_rows("INUND", "escaneo_radar.csv")
         if scan:
             values = [float(r["agua_anomala_llanura_km2"]) for r in scan]
@@ -794,6 +825,10 @@ class Reporte:
                     + ([(QUEMAS, "Área quemada")] if self.layer("INCEN", "quemas") else []))
             self.story += [Spacer(1, 0.3 * cm), self.map_figure(self.background() + layers, "Cicatrices y áreas quemadas de todas las temporadas "
                                                                 "sobre Sentinel-2; las manchas se engruesan para que se vean impresas.", keys=keys)]
+        # Once in the report: here only when the floods did not bring it.
+        hydrography = None if self.layer("INUND", "hidrografia") else self.hydrography("ALUV") if "ALUV" in M else None
+        if hydrography:
+            self.story += [Spacer(1, 0.3 * cm), hydrography]
         burns = (incen or {}).get("burns") or []
         if burns:
             rows = [["Temporadas", "Área quemada", "% del área", "Cobertura más afectada", "Elevación mediana", "Pendiente mediana"]] + [

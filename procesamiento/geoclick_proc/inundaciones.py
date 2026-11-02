@@ -22,7 +22,7 @@ from odc.geo.geobox import GeoBox
 from scipy import ndimage
 
 from .area import Area
-from .base_hidrologica import PX_KM2, BaseHidrologica, load_base
+from .base_hidrologica import PX_KM2, BaseHidrologica, hydrography_outputs, load_base
 from .cronometro import fase
 from .leyendas import INUNDACIONES
 from .parametros import (
@@ -262,8 +262,12 @@ def flood_products(area: Area, date_from: date, date_to: date) -> list[Producto]
             image, bounds = layer_png(values, base.grid, area, lambda v: by_class(v, INUNDACIONES))
             classes = sorted(int(value) for value in np.unique(frequency) if value > 0)
             layers.append(Capa(id="inundaciones", name="Inundaciones por punto", legend="inundaciones", png=image, bounds=bounds, classes=classes))
+        hydro_layer, hydro_tif, hydro = hydrography_outputs(base, mask)
+        if hydro_layer:
+            layers.append(hydro_layer)
         files = {
             "inundaciones.tif": geotiff(np.where(mask, frequency, 255).astype("uint8"), base.grid, nodata=255),
+            "hidrografia.tif": hydro_tif,
             "escaneo_radar.csv": scan_csv(result.scan),
         }
     failed = len(result.failed_dates)
@@ -274,7 +278,7 @@ def flood_products(area: Area, date_from: date, date_to: date) -> list[Producto]
             source=FUENTE,
             resolution_m=RESOLUCION,
             data_date=result.dates[-1].isoformat(),
-            data={"kind": "inundaciones", "radarPasses": len(result.dates), "events": flood_events(result, base)},
+            data={"kind": "inundaciones", "radarPasses": len(result.dates), "events": flood_events(result, base), "hydrography": hydro},
             layers=layers,
             files=files,
             message=f"{failed} de {len(result.dates)} pasadas de radar no se pudieron leer." if failed else None,
