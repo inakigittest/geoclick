@@ -25,3 +25,7 @@ __pycache__/
 
 # Copias originales en la raíz (las versionadas están en procesamiento/notebooks/)
 /evaluacion_area_*.ipynb
+
+# Cobertura
+.coverage
+htmlcov/

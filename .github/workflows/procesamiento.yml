@@ -1,0 +1,30 @@
+# Processing (worker): the tests that need no internet, with coverage. Those marked «red» read Planetary
+# Computer and run by hand.
+name: Procesamiento
+
+on:
+  push:
+    branches: [main]
+    paths: ['procesamiento/**', 'web/src/domain/legends.ts', '.github/workflows/procesamiento.yml']
+  pull_request:
+    paths: ['procesamiento/**', 'web/src/domain/legends.ts', '.github/workflows/procesamiento.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: procesamiento-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: procesamiento
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: procesamiento/uv.lock
+      - run: uv run --frozen pytest -q -m "not red" --cov=geoclick_proc --cov=main --cov-report=term --cov-fail-under=70

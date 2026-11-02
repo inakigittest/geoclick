@@ -1,0 +1,34 @@
+# Database: every migration on PGlite with its tests (balances, RLS, queues, worker, watcher).
+name: Base de datos
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', 'package.json', 'package-lock.json', 'web/src/domain/**', 'web/src/utils/**', 'web/src/data/**', '.github/workflows/base.yml']
+  pull_request:
+    paths: ['supabase/**', 'package.json', 'package-lock.json', 'web/src/domain/**', 'web/src/utils/**', 'web/src/data/**', '.github/workflows/base.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: base-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      # No install scripts: the Supabase CLI binary is not needed to test on PGlite.
+      - run: npm ci --ignore-scripts
+      # The tests reuse the quote and the area checks of web/src, which import Turf.
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: npm run db:test
