@@ -45,7 +45,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | 7.2 | **CP-12, carga:** 20 consultas rápidas de 25 km² a la vez, en áreas distintas (sin caché), con un script (k6 o Python asíncrono); P95 de `tiempo_resp_ms`, fases del worker y errores; si no cumple, ajustar (concurrencia de Fluid compute, lecturas en paralelo) | P95 ≤ 15 s con 20 a la vez, o el ajuste y su medición |
 | 7.3 ✅ | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
 | 7.4 ✅ | **Monitoreo (K2, OLA-01):** UptimeRobot cada 5 min sobre `/api/health`; un vigilante propio con `pg_cron` que, si el health check falla dos veces seguidas o la cuota de Open-Meteo pasa el 80 % (K8), abre una incidencia de origen «monitoreo» (P1/P2) que el admin ve en Incidencias | Una caída simulada abre su incidencia; K2 medido |
-| 7.5 | **Regresión y cobertura:** GitHub Actions en cada push: pruebas de base, API, procesamiento sin red y `web/` (lint, unitarias, build, Playwright con datos de ejemplo); cobertura del backend ≥ 70 % (pytest-cov) | CI en verde en `main`; cobertura medida |
+| 7.5 ✅ | **Regresión y cobertura:** GitHub Actions en cada push: pruebas de base, API, procesamiento sin red y `web/` (lint, unitarias, build, Playwright con datos de ejemplo); cobertura del backend ≥ 70 % (pytest-cov) | CI en verde en `main`; cobertura medida |
 | 7.6 | **Cierre:** informe de pruebas para la tesis (matriz CP, KPI medidos, carga, seguridad, monitoreo) | Documento revisado por el autor |
 
 ## Respuestas del autor (01-11-2026)
@@ -89,6 +89,23 @@ resultados (ninguno compartido con cuentas reales), 48 archivos de Storage, 8 me
 | CP-16 | Tope 200 y 300 asignados en Organización: bolsa 1.100 → 800, persona 300 con «0 de 200»; Informe de 160; luego imágenes de 60: «Supera el tope mensual… te quedan 40 créditos» y Consultar deshabilitado. En la base: movimientos −300 (bolsa) y +300 (persona), consumo −160, `creditos_mes` 160 | 7,1 s |
 
 Sin errores de página. Con esto la matriz queda completa salvo CP-08 (7.1) y CP-12 (7.2, pospuesta).
+
+## Paso 7.5: integración continua y cobertura (02-11-2026) ✅
+
+- **GitHub Actions** (`.github/workflows/`), un flujo por parte y solo cuando cambian sus archivos (el repositorio es
+  privado: 2.000 minutos gratis al mes; los cambios de `contexto/` no gastan), con cancelación de corridas viejas y
+  ejecución manual:
+  - `base.yml`: migraciones y 117 pruebas en PGlite (instala la raíz y `web/` sin scripts: reutiliza la cotización y
+    la validación de área de `web/src`, que importan Turf).
+  - `api.yml`: 80 pruebas con `uv run --frozen` y `--cov-fail-under=70`.
+  - `procesamiento.yml`: 104 pruebas sin red con `--cov-fail-under=70` (las 22 «red» se corren a mano).
+  - `web.yml`: lint, 148 unitarias, build y 93 de Playwright con los datos de ejemplo (Chromium propio en CI); si falla,
+    sube el reporte de Playwright.
+- **Cobertura del backend** (pytest-cov 7.0.0 como dependencia de desarrollo): API **87 %**, procesamiento **87 %**
+  (sin las pruebas con red; lo menos cubierto: los clientes de Supabase y STAC y la lectura de datos reales, que se
+  verifican en el sitio).
+- La API pasó a `uv` con `uv.lock`, como procesamiento; Vercel la publicó igual (comprobado: `/api/health` con la base «ok»).
+- **Primera corrida (954388a):** los cuatro flujos en verde (confirmado por el autor).
 
 ## Paso 7.4: monitoreo (02-11-2026) ✅
 

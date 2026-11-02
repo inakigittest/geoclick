@@ -19,12 +19,13 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
 | **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | ✅ 6.0 a 6.6 (archivos 24 h, cifras para siempre) |
-| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras), 7.4 ✅ (UptimeRobot + vigilante `geoclick-vigilante`). 7.2 pospuesto. Sigue 7.5 (CI y cobertura); monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
+| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras), 7.4 ✅ (UptimeRobot + vigilante `geoclick-vigilante`), 7.5 ✅ (GitHub Actions en verde). 7.2 pospuesto. Sigue 7.6 (informe de pruebas); monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
 
-Pruebas al cierre: 111 de base (`npm run db:test` en la raíz), 144 unitarias y 82 de interfaz en `web/`, 80 de
-la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
-Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 32. Procesamiento: 114 pruebas, 92 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
+Pruebas al cierre (02-11-2026), todas en verde también en GitHub Actions: 117 de base (`npm run db:test` en la
+raíz), 148 unitarias y 93 de interfaz en `web/`, 80 de la API (`python -m uv run pytest` en `api/`; con
+`GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real), 104 de procesamiento sin red (`python -m uv run pytest -m "not red"`
+en `procesamiento/`) y 22 con red. Cobertura del backend: API 87 %, procesamiento 87 % (CI exige 70 %). Asesor de
+Supabase (`npx supabase db advisors --linked`): solo el aviso de contraseñas filtradas (plan Pro). Migraciones aplicadas: 32.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -95,7 +96,7 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
   actualizado, commit y push a `main` (Vercel despliega desde ahí).
 - Comandos en `web/`: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint`.
 - Comandos en la raíz: `npm run db:test` (migraciones + pruebas en PGlite), `npx supabase …` (CLI).
-- API en `api/`: `.venv/Scripts/python -m pytest` y `.venv/Scripts/python -m uvicorn main:app`. La clave
+- API en `api/`: `python -m uv run pytest` y `python -m uv run uvicorn main:app` (uv, con `uv.lock` desde el 7.5). La clave
   secreta está en `api/.env.local` (la pegó el autor): no leer ni imprimir ese archivo; las pruebas lo usan.
 - Los pasos sin cambios de interfaz (2.0 a 2.4) no llevan capturas.
 - Modo `api` en local: `npm run dev` en `web/` lee `web/.env.development.local` (fuera de git). Las pruebas
