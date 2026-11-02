@@ -65,6 +65,11 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
   con revisiones propias (RLS «de ataque», cabeceras, secretos en el repositorio y en el JavaScript publicado, asesor
   de Supabase). ZAP queda opcional con su instalador de Windows, que no necesita Docker.
 
+- **Monitoreo (01-11-2026):** UptimeRobot más el vigilante propio (opción recomendada). El autor creó su cuenta de
+  UptimeRobot; los monitores los crea él, sin compartir claves: `GET /api/health` (responde 503 si la base no
+  contesta), la portada y `GET /worker/health`, cada 5 minutos, con aviso a su correo y una página de estado
+  pública cuya URL sirve de evidencia de K2.
+
 ## Paso 7.0: humo en producción (01-11-2026) ✅
 
 `shots/humo.cjs` (Playwright, Chrome) contra https://geoclick-three.vercel.app con tres cuentas
