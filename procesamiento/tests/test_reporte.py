@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 from pypdf import PdfReader
 
-from geoclick_proc.reporte import DatosReporte, build_report, fdate, num, years_text
+from geoclick_proc.reporte import DatosReporte, build_report, fdate, graticule, num, spaced, value_axis, years_text
 
 SQUARE = [(-72.80, -41.58), (-72.72, -41.58), (-72.72, -41.50), (-72.80, -41.50), (-72.80, -41.58)]
 BOUNDS = [[-41.585, -72.805], [-41.495, -72.715]]
@@ -113,3 +113,24 @@ def test_the_cover_map_falls_back_without_the_image(missing):
     del products[missing]
     text = report(products)
     assert ("sobre la imagen Sentinel-2" in text) == (missing != "IMG")
+
+
+def test_the_map_frame_carries_round_coordinates():
+    # About 6 km across at 33° S, on a frame 16 cm wide: steps of 0.01°, labelled as the app writes numbers.
+    ticks = graticule(-70.635, -70.565, 450, "E", "O")
+    assert [label for _, label in ticks] == ["70,63° O", "70,62° O", "70,61° O", "70,60° O", "70,59° O", "70,58° O", "70,57° O"]
+    assert [label for _, label in graticule(-33.418, -33.385, 200, "N", "S")] == ["33,41° S", "33,40° S", "33,39° S"]
+
+
+def test_a_value_axis_of_zeros_still_reads_and_steps_are_round():
+    # The radar scan of an area without floods: every pass 0 km² (before, five labels «0,00» and «0,01»).
+    assert value_axis(0) == (1, 0.2, 1)
+    assert value_axis(197.3) == (200, 50, 0)
+    assert value_axis(0.315) == (0.4, 0.1, 1)
+
+
+def test_axis_labels_that_would_touch_keep_the_later_one():
+    # A period from November 2018: «2018» two passes before «2019» goes.
+    labels = ["2018", "", "2019"] + [""] * 40 + ["2020"]
+    assert spaced(labels, 200) == ["", "", "2019"] + [""] * 40 + ["2020"]
+    assert spaced(["Ene", "Feb", "Mar"], 60) == ["Ene", "Feb", "Mar"]

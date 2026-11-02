@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
-from math import cos, radians
+from math import ceil, cos, floor, log10, radians
 from pathlib import Path
 
 from PIL import Image as PILImage
@@ -27,7 +27,7 @@ from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .leyendas import BRBG, CICATRICES, COBERTURA, INUNDACIONES, QUEMAS, VIRIDIS
 
@@ -37,12 +37,16 @@ rl_config.useA85 = 0
 TITULO = "Caracterización preliminar del área"
 ANCHO = 17 * cm
 MEDIO = 8.3 * cm
+# A map takes the page's width up to this height, so two fit on a page with their legends.
+MAPA_ALTO = 10 * cm
 # The background image goes in as JPEG, at about 200 dpi over half a page: the PNG would weigh 1 MB a map.
 FONDO_MAX_PX = 900
 
 # The app's tokens (web/src/index.css).
 INK, INK_STRONG, MUTED, FAINT = (colors.HexColor(c) for c in ("#264653", "#1b3540", "#55636a", "#66727a"))
 ACCENT, LINE, RAISED = colors.HexColor("#1f7d72"), colors.HexColor("#e3e8e8"), colors.HexColor("#f2f5f5")
+# Table borders, darker than LINE so they hold up in print.
+BORDER = colors.HexColor("#c5cfd0")
 CLICK, SANDY = colors.HexColor("#c04b26"), colors.HexColor("#f4a261")
 
 NOMBRES = {
@@ -140,11 +144,12 @@ def styles() -> dict[str, ParagraphStyle]:
         pdfmetrics.registerFont(TTFont(name, str(FUENTES / f"IBMPlexSans-{file}.ttf")))
     return {
         "title": ParagraphStyle("title", fontName="Plex-SemiBold", fontSize=24, leading=29, textColor=INK_STRONG, spaceAfter=6),
-        "h1": ParagraphStyle("h1", fontName="Plex-SemiBold", fontSize=17, leading=21, textColor=INK_STRONG, spaceAfter=8),
+        "h1": ParagraphStyle("h1", fontName="Plex-SemiBold", fontSize=17, leading=21, textColor=INK_STRONG, spaceBefore=16, spaceAfter=8),
         "h2": ParagraphStyle("h2", fontName="Plex-SemiBold", fontSize=11.5, leading=15, textColor=INK_STRONG, spaceBefore=10, spaceAfter=5),
         "p": ParagraphStyle("p", fontName="Plex", fontSize=9.5, leading=13.5, textColor=INK, spaceAfter=4),
         "bullet": ParagraphStyle("bullet", fontName="Plex", fontSize=9.5, leading=13.5, textColor=INK, leftIndent=9, firstLineIndent=-9, spaceAfter=3),
         "small": ParagraphStyle("small", fontName="Plex", fontSize=8, leading=10.5, textColor=MUTED),
+        "source": ParagraphStyle("source", fontName="Plex", fontSize=8, leading=10.5, textColor=MUTED, leftIndent=Mapa.LEFT),
         "caption": ParagraphStyle("caption", fontName="Plex-Italic", fontSize=8, leading=10.5, textColor=MUTED, spaceBefore=3, spaceAfter=6),
         "cell": ParagraphStyle("cell", fontName="Plex", fontSize=8.5, leading=11, textColor=INK),
         "cellr": ParagraphStyle("cellr", fontName="Plex", fontSize=8.5, leading=11, textColor=INK, alignment=2),
@@ -166,7 +171,7 @@ def table(rows: list[list], widths: list[float], numeric: tuple[int, ...] = ()) 
                      for j, cell in enumerate(row)])
     t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
     t.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, -1), 0.5, LINE),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("GRID", (0, 0), (-1, -1), 0.5, BORDER), ("BACKGROUND", (0, 0), (-1, 0), RAISED),
         ("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
         ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
     ]))
@@ -197,23 +202,46 @@ def figures(items: list[tuple[str, str, str]], cols: int = 3) -> Table:
     return t
 
 
-def swatches(items: list[tuple[str, str]]) -> Table:
-    """A legend line: coloured squares with their labels."""
-    cells, widths = [], []
-    for colour, label in items:
-        d = Drawing(8, 8)
-        d.add(Rect(0, 0, 8, 8, fillColor=colors.HexColor(colour), strokeColor=None))
-        cells += [d, Paragraph(label, styles()["small"])]
-        widths += [11, pdfmetrics.stringWidth(label, "Plex", 8) + 10]
-    t = Table([cells], colWidths=widths, hAlign="LEFT")
-    t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
-    return t
+class Leyenda(Flowable):
+    """A legend: coloured squares with their labels, in as many lines as the width needs."""
+
+    LINE_HEIGHT = 12
+
+    def __init__(self, items: list[tuple[str, str]], width: float = ANCHO, indent: float = 0):
+        super().__init__()
+        self.items, self.max_width, self.indent = items, width, indent
+
+    def wrap(self, avail_width, _):
+        styles()
+        self.width = min(avail_width, self.max_width + self.indent)
+        self.lines: list[list[tuple[float, str, str]]] = [[]]
+        x = 0.0
+        for colour, label in self.items:
+            item = 11 + pdfmetrics.stringWidth(label, "Plex", 8) + 12
+            if self.lines[-1] and self.indent + x + item > self.width:
+                self.lines.append([])
+                x = 0.0
+            self.lines[-1].append((x, colour, label))
+            x += item
+        self.height = len(self.lines) * self.LINE_HEIGHT + 2
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        c.setFont("Plex", 8)
+        for i, line in enumerate(self.lines):
+            y = self.height - (i + 1) * self.LINE_HEIGHT
+            for x, colour, label in line:
+                c.setFillColor(colors.HexColor(colour))
+                c.rect(self.indent + x, y + 1, 8, 8, stroke=0, fill=1)
+                c.setFillColor(MUTED)
+                c.drawString(self.indent + x + 11, y + 1.8, label)
 
 
-def ramp_bar(stops: tuple[str, ...], low: str, high: str, width: float = MEDIO) -> Drawing:
+def ramp_bar(stops: tuple[str, ...], low: str, high: str, width: float = MEDIO, indent: float = 0) -> Drawing:
     """A continuous legend: the ramp with its two ends."""
     styles()
-    d = Drawing(width, 20)
+    d = Drawing(indent + width, 20)
     n = 60
     for i in range(n):
         t = i / (n - 1) * (len(stops) - 1)
@@ -221,9 +249,9 @@ def ramp_bar(stops: tuple[str, ...], low: str, high: str, width: float = MEDIO) 
         a, b = colors.HexColor(stops[j]), colors.HexColor(stops[j + 1])
         f = t - j
         c = colors.Color(a.red + (b.red - a.red) * f, a.green + (b.green - a.green) * f, a.blue + (b.blue - a.blue) * f)
-        d.add(Rect(i * width / n, 10, width / n + 0.5, 7, fillColor=c, strokeColor=None))
-    d.add(String(0, 0, low, fontName="Plex", fontSize=7, fillColor=MUTED))
-    d.add(String(width, 0, high, fontName="Plex", fontSize=7, fillColor=MUTED, textAnchor="end"))
+        d.add(Rect(indent + i * width / n, 10, width / n + 0.5, 7, fillColor=c, strokeColor=None))
+    d.add(String(indent, 0, low, fontName="Plex", fontSize=7, fillColor=MUTED))
+    d.add(String(indent + width, 0, high, fontName="Plex", fontSize=7, fillColor=MUTED, textAnchor="end"))
     return d
 
 
@@ -250,38 +278,65 @@ class Capa:
         self.image, self.bounds = image, bounds
 
 
-class Mapa(Flowable):
-    """Layers in one lon/lat frame with the ground's aspect, the polygon on top, north and a 2 km bar."""
+# Steps of the coordinates on a map's frame, in degrees; each label needs about 42 pt.
+PASOS_GRADOS = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)
+PASOS_KM = (0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50)
 
-    def __init__(self, layers: list[Capa], width: float, polygon: list[tuple[float, float]]):
+
+def graticule(lo: float, hi: float, length: float, positive: str, negative: str, gap: float = 42) -> list[tuple[float, str]]:
+    """Round coordinates between lo and hi with at least `gap` points between them, labelled as «33,42° S»."""
+    step = next((s for s in PASOS_GRADOS if s / (hi - lo) * length >= gap), PASOS_GRADOS[-1])
+    decimals = max(0, -floor(log10(step) + 1e-9))
+    out, i = [], ceil(lo / step - 1e-9)
+    while i * step <= hi + 1e-12:
+        v = i * step
+        out.append((v, f"{num(abs(v), decimals)}° {negative if v < 0 else positive}"))
+        i += 1
+    return out
+
+
+class Mapa(Flowable):
+    """Layers in one lon/lat frame with the ground's aspect and the polygon on top; the coordinates on the frame,
+    and north and a scale bar inside it, on white so they read over any layer."""
+
+    # Room for the latitudes (turned) on the left and the longitudes below.
+    LEFT, BOTTOM, PAD = 13, 12, 3
+
+    def __init__(self, layers: list[Capa], width: float, polygon: list[tuple[float, float]], max_height: float = MAPA_ALTO):
         super().__init__()
         self.layers, self.polygon = layers, polygon
         lons, lats = [p[0] for p in polygon], [p[1] for p in polygon]
         pad_lon, pad_lat = (max(lons) - min(lons)) * 0.04, (max(lats) - min(lats)) * 0.04
         self.w, self.e, self.s, self.n = min(lons) - pad_lon, max(lons) + pad_lon, min(lats) - pad_lat, max(lats) + pad_lat
-        k = cos(radians((self.s + self.n) / 2))
-        self.width = width
-        self.height = width * (self.n - self.s) / ((self.e - self.w) * k)
+        self.k = cos(radians((self.s + self.n) / 2))
+        aspect = (self.n - self.s) / ((self.e - self.w) * self.k)
+        self.fw = width - self.LEFT - self.PAD
+        self.fh = self.fw * aspect
+        if self.fh > max_height:
+            self.fh, self.fw = max_height, max_height / aspect
+        self.width, self.height = self.fw + self.LEFT + self.PAD, self.fh + self.BOTTOM + self.PAD
 
     def wrap(self, *_):
         return self.width, self.height
 
     def xy(self, lon: float, lat: float) -> tuple[float, float]:
-        return (lon - self.w) / (self.e - self.w) * self.width, (lat - self.s) / (self.n - self.s) * self.height
+        return (self.LEFT + (lon - self.w) / (self.e - self.w) * self.fw,
+                self.BOTTOM + (lat - self.s) / (self.n - self.s) * self.fh)
 
     def draw(self):
         c = self.canv
+        x0, y0 = self.LEFT, self.BOTTOM
         c.saveState()
         c.setFillColor(RAISED)
-        c.rect(0, 0, self.width, self.height, stroke=0, fill=1)
+        c.rect(x0, y0, self.fw, self.fh, stroke=0, fill=1)
         clip = c.beginPath()
-        clip.rect(0, 0, self.width, self.height)
+        clip.rect(x0, y0, self.fw, self.fh)
         c.clipPath(clip, stroke=0, fill=0)
         for layer in self.layers:
             (s, w), (n, e) = layer.bounds
-            x0, y0 = self.xy(w, s)
-            x1, y1 = self.xy(e, n)
-            c.drawImage(layer.image, x0, y0, x1 - x0, y1 - y0, mask="auto")
+            lx0, ly0 = self.xy(w, s)
+            lx1, ly1 = self.xy(e, n)
+            c.drawImage(layer.image, lx0, ly0, lx1 - lx0, ly1 - ly0, mask="auto")
         outline = c.beginPath()
         for i, (lon, lat) in enumerate(self.polygon):
             x, y = self.xy(lon, lat)
@@ -291,16 +346,105 @@ class Mapa(Flowable):
             c.setStrokeColor(colour)
             c.setLineWidth(width)
             c.drawPath(outline, stroke=1, fill=0)
-        c.setFillColor(INK_STRONG)
-        c.setFont("Plex-SemiBold", 8)
-        c.drawCentredString(self.width - 10, self.height - 14, "N")
-        bar = 2 / (111.32 * cos(radians((self.s + self.n) / 2))) / (self.e - self.w) * self.width
-        c.setStrokeColor(INK_STRONG)
-        c.setLineWidth(2)
-        c.line(8, 9, 8 + bar, 9)
-        c.setFont("Plex", 7)
-        c.drawString(8, 13, "2 km")
+        self.north(c)
+        self.scale(c)
         c.restoreState()
+        self.frame(c)
+
+    @staticmethod
+    def badge(c, x: float, y: float, w: float, h: float) -> None:
+        c.saveState()
+        c.setFillColor(colors.white)
+        c.setFillAlpha(0.88)
+        c.roundRect(x, y, w, h, 2, stroke=0, fill=1)
+        c.restoreState()
+
+    def north(self, c) -> None:
+        w, h = 14, 23
+        x, y = self.LEFT + self.fw - 5 - w, self.BOTTOM + self.fh - 5 - h
+        self.badge(c, x, y, w, h)
+        cx = x + w / 2
+        c.setFillColor(INK_STRONG)
+        c.setFont("Plex-SemiBold", 7.5)
+        c.drawCentredString(cx, y + h - 8.5, "N")
+        arrow = c.beginPath()
+        arrow.moveTo(cx, y + 12)
+        arrow.lineTo(cx - 3.5, y + 3)
+        arrow.lineTo(cx, y + 5.5)
+        arrow.lineTo(cx + 3.5, y + 3)
+        arrow.close()
+        c.drawPath(arrow, stroke=0, fill=1)
+
+    def scale(self, c) -> None:
+        """A round distance up to 30 % of the width, in two halves, with 0 and its length above."""
+        per_km = self.fw / ((self.e - self.w) * 111.32 * self.k)
+        km = max((k for k in PASOS_KM if k * per_km <= 0.3 * self.fw), default=PASOS_KM[0])
+        bar = km * per_km
+        label = f"{num(km * 1000)} m" if km < 1 else f"{num(km)} km"
+        size = 6.5
+        end = max(6, pdfmetrics.stringWidth(label, "Plex-Medium", size) / 2 + 4)
+        x, y = self.LEFT + 5, self.BOTTOM + 5
+        self.badge(c, x, y, 6 + bar + end, 17)
+        bx, by = x + 6, y + 4
+        c.setLineWidth(0.4)
+        c.setStrokeColor(INK_STRONG)
+        for i, fill in enumerate((INK_STRONG, colors.white)):
+            c.setFillColor(fill)
+            c.rect(bx + i * bar / 2, by, bar / 2, 2.6, stroke=1, fill=1)
+        c.setFillColor(INK_STRONG)
+        c.setFont("Plex-Medium", size)
+        c.drawCentredString(bx, by + 5, "0")
+        c.drawCentredString(bx + bar, by + 5, label)
+
+    def frame(self, c) -> None:
+        x0, y0, x1, y1 = self.LEFT, self.BOTTOM, self.LEFT + self.fw, self.BOTTOM + self.fh
+        c.saveState()
+        c.setStrokeColor(INK_STRONG)
+        c.setLineWidth(0.6)
+        c.rect(x0, y0, self.fw, self.fh, stroke=1, fill=0)
+        size = 6.5
+        c.setFont("Plex", size)
+        c.setFillColor(MUTED)
+        for lon, text in graticule(self.w, self.e, self.fw, "E", "O"):
+            x = self.xy(lon, self.s)[0]
+            c.line(x, y0, x, y0 - 3)
+            half = pdfmetrics.stringWidth(text, "Plex", size) / 2
+            if x - half >= x0 - 2 and x + half <= x1 + self.PAD:
+                c.drawCentredString(x, y0 - 9.5, text)
+        for lat, text in graticule(self.s, self.n, self.fh, "N", "S"):
+            y = self.xy(self.w, lat)[1]
+            c.line(x0, y, x0 - 3, y)
+            half = pdfmetrics.stringWidth(text, "Plex", size) / 2
+            if y - half >= y0 - 2 and y + half <= y1 + self.PAD:
+                c.saveState()
+                c.translate(x0 - 5, y)
+                c.rotate(90)
+                c.drawCentredString(0, 0, text)
+                c.restoreState()
+        c.restoreState()
+
+
+def spaced(labels: list[str], width: float, size: float = 7) -> list[str]:
+    """The axis labels that fit: of two that would touch, the later one stays (a whole year's start beats the
+    period's first, partial year)."""
+    slot = width / max(len(labels), 1)
+    out, last = list(labels), None
+    for i, label in enumerate(labels):
+        if not label:
+            continue
+        if last is not None and (i - last) * slot < (pdfmetrics.stringWidth(labels[last], "Plex", size)
+                                                     + pdfmetrics.stringWidth(label, "Plex", size)) / 2 + 3:
+            out[last] = ""
+        last = i
+    return out
+
+
+def value_axis(top: float) -> tuple[float, float, int]:
+    """From 0 to a round top in at most five steps, and the decimals the step needs; all zeros go up to 1."""
+    raw = (top if top > 0 else 1) / 5
+    magnitude = 10 ** floor(log10(raw))
+    step = next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= raw * (1 - 1e-9))
+    return ceil((top if top > 0 else 1) / step - 1e-9) * step, step, max(0, -floor(log10(step) + 1e-9))
 
 
 def bar_chart(values: list[float], labels: list[str], fills: list, unit: str, width: float = ANCHO, height: float = 6 * cm) -> Drawing:
@@ -309,13 +453,14 @@ def bar_chart(values: list[float], labels: list[str], fills: list, unit: str, wi
     bc = VerticalBarChart()
     bc.x, bc.y, bc.width, bc.height = 34, 18, width - 40, height - 32
     bc.data = [values]
-    bc.categoryAxis.categoryNames = labels
+    bc.categoryAxis.categoryNames = spaced(labels, bc.width)
     for axis in (bc.categoryAxis, bc.valueAxis):
         axis.labels.fontName, axis.labels.fontSize, axis.labels.fillColor, axis.strokeColor = "Plex", 7, MUTED, LINE
     bc.categoryAxis.tickDown = 0
-    bc.valueAxis.valueMin = 0
+    top, step, decimals = value_axis(max(values or [0]))
+    bc.valueAxis.valueMin, bc.valueAxis.valueMax, bc.valueAxis.valueStep = 0, top, step
     bc.valueAxis.visibleGrid, bc.valueAxis.gridStrokeColor = True, LINE
-    bc.valueAxis.labelTextFormat = lambda v: num(v, 2 if max(values or [0]) < 2 else 0)
+    bc.valueAxis.labelTextFormat = lambda v: num(v, decimals)
     bc.barSpacing = 0.6 if len(values) < 80 else 0
     bc.groupSpacing = 2 if len(values) < 80 else 0.3
     bc.bars[0].strokeColor = None
@@ -326,13 +471,13 @@ def bar_chart(values: list[float], labels: list[str], fills: list, unit: str, wi
     return d
 
 
-def line_chart(values: list[float], labels: list[str], unit: str, width: float = MEDIO, height: float = 5 * cm) -> Drawing:
+def line_chart(values: list[float], labels: list[str], unit: str, width: float = ANCHO, height: float = 5 * cm) -> Drawing:
     styles()
     d = Drawing(width, height)
     lc = HorizontalLineChart()
     lc.x, lc.y, lc.width, lc.height = 30, 18, width - 36, height - 32
     lc.data = [values]
-    lc.categoryAxis.categoryNames = labels
+    lc.categoryAxis.categoryNames = spaced(labels, lc.width)
     for axis in (lc.categoryAxis, lc.valueAxis):
         axis.labels.fontName, axis.labels.fontSize, axis.labels.fillColor, axis.strokeColor = "Plex", 7, MUTED, LINE
     lc.categoryAxis.tickDown = 0
@@ -392,17 +537,30 @@ class Reporte:
         self._background = [Capa(jpeg(self.pil(entry)), entry["bounds"])]
         return self._background
 
-    def mapa(self, layers: list[Capa], width: float = MEDIO) -> Mapa:
-        return Mapa(layers, width, self.d.polygon)
+    def mapa(self, layers: list[Capa], width: float = ANCHO, max_height: float = MAPA_ALTO) -> Mapa:
+        return Mapa(layers, width, self.d.polygon, max_height)
+
+    def map_figure(self, layers: list[Capa], text: str, code: str | None = None, ramp: tuple[tuple[str, ...], str, str] | None = None,
+                   keys: list[tuple[str, str]] | None = None) -> KeepTogether:
+        """A map at the page's width with its legend (a ramp or coloured keys), its source and its caption, never split."""
+        m = self.mapa(layers)
+        items: list = [m]
+        if ramp:
+            items.append(ramp_bar(*ramp, width=m.fw, indent=Mapa.LEFT))
+        if keys:
+            items.append(Leyenda(keys, m.fw, Mapa.LEFT))
+        if code:
+            items.append(self.source(code))
+        return KeepTogether(items + [self.figure(text)])
 
     def figure(self, text: str) -> Paragraph:
         self.n_figure += 1
         return caption(self.n_figure, text)
 
-    def source(self, code: str) -> Paragraph:
+    def source(self, code: str, style: str = "source") -> Paragraph:
         m = self.M[code]
         res = f" · {num(m['resolutionM'])} m" if m.get("resolutionM") else ""
-        return Paragraph(f"{m['source']} · dato del {fdate(m['dataDate'])}{res}", self.S["small"])
+        return Paragraph(f"{m['source']} · dato del {fdate(m['dataDate'])}{res}", self.S[style])
 
     def has(self, *codes: str) -> bool:
         return any(code in self.M for code in codes)
@@ -413,8 +571,9 @@ class Reporte:
             return []
         return list(csv.DictReader(io.StringIO(self.read(entry["path"]).decode("utf-8-sig"))))
 
-    def section(self, title: str) -> None:
-        self.story += [PageBreak(), Paragraph(title, self.S["h1"])]
+    def section(self, title: str, need: float = 9 * cm) -> None:
+        """A section goes on with the page while its title and first figure (`need`) fit on what is left."""
+        self.story += [CondPageBreak(need), Paragraph(title, self.S["h1"])]
 
     # sections
 
@@ -431,8 +590,9 @@ class Reporte:
         layers = self.background() or ([self.capa(self.layer("DEM", "elevacion"), photo=True)] if self.layer("DEM", "elevacion") else [])
         what = (f"sobre la imagen Sentinel-2 del {fdate(self.M['IMG']['dataDate'])}" if "IMG" in self.M
                 else "sobre la elevación" if layers else "")
-        self.story += [side_by_side(self.mapa(layers, 7.4 * cm), bullets, (7.8 * cm, 9.2 * cm)),
-                       self.figure(f"Área consultada {what}.".replace("  ", " ").replace(" .", "."))]
+        self.story += [side_by_side(self.mapa(layers, 7.6 * cm, 9 * cm), bullets, (7.9 * cm, 9.1 * cm)),
+                       self.figure(f"Área consultada {what}.".replace("  ", " ").replace(" .", ".")
+                                   + " Coordenadas geográficas en grados (WGS 84).")]
         key = self.key_figures()
         if key:
             self.story += [Spacer(1, 0.2 * cm), figures(key)]
@@ -515,26 +675,18 @@ class Reporte:
         if not self.has("DEM", "COB"):
             return
         S, M = self.S, self.M
-        self.section("Terreno")
+        self.section("Terreno", 15 * cm)
         dem = M.get("DEM")
         if dem:
             t = dem["data"]
-            self.story.append(figures([
+            self.story += [figures([
                 ("Elevación", f"{num(t['elevationM']['min'])} a {num(t['elevationM']['max'])} m", f"mediana {num(t['elevationM']['median'])} m"),
                 ("Pendiente mediana", f"{num(t['slopeMedianDeg'], 1)}°", f"{num(t['steepKm2'], 1)} km² sobre 25°"),
                 ("Superficie", f"{num(t['areaKm2'], 1)} km²", "dentro del polígono"),
-            ]))
-        cells = []
-        if dem:
-            cells.append(stack(self.mapa([self.capa(self.layer("DEM", "elevacion"), photo=True)]),
-                               ramp_bar(VIRIDIS, f"{num(t['elevationM']['min'])} m", f"{num(t['elevationM']['max'])} m"), self.source("DEM")))
-        if "COB" in M:
-            present = [c["code"] for c in M["COB"]["data"]["classes"] if c["km2"] >= 0.05 and c["code"] in COBERTURA_NOMBRES]
-            cells.append(stack(self.mapa([self.capa(self.layer("COB", "cobertura"))]),
-                               swatches([(COBERTURA[c], COBERTURA_NOMBRES[c]) for c in present[:6]]), self.source("COB")))
-        self.story += [Spacer(1, 0.2 * cm), side_by_side(*cells) if len(cells) == 2 else cells[0],
-                       self.figure("Elevación (viridis sobre el rango del área) y cobertura de suelo ESA WorldCover." if len(cells) == 2
-                                   else "Elevación (viridis sobre el rango del área)." if dem else "Cobertura de suelo ESA WorldCover.")]
+            ]), Spacer(1, 0.2 * cm),
+                self.map_figure([self.capa(self.layer("DEM", "elevacion"), photo=True)], "Elevación (viridis sobre el rango del área).", "DEM",
+                                ramp=(VIRIDIS, f"{num(t['elevationM']['min'])} m", f"{num(t['elevationM']['max'])} m"))]
+        # The tables go between the two maps: under the elevation they fill its page, and two maps rarely fit on one.
         tables = []
         area = dem["data"]["areaKm2"] if dem else sum(c["km2"] for c in M["COB"]["data"]["classes"])
         if dem:
@@ -544,32 +696,34 @@ class Reporte:
             rows = [["Cobertura", "km²", "% del área"]] + [[COBERTURA_NOMBRES.get(c["code"], str(c["code"])), num(c["km2"], 2), num(100 * c["km2"] / area)]
                                                             for c in sorted(M["COB"]["data"]["classes"], key=lambda c: -c["km2"]) if c["km2"] > 0]
             tables.append(table(rows, [3.4 * cm, 2.2 * cm, 2.6 * cm], numeric=(1, 2)))
-        self.story += [Paragraph("Pendiente y cobertura" if len(tables) == 2 else "Pendiente" if dem else "Cobertura", S["h2"]),
-                       side_by_side(*tables) if len(tables) == 2 else tables[0]]
+        self.story += [KeepTogether([Paragraph("Pendiente y cobertura" if len(tables) == 2 else "Pendiente" if dem else "Cobertura", S["h2"]),
+                                     side_by_side(*tables) if len(tables) == 2 else tables[0]])]
+        if "COB" in M:
+            present = [c["code"] for c in sorted(M["COB"]["data"]["classes"], key=lambda c: -c["km2"])
+                       if c["km2"] >= 0.01 and c["code"] in COBERTURA_NOMBRES]
+            self.story += [Spacer(1, 0.3 * cm), self.map_figure([self.capa(self.layer("COB", "cobertura"))], "Cobertura de suelo ESA WorldCover.", "COB",
+                                                                keys=[(COBERTURA[c], COBERTURA_NOMBRES[c]) for c in present])]
 
     def imagery(self) -> None:
         if not self.has("IMG", "NDVI"):
             return
         S, M = self.S, self.M
-        self.section("Imagen satelital y NDVI")
-        cells = []
+        self.section("Imagen satelital y NDVI", 12 * cm)
         if "IMG" in M:
-            cells.append(stack(self.mapa(self.background()), self.source("IMG")))
+            self.story.append(self.map_figure(self.background(), "Color real de la escena Sentinel-2 más reciente sin nubes.", "IMG"))
         if "NDVI" in M:
-            cells.append(stack(self.mapa([self.capa(self.layer("NDVI", "ndvi"), photo=True)]), ramp_bar(BRBG, "−1", "1"), self.source("NDVI")))
-        self.story += [side_by_side(*cells) if len(cells) == 2 else cells[0],
-                       self.figure("Color real y NDVI de la escena Sentinel-2 más reciente sin nubes; el NDVI queda transparente bajo nubes y agua.")]
+            self.story.append(self.map_figure([self.capa(self.layer("NDVI", "ndvi"), photo=True)],
+                                              "NDVI de la misma escena; queda transparente bajo nubes y agua.", "NDVI", ramp=(BRBG, "−1", "1")))
         change = (M.get("NDVI", {}).get("data") or {})
         if change.get("kind") == "comparacion_ndvi":
             before = [x for x in (self.layer("IMG", None, True), self.layer("NDVI", None, True)) if x]
-            if before:
-                cells = [stack(self.mapa([self.capa(x, photo=True)]), Paragraph(f"{'Color real' if i == 0 and 'IMG' in M else 'NDVI'} del "
-                                                                     f"{fdate(change['before']['date'])}", S["small"])) for i, x in enumerate(before)]
-                self.story += [Paragraph("Comparación de períodos", S["h2"]), side_by_side(*cells) if len(cells) == 2 else cells[0],
-                               self.figure("La escena anterior, con la misma escala y leyenda.")]
+            for i, x in enumerate(before):
+                what = "Color real" if i == 0 and "IMG" in M else "NDVI"
+                self.story.append(self.map_figure([self.capa(x, photo=True)], f"{what} de la escena anterior, del {fdate(change['before']['date'])}, "
+                                                  "con la misma escala y leyenda.", ramp=(BRBG, "−1", "1") if what == "NDVI" else None))
             rows = [["", "Fecha", "NDVI medio"], ["Anterior", fdate(change["before"]["date"]), num(change["before"]["mean"], 2)],
                     ["Posterior", fdate(change["after"]["date"]), num(change["after"]["mean"], 2)]]
-            self.story += [table(rows, [4 * cm, 4 * cm, 4 * cm], numeric=(2,)),
+            self.story += [Paragraph("Comparación de períodos", S["h2"]), table(rows, [4 * cm, 4 * cm, 4 * cm], numeric=(2,)),
                            Paragraph(f"Sobre {num(change['areaKm2'], 1)} km² de tierra, {num(change['lossKm2'], 2)} km² bajaron su NDVI en más "
                                      f"de 0,1 y {num(change['gainKm2'], 2)} km² lo subieron.", S["p"])]
 
@@ -578,7 +732,7 @@ class Reporte:
             return
         S, m = self.S, self.M["INUND"]
         f = m["data"]
-        self.section("Inundaciones")
+        self.section("Inundaciones", 10 * cm)
         events = len(f["events"])
         self.story.append(Paragraph(
             f"{num(events)} {'inundación detectada' if events == 1 else 'inundaciones detectadas'} en {num(f['radarPasses'])} pasadas de "
@@ -590,18 +744,21 @@ class Reporte:
             self.story.append(table(rows, [5 * cm, 5 * cm, 7 * cm], numeric=(1, 2)))
             layer = self.layer("INUND", "inundaciones")
             if layer:
-                legend = swatches([(INUNDACIONES[c], label) for c, label in ((1, "1 evento"), (2, "2"), (3, "3 o más")) if c in (layer.get("classes") or [1])])
-                self.story += [Spacer(1, 0.3 * cm), stack(self.mapa(self.background() + [self.capa(layer, 5)], ANCHO * 0.5), legend, self.source("INUND")),
-                               self.figure("Inundaciones por punto sobre Sentinel-2; las manchas se engruesan para que se vean impresas.")]
+                keys = [(INUNDACIONES[c], label) for c, label in ((1, "1 evento"), (2, "2"), (3, "3 o más")) if c in (layer.get("classes") or [1])]
+                self.story += [Spacer(1, 0.3 * cm), self.map_figure(self.background() + [self.capa(layer, 5)],
+                                                                    "Inundaciones por punto sobre Sentinel-2; las manchas se engruesan para que se "
+                                                                    "vean impresas.", "INUND", keys=keys)]
         scan = self.csv_rows("INUND", "escaneo_radar.csv")
         if scan:
             values = [float(r["agua_anomala_llanura_km2"]) for r in scan]
             fills = [SANDY if r["sospecha_nieve"] == "si" else ACCENT for r in scan]
             labels = [r["fecha"][:4] if i == 0 or r["fecha"][:4] != scan[i - 1]["fecha"][:4] else "" for i, r in enumerate(scan)]
-            self.story += [CondPageBreak(9 * cm), Paragraph("Agua anómala en la llanura, pasada por pasada", S["h2"]),
-                           bar_chart(values, labels, fills, "km²", height=5 * cm),
-                           swatches([("#1f7d72", "Pasada de radar"), ("#f4a261", "Con sospecha de nieve o suelo saturado")]),
-                           self.figure("Escaneo de todas las pasadas a 100 m; un evento necesita al menos 0,1 km² sin sospecha de nieve.")]
+            none = " Ninguna pasada mostró agua anómala en la llanura." if max(values) == 0 else ""
+            self.story += [KeepTogether([Paragraph("Agua anómala en la llanura, pasada por pasada", S["h2"]),
+                                         bar_chart(values, labels, fills, "km²", height=6 * cm),
+                                         Leyenda([("#1f7d72", "Pasada de radar"), ("#f4a261", "Con sospecha de nieve o suelo saturado")]),
+                                         self.figure("Escaneo de todas las pasadas a 100 m; un evento necesita al menos 0,1 km² sin sospecha de "
+                                                     f"nieve.{none}")])]
             by_month = defaultdict(list)
             for r in scan:
                 by_month[int(r["fecha"][5:7])].append(r)
@@ -614,7 +771,7 @@ class Reporte:
         if not self.has("ALUV", "INCEN"):
             return
         S, M = self.S, self.M
-        self.section("Aluviones, remociones e incendios")
+        self.section("Aluviones, remociones e incendios", 10 * cm)
         self.story.append(Paragraph("Cambio entre temporadas secas (enero a marzo) consecutivas, con Sentinel-2: el evento ocurrió entre "
                                     "las dos temporadas.", S["p"]))
         aluv, incen = (M.get(c, {}).get("data") for c in ("ALUV", "INCEN"))
@@ -628,10 +785,10 @@ class Reporte:
         self.story.append(table(rows, widths, numeric=tuple(range(1, len(widths)))))
         layers = [self.capa(x, 3) for x in (self.layer("ALUV", "cicatrices"), self.layer("INCEN", "quemas")) if x]
         if layers:
-            legend = swatches(([(CICATRICES, "Cicatriz de aluvión o remoción")] if self.layer("ALUV", "cicatrices") else [])
-                              + ([(QUEMAS, "Área quemada")] if self.layer("INCEN", "quemas") else []))
-            self.story += [Spacer(1, 0.3 * cm), stack(self.mapa(self.background() + layers, ANCHO * 0.5), legend),
-                           self.figure("Cicatrices y áreas quemadas de todas las temporadas sobre Sentinel-2; las manchas se engruesan para que se vean impresas.")]
+            keys = (([(CICATRICES, "Cicatriz de aluvión o remoción")] if self.layer("ALUV", "cicatrices") else [])
+                    + ([(QUEMAS, "Área quemada")] if self.layer("INCEN", "quemas") else []))
+            self.story += [Spacer(1, 0.3 * cm), self.map_figure(self.background() + layers, "Cicatrices y áreas quemadas de todas las temporadas "
+                                                                "sobre Sentinel-2; las manchas se engruesan para que se vean impresas.", keys=keys)]
         burns = (incen or {}).get("burns") or []
         if burns:
             rows = [["Temporadas", "Área quemada", "% del área", "Cobertura más afectada", "Elevación mediana", "Pendiente mediana"]] + [
@@ -658,26 +815,25 @@ class Reporte:
                 return [m["month"][:4] if m["month"].endswith("-01") else "" for m in months]
             return [MESES[int(m["month"][5:7]) - 1] for m in months]
 
-        self.section("Clima del período")
-        cells = []
+        self.section("Clima del período", 9 * cm)
         if "PRECIP" in M:
             months = M["PRECIP"]["data"]["months"]
-            cells.append(stack(Paragraph(f"Precipitación mensual: {num(sum(m['value'] for m in months))} mm en {len(months)} meses", self.S["h2"]),
-                               bar_chart([m["value"] for m in months], labels(months), [ACCENT] * len(months), "mm", width=MEDIO, height=5 * cm),
-                               self.source("PRECIP")))
+            self.story.append(KeepTogether([
+                Paragraph(f"Precipitación mensual: {num(sum(m['value'] for m in months))} mm en {len(months)} meses", self.S["h2"]),
+                bar_chart([m["value"] for m in months], labels(months), [ACCENT] * len(months), "mm", height=6 * cm),
+                self.source("PRECIP", "small"), self.figure("Precipitación mensual del período en el punto central del área (reanálisis).")]))
         if "TEMP" in M:
             months = M["TEMP"]["data"]["months"]
-            cells.append(stack(Paragraph("Temperatura media mensual", self.S["h2"]),
-                               line_chart([m["value"] for m in months], labels(months), "°C"), self.source("TEMP")))
-        self.story += [side_by_side(*cells) if len(cells) == 2 else cells[0],
-                       self.figure("Precipitación y temperatura del período en el punto central del área (reanálisis).")]
+            self.story.append(KeepTogether([
+                Paragraph("Temperatura media mensual", self.S["h2"]), line_chart([m["value"] for m in months], labels(months), "°C", height=5.5 * cm),
+                self.source("TEMP", "small"), self.figure("Temperatura media mensual del período en el punto central del área (reanálisis).")]))
 
     def climate_history(self) -> None:
         if "CLIMA_HIST" not in self.M:
             return
         S, m = self.S, self.M["CLIMA_HIST"]
         h = m["data"]
-        self.section("Precipitaciones")
+        self.section("Precipitaciones", 12 * cm)
         self.story.append(figures([
             ("Lluvia normal", f"{num(h['normalAnnualMm'])} mm", h["normalLabel"]),
             ("Tendencia", f"{num(h['annualTrendMmPerDecade'], 1)} mm", f"por década (Mann-Kendall p = {num(h['trendPValue'], 2)})"),
@@ -689,8 +845,8 @@ class Reporte:
         years = h["years"]
         self.story += [Spacer(1, 0.2 * cm),
                        bar_chart([y["totalMm"] for y in years], [str(y["year"]) if y["year"] % 5 == 0 else "" for y in years],
-                                 [ACCENT if y["totalMm"] >= h["normalAnnualMm"] else SANDY for y in years], "mm al año"),
-                       swatches([("#1f7d72", "Sobre la normal"), ("#f4a261", "Bajo la normal")]),
+                                 [ACCENT if y["totalMm"] >= h["normalAnnualMm"] else SANDY for y in years], "mm al año", height=7 * cm),
+                       Leyenda([("#1f7d72", "Sobre la normal"), ("#f4a261", "Bajo la normal")]),
                        self.figure(f"Precipitación anual {years[0]['year']}–{years[-1]['year']} ({m['source']}, punto central del área; "
                                    f"registro {fdate(h['record']['from'])} a {fdate(h['record']['to'])}).")]
         months = h["months"]
@@ -701,8 +857,9 @@ class Reporte:
         ret = [["Período de retorno", "En un día", "En 3 días"]] + [[f"{r['years']} años", f"{num(r['mm'], 1)} mm", f"{num(r['mm3Day'], 1)} mm"] for r in h["returnPeriods"]]
         big = [["Fecha", "Lluvia diaria", "En 3 días", "Retorno"]] + [[fdate(x["date"]), f"{num(x['mm'], 1)} mm", f"{num(x['mm3Day'], 1)} mm", years_text(x["returnYears"])]
                                                                       for x in h["largest"][:10]]
-        self.story += [CondPageBreak(7 * cm), side_by_side(stack(Paragraph("Períodos de retorno (Gumbel)", S["h2"]), table(ret, [2.8 * cm, 2.5 * cm, 2.5 * cm], numeric=(1, 2))),
-                                                           stack(Paragraph("Mayores lluvias diarias", S["h2"]), table(big, [1.9 * cm, 1.8 * cm, 1.7 * cm, 2.9 * cm], numeric=(1, 2, 3)))),
+        self.story += [CondPageBreak(7 * cm), side_by_side(stack(Paragraph("Períodos de retorno (Gumbel)", S["h2"]), table(ret, [2.8 * cm, 2.2 * cm, 2.2 * cm], numeric=(1, 2))),
+                                                           stack(Paragraph("Mayores lluvias diarias", S["h2"]), table(big, [2.3 * cm, 2.2 * cm, 2 * cm, 3.1 * cm], numeric=(1, 2, 3))),
+                                                           (7.4 * cm, 9.6 * cm)),
                        Paragraph("Los períodos de retorno sobre 30 años son extrapolaciones del ajuste a los máximos anuales.", S["caption"])]
         recent = years[-25:]
         rows = [["Año", "Total", "Anomalía", "Días con lluvia", "Máx. diaria", "Fecha", "Máx. 3 días"]] + [
@@ -722,7 +879,7 @@ class Reporte:
 
     def closing(self) -> None:
         S, codes = self.S, set(self.M)
-        self.section("Limitaciones")
+        self.section("Limitaciones", 8 * cm)
         items = [text for key, text in LIMITACIONES.items() if key in codes or (key == "ALUV" and "INCEN" in codes)
                  or (key == "TEMP" and "CLIMA_HIST" in codes)]
         self.story += [Paragraph(f"• {text}", S["bullet"]) for text in items + [LIMITACION_GENERAL]]

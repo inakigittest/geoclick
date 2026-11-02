@@ -215,6 +215,25 @@ su motivo):
 dejó en Storage (`producto.json`, capas PNG, CSV); la API lo pide al worker la primera vez y lo guarda en `reporte`.
 ReportLab suma ~4 MB al worker (hoy 412 de 500 MB); las fuentes, ~0,8 MB.
 
+**Revisión del autor (01-11-2026), sobre un reporte real (`referencias/geoclick_a6e5075a.pdf`):**
+- Los mapas no tenían referencia geográfica: ahora llevan las coordenadas en grados en el marco (latitud a la
+  izquierda, longitud abajo, pasos redondos de 0,001° a 1°) y la figura 1 dice «WGS 84».
+- El norte y la escala quedaban en el borde, en negro y difíciles de leer: ahora van dentro del mapa, en recuadros
+  blancos (norte con flecha arriba a la derecha; escala en dos tramos abajo a la izquierda, con un largo redondo de
+  hasta el 30 % del ancho, de 100 m a 50 km).
+- Las tablas llevan bordes y el encabezado con fondo.
+- La leyenda de cobertura se salía de la página: ahora se reparte en las líneas que necesite y muestra todas las
+  clases presentes.
+- En el gráfico de agua anómala, «2018» y «2019» quedaban encimados (el período parte en noviembre) y el eje de un
+  área sin inundaciones decía «0,00 0,00 0,01…»: de dos etiquetas que se tocan queda la posterior, y el eje va de 0 a
+  un tope redondo (con todo en cero, de 0 a 1) con los decimales de su paso; el pie avisa si ninguna pasada mostró
+  agua anómala.
+- Figuras pequeñas y páginas medio vacías: cada mapa ocupa el ancho de la página (hasta 10 cm de alto), con su leyenda,
+  fuente y pie juntos; los gráficos también van a todo el ancho; una sección ya no empieza siempre en página nueva, sino
+  solo si no cabe su título con la primera figura. Las tablas de pendiente y cobertura van entre los dos mapas del
+  terreno. El reporte de la consulta sigue en 11 páginas, pero llenas.
+- Además: la fecha de «Mayores lluvias diarias» ya no se corta en dos líneas.
+
 ## Fuera de este objetivo
 
 - Contraste de quemas con CONAF y «Datos para Resiliencia» (autor: para después).
