@@ -19,12 +19,12 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
 | **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | ✅ 6.0 a 6.6 (archivos 24 h, cifras para siempre) |
-| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras). 7.2 pospuesto. Sigue 7.4; monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
+| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras), 7.4 ✅ (UptimeRobot + vigilante `geoclick-vigilante`). 7.2 pospuesto. Sigue 7.5 (CI y cobertura); monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
 
 Pruebas al cierre: 111 de base (`npm run db:test` en la raíz), 144 unitarias y 82 de interfaz en `web/`, 80 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
 Asesor de Supabase (`npx supabase db advisors --linked`): sin hallazgos de base; un aviso de Auth (protección
-contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 31. Procesamiento: 114 pruebas, 92 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
+contra contraseñas filtradas desactivada, ver preguntas abiertas). Migraciones aplicadas: 32. Procesamiento: 114 pruebas, 92 locales (`python -m uv run pytest -m "not red"` en `procesamiento/`) y 22 con red.
 
 La CLI tiene sesión iniciada y el proyecto enlazado: `npx supabase db push --linked` sube las migraciones
 nuevas y `npx supabase db query --linked "<sql>"` consulta la base remota (solo lecturas para verificar;
@@ -56,7 +56,8 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
   `net._http_response`. Línea de tiempo de una consulta: archivos de pgmq (`vt` − visibilidad, `archived_at`).
 - Pruebas en el sitio: `informe_real.py` (secuencial / ráfaga), `sin_espera_real.py`, `shots/paso56.cjs` en la
   carpeta temporal de la sesión. Las cuentas nuevas se activan con el paquete x antes de comprar otro.
-- La base guarda la caché de clima por celda (`privado.clima_celda`, 12 celdas): no es dato de prueba, se deja.
+- La base guarda la caché de clima por celda (`privado.clima_celda`, 12 celdas) y las revisiones del vigilante
+  (`privado.vigilancia`, 7 días): no son datos de prueba, se dejan.
 - Limpieza tras pruebas reales: borrar primero las cuentas (arrastran sus consultas) y después `resultado` y
   los mensajes; al revés, la regla de `consulta_producto` impide borrar resultados en uso.
 - Prueba de punta a punta de la API contra servicios reales (como en el 3.3): cuentas

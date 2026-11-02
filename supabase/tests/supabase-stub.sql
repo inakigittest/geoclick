@@ -92,6 +92,23 @@ returns bigint language sql as $$
   values (url, body, headers, timeout_milliseconds) returning id
 $$;
 
+create function net.http_get(url text, params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+returns bigint language sql as $$
+  insert into net.http_request_queue (url, headers, timeout_milliseconds)
+  values (url, headers, timeout_milliseconds) returning id
+$$;
+-- The answers pg_net writes back; tests put them here by hand.
+create table net._http_response (
+  id bigint primary key,
+  status_code integer,
+  content_type text,
+  headers jsonb,
+  content text,
+  timed_out boolean,
+  error_msg text,
+  created timestamptz not null default now()
+);
+
 -- pg_cron: jobs are recorded, never run.
 create schema if not exists cron;
 create table cron.job (

@@ -44,7 +44,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | 7.1 ✅ | **CP-08, proveedor caído:** el circuito de la Tabla 33 también para Open-Meteo (hoy solo Planetary Computer); con Open-Meteo bloqueado en `proveedor` (como lo dejaría el circuito, o a mano desde la base), el clima sale de NASA POWER y la pantalla lo dice | Consulta de clima en el sitio con la fuente «NASA POWER» |
 | 7.2 | **CP-12, carga:** 20 consultas rápidas de 25 km² a la vez, en áreas distintas (sin caché), con un script (k6 o Python asíncrono); P95 de `tiempo_resp_ms`, fases del worker y errores; si no cumple, ajustar (concurrencia de Fluid compute, lecturas en paralelo) | P95 ≤ 15 s con 20 a la vez, o el ajuste y su medición |
 | 7.3 ✅ | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
-| 7.4 | **Monitoreo (K2, OLA-01):** UptimeRobot cada 5 min sobre `/api/health`; un vigilante propio con `pg_cron` que, si el health check falla dos veces seguidas o la cuota de Open-Meteo pasa el 80 % (K8), abre una incidencia de origen «monitoreo» (P1/P2) que el admin ve en Incidencias | Una caída simulada abre su incidencia; K2 medido |
+| 7.4 ✅ | **Monitoreo (K2, OLA-01):** UptimeRobot cada 5 min sobre `/api/health`; un vigilante propio con `pg_cron` que, si el health check falla dos veces seguidas o la cuota de Open-Meteo pasa el 80 % (K8), abre una incidencia de origen «monitoreo» (P1/P2) que el admin ve en Incidencias | Una caída simulada abre su incidencia; K2 medido |
 | 7.5 | **Regresión y cobertura:** GitHub Actions en cada push: pruebas de base, API, procesamiento sin red y `web/` (lint, unitarias, build, Playwright con datos de ejemplo); cobertura del backend ≥ 70 % (pytest-cov) | CI en verde en `main`; cobertura medida |
 | 7.6 | **Cierre:** informe de pruebas para la tesis (matriz CP, KPI medidos, carga, seguridad, monitoreo) | Documento revisado por el autor |
 
@@ -89,6 +89,27 @@ resultados (ninguno compartido con cuentas reales), 48 archivos de Storage, 8 me
 | CP-16 | Tope 200 y 300 asignados en Organización: bolsa 1.100 → 800, persona 300 con «0 de 200»; Informe de 160; luego imágenes de 60: «Supera el tope mensual… te quedan 40 créditos» y Consultar deshabilitado. En la base: movimientos −300 (bolsa) y +300 (persona), consumo −160, `creditos_mes` 160 | 7,1 s |
 
 Sin errores de página. Con esto la matriz queda completa salvo CP-08 (7.1) y CP-12 (7.2, pospuesta).
+
+## Paso 7.4: monitoreo (02-11-2026) ✅
+
+- **Externo:** UptimeRobot, cuenta del autor, página de estado pública https://stats.uptimerobot.com/WXwNhVFoFJ con la
+  portada, `/api/health` (la API y su base: 503 si la base no contesta) y `/worker/health`, cada 5 minutos, aviso a su
+  correo. Es la medida de K2 (disponibilidad).
+- **Propio** (migración 32, `20261102003100_vigilante.sql`): `pg_cron` `geoclick-vigilante` cada 5 min →
+  `privado.vigilar()`, que (1) lee en `net._http_response` las respuestas de la ronda anterior (sin respuesta a los 2
+  minutos cuenta como falla), (2) con **dos fallas seguidas** de la misma revisión abre una incidencia **P1** de origen
+  «monitoreo» que dice qué falló y su último resultado, (3) con la cuota estimada de Open-Meteo del día sobre el **80 %**
+  de 10.000 llamadas (K8, contada como en Estadísticas) abre una **P2**, y (4) pide `/api/health` y `/worker/health` con
+  pg_net (5 s: pg_net espera su lote entero, paso 5.6), junto a la URL del worker en Vault. Una sola incidencia abierta
+  por causa; la de cuota, una al día. Registro en `privado.vigilancia` (7 días; fuera del alcance de la API).
+- **Pruebas:** 6 de base nuevas (117): las URLs y el horario; un sitio sano y una falla sola no abren nada; dos fallas
+  seguidas abren una P1 que no se repite; sin respuesta a los 2 minutos es falla; la cuota sobre el 80 % abre una P2 al día;
+  solo el sistema lo ejecuta. El stub de pg_net suma `http_get` y `_http_response`.
+- **En el sitio:** la primera ronda real (01:20) se leyó en la siguiente con HTTP 200 en ambas. Caída simulada (dos
+  revisiones fallidas del worker marcadas «caída simulada»): una falla con una revisión real exitosa entre medio no abrió
+  nada (correcto); dos seguidas abrieron la P1, que soporte vio en Incidencias como «Alerta del monitoreo», «P1 · Servicio
+  caído», a 1440, 768 y 390 sin desbordes. Luego se borraron la incidencia, las revisiones simuladas y la cuenta admin de
+  prueba.
 
 ## Paso 7.3: seguridad (02-11-2026) ✅
 

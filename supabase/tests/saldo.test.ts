@@ -983,3 +983,93 @@ describe('the account', () => {
     expect(after.rows[0].estado).toBe('cerrada')
   })
 })
+
+describe('the watcher (step 7.4)', () => {
+  const watch = () => db.query<{ r: { incidencias: number; llamadas_open_meteo: number; configurado: boolean } }>('select privado.vigilar() as r').then(({ rows }) => rows[0].r)
+  const monitoring = () =>
+    db.query<{ prioridad: string; descripcion: string }>(`select prioridad, descripcion from incidencia where origen = 'monitoreo' order by creada_en`).then(({ rows }) => rows)
+  /** Answers the checks the last round asked for: `api` and `worker` with their HTTP status (null: no connection). */
+  async function answer(api: number | null, worker: number | null) {
+    const { rows } = await db.query<{ objetivo: string; solicitud: number }>('select objetivo, solicitud from privado.vigilancia where ok is null')
+    for (const row of rows) {
+      const status = row.objetivo === 'api' ? api : worker
+      await db.query(`insert into net._http_response (id, status_code, timed_out, error_msg) values ($1, $2, false, $3)`, [row.solicitud, status, status ? null : "Couldn't resolve host name"])
+    }
+  }
+
+  it('asks /api/health and /worker/health next to the worker, every 5 minutes', async () => {
+    await service(`select configurar_worker('https://geoclick.example/worker/rapida', $1)`, ['x'.repeat(40)])
+    const result = await watch()
+    expect(result.configurado).toBe(true)
+    const { rows } = await db.query<{ url: string; timeout_milliseconds: number }>(
+      `select q.url, q.timeout_milliseconds from privado.vigilancia v join net.http_request_queue q on q.id = v.solicitud order by v.objetivo`)
+    expect(rows).toEqual([
+      { url: 'https://geoclick.example/api/health', timeout_milliseconds: 5000 },
+      { url: 'https://geoclick.example/worker/health', timeout_milliseconds: 5000 },
+    ])
+    const { rows: jobs } = await db.query<{ schedule: string; command: string }>(`select schedule, command from cron.job where jobname = 'geoclick-vigilante'`)
+    expect(jobs).toEqual([{ schedule: '*/5 * * * *', command: 'select privado.vigilar()' }])
+  })
+
+  it('a healthy site opens nothing; one failure is not enough', async () => {
+    await answer(200, 200)
+    expect((await watch()).incidencias).toBe(0)
+    await answer(503, 200)
+    expect((await watch()).incidencias).toBe(0)
+    await answer(200, 200)
+    expect((await watch()).incidencias).toBe(0)
+    expect(await monitoring()).toEqual([])
+  })
+
+  it('two failures in a row open one P1, not again while it is open', async () => {
+    await answer(null, 200)
+    await watch()
+    await answer(503, 200)
+    expect((await watch()).incidencias).toBe(1)
+    await answer(503, 200)
+    expect((await watch()).incidencias).toBe(0)
+    const [p1] = await monitoring()
+    expect(p1.prioridad).toBe('P1')
+    expect(p1.descripcion).toMatch(/^Monitoreo: \/api\/health falló dos veces seguidas \(la API o su base de datos\)\..*Último resultado: HTTP 503\.$/)
+  })
+
+  it('a check without an answer after two minutes is a failure too', async () => {
+    await answer(200, null)
+    await watch()
+    // Three minutes go by and this round's checks never get an answer.
+    await db.query(`update privado.vigilancia set pedida_en = pedida_en - interval '3 minutes'`)
+    expect((await watch()).incidencias).toBe(1)
+    const last = (await monitoring()).at(-1)!
+    expect(last.descripcion).toMatch(/^Monitoreo: \/worker\/health falló dos veces seguidas \(el procesamiento de consultas\)/)
+    expect(last.descripcion).toMatch(/Último resultado: sin respuesta\.$/)
+  })
+
+  it('over 80 % of Open-Meteo\'s daily calls opens one P2 a day', async () => {
+    const id = await activePerson()
+    const query = (await reserve(id, ['CLIMA'])).rows[0].id
+    const base = (await watch()).llamadas_open_meteo
+    // Copies of a Clima query made today, two climate tasks each, without queueing them.
+    await db.exec('alter table consulta disable trigger encolar_consulta')
+    await db.query(
+      `insert into consulta (perfil_id, area, fecha_desde, fecha_hasta, servicios, estado, factor_area, cotizacion, creditos_reservados)
+       select perfil_id, area, fecha_desde, fecha_hasta, servicios, 'completada', factor_area, cotizacion, creditos_reservados
+       from consulta, generate_series(1, $2) where id = $1`,
+      [query, Math.ceil((8001 - base) / 2)],
+    )
+    await db.exec('alter table consulta enable trigger encolar_consulta')
+    const result = await watch()
+    expect(result.llamadas_open_meteo).toBeGreaterThan(8000)
+    expect(result.incidencias).toBe(1)
+    expect((await watch()).incidencias).toBe(0)
+    const last = (await monitoring()).at(-1)!
+    expect(last.prioridad).toBe('P2')
+    expect(last.descripcion).toMatch(/^Monitoreo: la cuota diaria de Open-Meteo pasó el 80 % \(\d+ de 10000 llamadas estimadas hoy\)/)
+  })
+
+  it('only the system runs it, and its record is out of reach', async () => {
+    const id = await activePerson()
+    expect(await errorOf(() => as(id, 'select privado.vigilar()'))).toMatch(/permission denied/)
+    expect(await errorOf(() => service('select privado.vigilar()'))).toMatch(/permission denied/)
+    expect(await errorOf(() => as(id, 'select * from privado.vigilancia'))).toMatch(/permission denied/)
+  })
+})
