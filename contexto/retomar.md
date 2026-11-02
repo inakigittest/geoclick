@@ -34,9 +34,9 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
 
 - `referencias/` es la carpeta del autor para sus referencias (lo que sea zip, pdf o docx queda fuera de git).
   De ahí salió el fondo de relieve (`01-frontend/direccion-visual.md`).
-- **Recuperar la contraseña: funciona en el sitio** (SMTP de Gmail `geoclickoficial@gmail.com`, plantilla en español).
-  Sigue activar «Confirm email» (CP-01): antes, ajustar el alta (hoy, tras confirmar, Ingresar rechaza la cuenta
-  pendiente de pago) y pegar la plantilla «Confirm signup» de `07-pruebas/correos.md`.
+- **Correo real (Gmail SMTP `geoclickoficial@gmail.com`):** recuperar la contraseña y verificar el correo al crear la
+  cuenta funcionan en el sitio («Confirm email» activado; CP-01 completo). Las cuentas de prueba nuevas por la API admin
+  se crean con `email_confirm: true`, así que no les afecta.
 - **Objetivo 7:** propuesta de pasos 7.0–7.6 en `07-pruebas/objetivo.md` (humo en producción para los CP que faltan,
   CP-08 con el circuito de Open-Meteo, CP-12 carga, seguridad, monitoreo con incidencias de origen «monitoreo», CI y
   cobertura, informe de pruebas). Antes de empezar, el autor responde sus 4 preguntas: forma de la prueba de carga,

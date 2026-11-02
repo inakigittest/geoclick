@@ -19,7 +19,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 
 | CP | Caso | Hoy | Falta |
 |---|---|---|---|
-| CP-01 | Registro válido: cuenta y correo | Cuenta: pruebas de base y de interfaz; en el sitio (2.x) | El correo: Resend necesita un dominio verificado (pregunta abierta) |
+| CP-01 | Registro válido: cuenta y correo | Base, interfaz; **en el sitio con correo real** (01-11-2026): confirmación de correo por Gmail SMTP, enlace, pago del paquete x, cuenta activa | — |
 | CP-02 | Contraseña incorrecta: error y sin token | Interfaz (mock), API | Comprobarlo en el sitio |
 | CP-03 | 3 km² en Chile: consulta pendiente | API, interfaz; en el sitio (3.3) | — |
 | CP-04 | Normal con 30 km²: rechazo y oferta de avanzado | Base, API, interfaz | Comprobarlo en el sitio |
@@ -75,8 +75,17 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
   ingresó con ella y el mismo enlace, usado otra vez, dijo que venció. La primera vez la página falló: el salto a una
   sección (`ScrollToHash`) usaba el token del enlace (`#access_token=…`) como selector; ahora solo acepta ids de sección,
   con su prueba. En la bandeja el remitente aparece como «Geo click» (el nombre de la cuenta de Google).
-- **Sigue:** activar «Confirm email» (CP-01), ajustando antes el alta: hoy, tras confirmar el correo, Ingresar rechaza la
-  cuenta pendiente de pago.
+- **Verificar el correo al crear la cuenta (CP-01), activado y probado en el sitio:** crear la cuenta muestra «Revisa tu
+  correo» (con reenvío); el enlace abre `/confirmar-cuenta` («Correo confirmado», **Ir al pago**: la orden se crea al
+  pulsar); Ingresar sin confirmar dice «Confirma tu correo…» con **Reenviar el enlace**; con el correo confirmado y sin
+  pagar ofrece **Pagar el paquete x** (antes había que crear la cuenta de nuevo; también sirve tras un pago rechazado);
+  un correo ya registrado, que Supabase oculta con la confirmación activa (sin identidades), se detecta y se retoma.
+  Contrato: `signUp` devuelve la orden o `{ checkEmail: true }`; `continueSignUp`, `resendConfirmation`,
+  `hasLinkSession` (antes `hasRecoverySession`); `AuthFailure` suma `correo_sin_confirmar`. En el sitio, con Mailinator:
+  «Revisa tu correo»; ingresar sin confirmar lo pidió (el reenvío inmediato respondió «Espera un minuto», el límite de
+  Supabase); el correo llegó en español desde `geoclickoficial@gmail.com` con vuelta a `/confirmar-cuenta`; «Correo
+  confirmado» → Ir al pago → aprobado → «Cargamos 100 créditos»; luego ingresó. Pruebas: web 146 unitarias y 92 de
+  interfaz (el pago retomado tras un rechazo, el enlace vencido, la página nueva en accesibilidad).
 - Pruebas: web 145 unitarias (1 nueva) e interfaz (el recorrido completo, el enlace vencido y las dos páginas en la
   revisión de accesibilidad).
 

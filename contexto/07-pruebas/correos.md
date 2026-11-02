@@ -69,7 +69,7 @@ Confirma tu correo en GeoClick!
 <h2>Confirma tu correo</h2>
 <p>Gracias por crear tu cuenta en GeoClick! con {{ .Email }}.</p>
 <p><a href="{{ .ConfirmationURL }}">Confirmar mi correo</a></p>
-<p>Después de confirmarlo, ingresa y paga el paquete x para activar la cuenta con sus 100 créditos.</p>
+<p>El enlace te lleva a pagar el paquete x: con eso tu cuenta queda activa con sus 100 créditos.</p>
 <p>Si no creaste esta cuenta, ignora este correo.</p>
 <p>— GeoClick!</p>
 ```
