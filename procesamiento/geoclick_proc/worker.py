@@ -20,7 +20,7 @@ from typing import Any, Protocol
 from .area import Area
 from . import tokens
 from .cronometro import fase, medir
-from .clima import ALMACEN, SIN_CLIMA, climate_products
+from .clima import ALMACEN, CIRCUITO, PROVEEDOR_NASA, PROVEEDOR_OPEN_METEO, SIN_CLIMA, Circuito, climate_products
 from .optico import SIN_ESCENA, optical_products
 from .salidas import Capa, Producto
 from .terreno import load_terrain, terrain_products
@@ -83,10 +83,10 @@ Compute = Callable[[Consulta], list[Producto] | None]
 TAREAS: dict[str, tuple[tuple[str, ...], str, str]] = {
     "terrain": (("DEM", "COB"), PLANETARY_COMPUTER, SIN_ESCENA),
     "opticalRecent": (("IMG", "NDVI"), PLANETARY_COMPUTER, SIN_ESCENA),
-    "climateSeries": (("TEMP", "PRECIP"), "Open-Meteo", SIN_CLIMA),
+    "climateSeries": (("TEMP", "PRECIP"), PROVEEDOR_OPEN_METEO, SIN_CLIMA),
     "radarHistory": (("INUND",), PLANETARY_COMPUTER, SIN_RADAR),
     "opticalSeasons": (("ALUV", "INCEN"), PLANETARY_COMPUTER, SIN_TEMPORADAS),
-    "climateHistory": (("CLIMA_HIST",), "Open-Meteo", SIN_CLIMA),
+    "climateHistory": (("CLIMA_HIST",), PROVEEDOR_OPEN_METEO, SIN_CLIMA),
 }
 
 
@@ -222,6 +222,12 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         backend.archive(task.cola, task.msg_id)
         return "no_disponible"
 
+    # The climate has a backup (CP-08): with Open-Meteo's circuit open, NASA POWER answers straight away, and what
+    # each provider answered moves its circuit.
+    breaker = None
+    if provider == PROVEEDOR_OPEN_METEO:
+        breaker = Circuito(frozenset(name for name in (provider, PROVEEDOR_NASA) if backend.provider_blocked(name)))
+    circuit = CIRCUITO.set(breaker)
     try:
         delivered = calculos[task.tarea](consulta)
     except Exception:
@@ -234,6 +240,10 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
         backend.archive(task.cola, task.msg_id)
         return "no_disponible"
+    finally:
+        CIRCUITO.reset(circuit)
+        for name, ok in (breaker.respuestas if breaker else {}).items():
+            backend.record_provider(name, ok)
 
     if provider == PLANETARY_COMPUTER:
         backend.record_provider(provider, True)

@@ -10,7 +10,7 @@ import csv
 import io
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Protocol
 
@@ -38,6 +38,34 @@ class CeldaStore(Protocol):
 # The worker's store for the task running now, set around each task like the shared tokens. Here and not in
 # clima_historico, so the fast queue does not import scipy to set it.
 ALMACEN: contextvars.ContextVar[CeldaStore | None] = contextvars.ContextVar("clima_celda", default=None)
+
+
+# The providers by their name in `proveedor`.
+PROVEEDOR_OPEN_METEO = "Open-Meteo"
+PROVEEDOR_NASA = "NASA POWER"
+
+
+@dataclass
+class Circuito:
+    """Tabla 33 for the climate (CP-08): a provider whose circuit is open is skipped, and what each provider
+    answered is kept for the worker to record in `proveedor`."""
+
+    bloqueados: frozenset[str] = frozenset()
+    respuestas: dict[str, bool] = field(default_factory=dict)
+
+    def abierto(self, name: str) -> bool:
+        return name in self.bloqueados
+
+    def anotar(self, name: str, ok: bool) -> None:
+        self.respuestas[name] = ok
+
+
+# Set by the worker around each climate task, like ALMACEN; without it every provider is tried and nothing is kept.
+CIRCUITO: contextvars.ContextVar[Circuito | None] = contextvars.ContextVar("circuito_clima", default=None)
+
+
+def circuito() -> Circuito:
+    return CIRCUITO.get() or Circuito()
 
 
 class ClimateUnavailable(Exception):
@@ -130,12 +158,19 @@ def daily_series(area: Area, date_from: date, date_to: date, client: httpx.Clien
         with httpx.Client() as own:
             return daily_series(area, date_from, date_to, own, **kw)
     errors = []
-    for provider in (open_meteo, nasa_power):
+    breaker = circuito()
+    for name, provider in ((PROVEEDOR_OPEN_METEO, open_meteo), (PROVEEDOR_NASA, nasa_power)):
+        if breaker.abierto(name):
+            errors.append(f"{name}: circuito abierto")
+            continue
         try:
             serie = provider(client, point.y, point.x, date_from, end, **kw)
         except (ClimateUnavailable, KeyError, ValueError) as error:
+            breaker.anotar(name, False)
             errors.append(str(error))
             continue
+        # An answer without values is not an outage: the provider is up.
+        breaker.anotar(name, True)
         if any(value is not None for value in serie.precip_mm):
             return serie
         errors.append(f"{provider.__name__}: sin valores")

@@ -127,3 +127,22 @@ def test_the_product_carries_the_figures_and_two_tables(monkeypatch):
     rows = product.files["precipitacion_anual.csv"].decode("utf-8-sig").splitlines()
     assert rows[0].startswith("anio,total_mm") and len(rows) == 27
     assert np.isfinite(product.data["returnPeriods"][-1]["mm"])
+
+
+def test_cp08_the_history_skips_open_meteo_while_its_circuit_is_open():
+    from geoclick_proc import clima
+
+    asked = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(200, json={"properties": {"parameter": {k: {"19810101": 2.0} for k in ("PRECTOTCORR", "T2M", "T2M_MAX", "T2M_MIN")}}})
+
+    breaker = clima.Circuito(frozenset({"Open-Meteo"}))
+    token = clima.CIRCUITO.set(breaker)
+    try:
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            assert history_series(PUNTO, date(2025, 12, 31), client).source.startswith("NASA POWER")
+    finally:
+        clima.CIRCUITO.reset(token)
+    assert set(asked) == {"power.larc.nasa.gov"} and breaker.respuestas == {"NASA POWER": True}

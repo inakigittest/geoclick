@@ -463,3 +463,23 @@ def test_the_historical_endpoint_needs_the_secret(monkeypatch):
     with TestClient(main.app) as client:
         assert client.post("/worker/historica").status_code == 401
         assert client.post("/worker/historica", headers={"X-Worker-Secret": "otro"}).status_code == 401
+
+
+def test_cp08_open_meteos_circuit_reaches_the_climate_and_moves_with_its_answers():
+    seen = []
+
+    def climate(q):
+        from geoclick_proc.clima import CIRCUITO
+
+        breaker = CIRCUITO.get()
+        seen.append(breaker.bloqueados)
+        breaker.anotar("NASA POWER", True)
+        return [Producto("TEMP", "climateSeries", "NASA POWER (MERRA-2)", None, "2026-10-25", {"kind": "serie_mensual"}),
+                Producto("PRECIP", "climateSeries", "NASA POWER (MERRA-2)", None, "2026-10-25", {"kind": "serie_mensual"})]
+
+    backend = FakeBackend()
+    backend.blocked = {"Open-Meteo"}
+    assert run_task(backend, task("climateSeries"), {"climateSeries": climate}) == "listo"
+    assert seen == [frozenset({"Open-Meteo"})]
+    assert backend.provider_log == [("NASA POWER", True)]
+    assert {p["resultado"]["proveedor"] for p in backend.completed[0][2]} == {"NASA POWER"}

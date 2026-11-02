@@ -19,7 +19,20 @@ import numpy as np
 from scipy import stats
 
 from .area import Area
-from .clima import ALMACEN, OPEN_METEO, CeldaStore, ClimateUnavailable, Serie, daily_csv, get_json, nasa_power, record_end
+from .clima import (
+    ALMACEN,
+    OPEN_METEO,
+    PROVEEDOR_NASA,
+    PROVEEDOR_OPEN_METEO,
+    CeldaStore,
+    ClimateUnavailable,
+    Serie,
+    circuito,
+    daily_csv,
+    get_json,
+    nasa_power,
+    record_end,
+)
 from .cronometro import fase
 from .parametros import ANIOS_NORMAL, PERIODOS_RETORNO, PRECIP_DESDE, UMBRAL_DIA_CALIDO, UMBRAL_DIA_LLUVIA_MM
 from .salidas import Producto
@@ -108,13 +121,23 @@ def history_series(area: Area, date_to: date, client: httpx.Client | None = None
             return history_series(area, date_to, own, store)
     point = area.polygon.centroid
     end = record_end(date_to)
-    try:
-        return cell_record(client, point.y, point.x, end, store)
-    except (ClimateUnavailable, KeyError, ValueError) as error:
+    breaker = circuito()
+    error: Exception = ClimateUnavailable(f"{PROVEEDOR_OPEN_METEO}: circuito abierto")
+    if not breaker.abierto(PROVEEDOR_OPEN_METEO):
         try:
-            return nasa_power(client, point.y, point.x, date.fromisoformat(PRECIP_DESDE), end, timeout_s=TIMEOUT_HISTORIA_S)
-        except (ClimateUnavailable, KeyError, ValueError) as backup:
-            raise ClimateUnavailable(f"{error} | {backup}") from backup
+            serie = cell_record(client, point.y, point.x, end, store)
+            breaker.anotar(PROVEEDOR_OPEN_METEO, True)
+            return serie
+        except (ClimateUnavailable, KeyError, ValueError) as failure:
+            breaker.anotar(PROVEEDOR_OPEN_METEO, False)
+            error = failure
+    try:
+        serie = nasa_power(client, point.y, point.x, date.fromisoformat(PRECIP_DESDE), end, timeout_s=TIMEOUT_HISTORIA_S)
+    except (ClimateUnavailable, KeyError, ValueError) as backup:
+        breaker.anotar(PROVEEDOR_NASA, False)
+        raise ClimateUnavailable(f"{error} | {backup}") from backup
+    breaker.anotar(PROVEEDOR_NASA, True)
+    return serie
 
 
 # --- the notebook's figures ---------------------------------------------------------------------------

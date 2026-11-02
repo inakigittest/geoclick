@@ -123,3 +123,36 @@ def test_monthly_sums_rain_and_averages_temperature():
 def test_the_record_ends_six_days_before_today():
     assert record_end(date(2026, 10, 31), today=date(2026, 10, 31)) == date(2026, 10, 25)
     assert record_end(date(2026, 1, 31), today=date(2026, 10, 31)) == date(2026, 1, 31)
+
+
+def test_cp08_with_open_meteos_circuit_open_nasa_power_answers_without_asking_it():
+    asked = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(200, json=nasa_body())
+
+    breaker = clima.Circuito(frozenset({"Open-Meteo"}))
+    token = clima.CIRCUITO.set(breaker)
+    try:
+        temp, precip = products(handler)
+    finally:
+        clima.CIRCUITO.reset(token)
+    assert precip.source == temp.source == "NASA POWER (MERRA-2)"
+    assert asked == ["power.larc.nasa.gov"]
+    assert breaker.respuestas == {"NASA POWER": True}
+
+
+def test_cp08_an_open_meteo_outage_is_kept_for_its_circuit():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "archive-api.open-meteo.com":
+            return httpx.Response(503)
+        return httpx.Response(200, json=nasa_body())
+
+    breaker = clima.Circuito()
+    token = clima.CIRCUITO.set(breaker)
+    try:
+        assert products(handler)[1].source == "NASA POWER (MERRA-2)"
+    finally:
+        clima.CIRCUITO.reset(token)
+    assert breaker.respuestas == {"Open-Meteo": False, "NASA POWER": True}
