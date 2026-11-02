@@ -62,15 +62,21 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 
 ## Recuperar la contraseña (pedido del autor, 01-11-2026)
 
-- **Correo por Gmail (SMTP)**, decisión del autor: cuenta `geoclickoficial@gmail.com`. Google todavía no le ofrece la
-  contraseña de aplicación (cuenta recién creada); el SMTP queda pendiente de eso. Pasos y textos en `correos.md`.
+- **Correo por Gmail (SMTP)**, decisión del autor: cuenta `geoclickoficial@gmail.com`, con su contraseña de aplicación
+  pegada por el autor en Supabase (puerto 465), la URL de vuelta `/restablecer-clave` y la plantilla «Reset Password»
+  en español (`correos.md`).
 - **Programado y probado con datos de ejemplo:** «¿Olvidaste tu contraseña?» en Ingresar → `/recuperar-clave` (pide el
   correo; la misma respuesta exista o no la cuenta) → el enlace del correo abre `/restablecer-clave` (contraseña nueva y
   repetida, 8 caracteres como mínimo; si el enlace venció o ya se usó, lo dice y ofrece otro) → Ingresar con «Guardamos tu
   contraseña nueva». En el backend real: `resetPasswordForEmail` con vuelta a `/restablecer-clave`, `getSession` (supabase-js
   lee el enlace al arrancar) y `updateUser`, y luego se cierra la sesión. En el mock, la página muestra el enlace del correo.
-- **Falta** (cuando el autor tenga la clave): pegarla en Supabase, agregar `/restablecer-clave` a las URL de vuelta, pegar
-  las plantillas en español y probar con una cuenta de prueba en el sitio. Después, activar «Confirm email» (CP-01).
+- **En el sitio:** con una cuenta de prueba en Mailinator, el correo llegó en 6–7 s, desde `geoclickoficial@gmail.com`
+  (servidores de Google), en español, con el enlace de vuelta a `/restablecer-clave`; se eligió la contraseña nueva, se
+  ingresó con ella y el mismo enlace, usado otra vez, dijo que venció. La primera vez la página falló: el salto a una
+  sección (`ScrollToHash`) usaba el token del enlace (`#access_token=…`) como selector; ahora solo acepta ids de sección,
+  con su prueba. En la bandeja el remitente aparece como «Geo click» (el nombre de la cuenta de Google).
+- **Sigue:** activar «Confirm email» (CP-01), ajustando antes el alta: hoy, tras confirmar el correo, Ingresar rechaza la
+  cuenta pendiente de pago.
 - Pruebas: web 145 unitarias (1 nueva) e interfaz (el recorrido completo, el enlace vencido y las dos páginas en la
   revisión de accesibilidad).
 
