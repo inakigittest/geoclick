@@ -1,4 +1,4 @@
-import { LEGENDS, niceTicks, rampColor, type ContinuousLegend } from '../../domain/legends'
+import { legendFor, niceTicks, rampColor, type ContinuousLegend } from '../../domain/legends'
 import { PRODUCTS } from '../../domain/products'
 import type { ProductResult, RasterLayer } from '../../domain/types'
 import { isMockData } from '../../services'
@@ -50,7 +50,7 @@ interface LegendProps {
  * every layer to state: its date, its source and its resolution.
  */
 export function Legend({ layer, product, showMeta = true }: LegendProps) {
-  const legend = LEGENDS[layer.legend]
+  const legend = legendFor(layer.legend, layer.name)
   const meta = [
     product.source ?? PRODUCTS[product.product].source,
     product.dataDate && `${layer.legend === 'color_real' || layer.legend === 'ndvi' ? 'captura del' : 'dato del'} ${formatDate(product.dataDate)}`,

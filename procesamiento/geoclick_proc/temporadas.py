@@ -24,6 +24,7 @@ from .area import Area
 from .base_hidrologica import PX_KM2, BaseHidrologica, hydrography_outputs, load_base
 from .cronometro import fase
 from .leyendas import CICATRICES, QUEMAS
+from .optico import readable
 from .parametros import (
     ELEV_MAX_CICATRIZ_M,
     MESES_SECOS,
@@ -134,6 +135,9 @@ def load_clear(items: list[pystac.Item], grid: GeoBox) -> dict[str, np.ndarray]:
     baseline = str(items[0].properties.get("s2:processing_baseline", "00.00"))
     offset = 1000 if baseline >= "04.00" else 0
     clear = np.isin(data["SCL"].values, SCL_DESPEJADO)
+    if not readable(data["B08"].values.astype("float32") - offset, data["B02"].values.astype("float32") - offset, clear):
+        # Broken bands at the source: the scene counts as all cloud, so it cannot pull the median down.
+        clear = np.zeros_like(clear)
     return {
         band: np.where(clear, np.clip((data[band].values.astype("float32") - offset) / 10000, 0, 1.5), np.nan).astype("float16")
         for band in BANDAS

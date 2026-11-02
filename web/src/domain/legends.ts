@@ -96,6 +96,14 @@ export function rampColor(stops: string[], t: number): [number, number, number] 
   return [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * f)) as [number, number, number]
 }
 
+/**
+ * The legend of a layer, or a plain one for a layer this version of the app doesn't know: the site can update
+ * while a page is open, and a newer worker's layer must show (without its colours) instead of breaking the page.
+ */
+export function legendFor(id: string, title: string): Legend {
+  return (LEGENDS as Record<string, Legend | undefined>)[id] ?? { kind: 'none', title }
+}
+
 export function classColor(legend: ClassLegend, value: number): [number, number, number] | null {
   const match = legend.classes.find((entry) => entry.value === value)
   return match ? hexToRgb(match.color) : null

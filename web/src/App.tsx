@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from './components/layout/ErrorBoundary'
 import { RequireRole } from './components/layout/RequireRole'
 import { LoadingState } from './components/ui/LoadingState'
 import { SelectedAreaProvider } from './hooks/useSelectedArea'
@@ -45,65 +46,73 @@ function ScrollToHash() {
   return null
 }
 
+/** A failed screen shows its notice until the person moves to another page. */
+function GuardedRoutes({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
+}
+
 function App() {
   return (
     <BrowserRouter>
       <SessionProvider>
         <SelectedAreaProvider>
           <ScrollToHash />
-          <Routes>
-            {/* The simulated gateway stands for another site, so it has no GeoClick! layout. */}
-            <Route path="pago/simulado/:orderId" element={<SimulatedGatewayPage />} />
+          <GuardedRoutes>
+            <Routes>
+              {/* The simulated gateway stands for another site, so it has no GeoClick! layout. */}
+              <Route path="pago/simulado/:orderId" element={<SimulatedGatewayPage />} />
 
-            <Route element={<MainLayout />}>
-              <Route index element={<LandingPage />} />
-              <Route path="politicas-de-uso" element={<PoliciesPage />} />
-              <Route path="faq" element={<FaqPage />} />
-              <Route path="ingresar" element={<SignInPage />} />
-              <Route path="crear-cuenta" element={<SignUpPage />} />
-              <Route path="confirmar-cuenta" element={<ConfirmAccountPage />} />
-              <Route path="recuperar-clave" element={<RecoverPasswordPage />} />
-              <Route path="restablecer-clave" element={<ResetPasswordPage />} />
-              <Route path="pago/retorno" element={<PaymentReturnPage />} />
-              <Route path="explorer" element={<Navigate to="/consultar" replace />} />
-              <Route path="results" element={<Navigate to="/consultas/vista-previa" replace />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
+              <Route element={<MainLayout />}>
+                <Route index element={<LandingPage />} />
+                <Route path="politicas-de-uso" element={<PoliciesPage />} />
+                <Route path="faq" element={<FaqPage />} />
+                <Route path="ingresar" element={<SignInPage />} />
+                <Route path="crear-cuenta" element={<SignUpPage />} />
+                <Route path="confirmar-cuenta" element={<ConfirmAccountPage />} />
+                <Route path="recuperar-clave" element={<RecoverPasswordPage />} />
+                <Route path="restablecer-clave" element={<ResetPasswordPage />} />
+                <Route path="pago/retorno" element={<PaymentReturnPage />} />
+                <Route path="explorer" element={<Navigate to="/consultar" replace />} />
+                <Route path="results" element={<Navigate to="/consultas/vista-previa" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
 
-            <Route element={<AppLayout />}>
-              <Route
-                path="consultar"
-                element={
-                  <Suspense fallback={<LoadingState message="Cargando el mapa…" />}>
-                    <ExplorerPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="consultas/:queryId"
-                element={
-                  <Suspense fallback={<LoadingState message="Cargando la consulta…" />}>
-                    <ResultsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="consultas/:queryId/comparar"
-                element={
-                  <Suspense fallback={<LoadingState message="Cargando la comparación…" />}>
-                    <ComparePage />
-                  </Suspense>
-                }
-              />
-              <Route path="historial" element={<HistoryPage />} />
-              <Route path="creditos" element={<CreditsPage />} />
-              <Route path="organizacion" element={<RequireRole roles={['admin_org']}><OrganizationPage /></RequireRole>} />
-              <Route path="soporte" element={<SupportPage />} />
-              <Route path="admin/catalogo" element={<RequireRole roles={['admin']}><CatalogPage /></RequireRole>} />
-              <Route path="admin/estadisticas" element={<RequireRole roles={['admin']}><StatsPage /></RequireRole>} />
-              <Route path="admin/incidencias" element={<RequireRole roles={['admin']}><IncidentsPage /></RequireRole>} />
-            </Route>
-          </Routes>
+              <Route element={<AppLayout />}>
+                <Route
+                  path="consultar"
+                  element={
+                    <Suspense fallback={<LoadingState message="Cargando el mapa…" />}>
+                      <ExplorerPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="consultas/:queryId"
+                  element={
+                    <Suspense fallback={<LoadingState message="Cargando la consulta…" />}>
+                      <ResultsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="consultas/:queryId/comparar"
+                  element={
+                    <Suspense fallback={<LoadingState message="Cargando la comparación…" />}>
+                      <ComparePage />
+                    </Suspense>
+                  }
+                />
+                <Route path="historial" element={<HistoryPage />} />
+                <Route path="creditos" element={<CreditsPage />} />
+                <Route path="organizacion" element={<RequireRole roles={['admin_org']}><OrganizationPage /></RequireRole>} />
+                <Route path="soporte" element={<SupportPage />} />
+                <Route path="admin/catalogo" element={<RequireRole roles={['admin']}><CatalogPage /></RequireRole>} />
+                <Route path="admin/estadisticas" element={<RequireRole roles={['admin']}><StatsPage /></RequireRole>} />
+                <Route path="admin/incidencias" element={<RequireRole roles={['admin']}><IncidentsPage /></RequireRole>} />
+              </Route>
+            </Routes>
+          </GuardedRoutes>
         </SelectedAreaProvider>
       </SessionProvider>
     </BrowserRouter>

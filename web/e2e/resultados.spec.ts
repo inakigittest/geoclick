@@ -86,3 +86,29 @@ test('the same area again comes from the cache at the same price', async ({ page
   await expect(page.getByText('Listo, desde la caché').first()).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Se cobraron' })).toHaveText('Se cobraron 10 créditos.')
 })
+
+test('a screen that fails to draw shows a notice to reload, not a blank page', async ({ page }) => {
+  // Seen on 01-11-2026: a page open across an update met a layer it didn't know and went blank.
+  await createQuery(page, SANTIAGO_3KM2, ['Imágenes satelitales y NDVI'])
+  await page.getByRole('radio', { name: 'Color real' }).check({ timeout: 15_000 })
+
+  // Number formatting breaks, as an unknown legend did: the NDVI legend can no longer draw its ticks.
+  await page.evaluate(() => {
+    const proto = Intl.NumberFormat.prototype as unknown as Record<string, unknown>
+    ;(window as unknown as Record<string, unknown>).formatOriginal = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, 'format')
+    Object.defineProperty(proto, 'format', { configurable: true, get: () => { throw new Error('falla de prueba') } })
+  })
+  await page.getByRole('radio', { name: 'NDVI' }).click()
+  await expect(page.getByRole('alert')).toContainText('Algo falló al mostrar esta página')
+  await expect(page.getByRole('button', { name: 'Recargar la página' })).toBeVisible()
+
+  // Moving to another page tries again.
+  await page.evaluate(() => {
+    const original = (window as unknown as Record<string, PropertyDescriptor>).formatOriginal
+    Object.defineProperty(Intl.NumberFormat.prototype, 'format', original)
+  })
+  await page.getByRole('link', { name: 'Ir al inicio' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+})

@@ -145,3 +145,27 @@ def test_when_the_newest_date_is_clear_its_bands_are_read_once(fake_catalog, mon
     monkeypatch.setattr(optico, "reflectance", lambda items, grid: reads.append(items[0]) or real(items, grid))
     assert optico.clearest_recent(SANTIAGO, date(2025, 10, 16), date(2026, 10, 15), catalog=object()).date == "2026-10-14"
     assert reads == ["2026-10-14"]
+
+
+def test_a_clear_scene_with_broken_bands_gives_way_to_the_next_date(monkeypatch):
+    # Seen on 29-10-2026 (S2C, tile T19HCA): a good SCL, bands of 0–255 that the offset turns into 0, a black image.
+    shares = {"2026-10-31": 0.3, "2026-10-29": 1.0, "2026-10-14": 0.95}
+    monkeypatch.setattr(optico, "scenes_by_date", lambda catalog, area, d0, d1: [(d, [d]) for d in sorted(shares, reverse=True) if d <= d1.isoformat()])
+    monkeypatch.setattr(optico, "clear_share", lambda items, area, grid, mask: shares[items[0]])
+
+    def reflectance(items, grid):
+        value = 0.0 if items[0] == "2026-10-29" else 0.2
+        full = np.full(grid.shape, value, "float32")
+        return {"B02": full, "B03": full, "B04": full, "B08": full * 2, "SCL": np.full(grid.shape, 4)}
+
+    monkeypatch.setattr(optico, "reflectance", reflectance)
+    chosen = optico.clearest_recent(SANTIAGO, date(2026, 10, 1), date(2026, 11, 1), catalog=object())
+    assert chosen.date == "2026-10-14" and chosen.red.max() == pytest.approx(0.2)
+
+
+def test_readable_bands_need_reflectance_where_the_scene_is_clear():
+    clear = np.ones((2, 2), bool)
+    zeros, nan, water_blue = np.zeros((2, 2)), np.full((2, 2), np.nan), np.full((2, 2), 0.02)
+    assert not optico.readable(zeros, zeros, clear) and not optico.readable(nan, nan, clear)
+    assert optico.readable(zeros, water_blue, clear)
+    assert not optico.readable(water_blue, water_blue, np.zeros((2, 2), bool))

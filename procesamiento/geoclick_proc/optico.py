@@ -79,6 +79,15 @@ def scenes_by_date(catalog: pystac_client.Client, area: Area, date_from: date, d
     return sorted(by_day.items(), reverse=True)
 
 
+def readable(nir: np.ndarray, blue: np.ndarray, clear: np.ndarray) -> bool:
+    """Whether a scene's bands hold reflectance where its SCL says clear. Planetary Computer can serve a scene with
+    a good SCL and broken bands (seen: S2C of 29-10-2026, tile T19HCA, bands of 0–255 instead of thousands): after
+    the offset they are all 0 or NaN, and the true colour came out black. Even water reflects some blue."""
+    if not clear.any():
+        return False
+    return float(np.mean((np.nan_to_num(nir[clear]) > 0) | (np.nan_to_num(blue[clear]) > 0))) >= 0.5
+
+
 def clear_share(items: list[pystac.Item], area: Area, grid: GeoBox, mask: np.ndarray) -> float:
     """Share of the polygon with a clear pixel that day; no data (outside the swath) counts as not clear."""
     scl = odc.stac.load(items, patch_url=sign, bands=["SCL"], geobox=grid, resampling="nearest", groupby="solar_day")
@@ -111,34 +120,43 @@ def clearest_recent(
     scl_grid = area.grid(RESOLUCION_SCL)
     scl_mask = area.mask(scl_grid)
     grid = area.grid(RESOLUCION_IMAGEN)
+    mask = area.mask(grid)
     checked = 0
     window_end = date_to
     chosen: tuple[str, list[pystac.Item], float] | None = None
+    broken: set[str] = set()
     with ThreadPoolExecutor(max_workers=LOTE + 1) as pool:
         newest: tuple[str, Future] | None = None
-        while chosen is None and checked < MAX_FECHAS and window_end >= date_from:
-            with fase("busqueda"):
-                page = scenes_by_date(catalog, area, date_from, window_end)[: MAX_FECHAS - checked]
-            if not page:
-                break
-            if newest is None:
-                newest = (page[0][0], pool.submit(copy_context().run, reflectance, page[0][1], grid))
-            for start in range(0, len(page), LOTE):
-                batch = page[start : start + LOTE]
-                with fase("nubes"):
-                    shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
-                # Newest first: the first one over the threshold in this batch wins.
-                chosen = next(((day, items, share) for (day, items), share in zip(batch, shares, strict=True) if share >= DESPEJE_MINIMO), None)
-                if chosen:
+        while True:
+            while chosen is None and checked < MAX_FECHAS and window_end >= date_from:
+                with fase("busqueda"):
+                    page = scenes_by_date(catalog, area, date_from, window_end)[: MAX_FECHAS - checked]
+                if not page:
                     break
-            checked += len(page)
-            # The next request starts the day before the oldest date seen.
-            window_end = date.fromisoformat(page[-1][0]) - timedelta(days=1)
-        if chosen is None:
-            return None
-        day, items, share = chosen
-        with fase("bandas"):
-            bands = newest[1].result() if newest and newest[0] == day else reflectance(items, grid)
+                if newest is None:
+                    newest = (page[0][0], pool.submit(copy_context().run, reflectance, page[0][1], grid))
+                for start in range(0, len(page), LOTE):
+                    batch = page[start : start + LOTE]
+                    with fase("nubes"):
+                        shares = list(pool.map(lambda c: clear_share(c[1], area, scl_grid, scl_mask), batch))
+                    # Newest first: the first one over the threshold in this batch wins.
+                    chosen = next(((day, items, share) for (day, items), share in zip(batch, shares, strict=True)
+                                   if share >= DESPEJE_MINIMO and day not in broken), None)
+                    if chosen:
+                        break
+                checked += len(page)
+                # The next request starts the day before the oldest date seen.
+                window_end = date.fromisoformat(page[-1][0]) - timedelta(days=1)
+            if chosen is None:
+                return None
+            day, items, share = chosen
+            with fase("bandas"):
+                bands = newest[1].result() if newest and newest[0] == day else reflectance(items, grid)
+            if readable(bands["B08"], bands["B02"], np.isin(bands["SCL"], SCL_DESPEJADO) & mask):
+                break
+            # Broken bands at the source: the search goes on from the day before (the newer dates were not clear).
+            broken.add(day)
+            chosen, window_end = None, date.fromisoformat(day) - timedelta(days=1)
     return Escena(
         date=day,
         clear_share=round(share, 3),
