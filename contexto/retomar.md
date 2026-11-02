@@ -19,7 +19,7 @@ autor ya existe en la base real. Detalle en `03-api/objetivo.md` y `02-supabase/
 | **Objetivo 4: `procesamiento/` + worker de consulta rápida** | ✅ 4.0 a 4.7 (`04-procesamiento/objetivo.md`) |
 | **Objetivo 5: análisis histórico en el plan Hobby** | ✅ 5.0 a 5.6: Informe completo de 81 km² 2019–2026 en 31–112 s (K9, CP-14) |
 | **Objetivo 6: reporte PDF, descargas, soporte y panel admin** | ✅ 6.0 a 6.6 (archivos 24 h, cifras para siempre) |
-| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo). 7.2 pospuesto. Sigue 7.3 (seguridad); monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
+| **Objetivo 7: pruebas CP-01 a CP-16, carga, seguridad y monitoreo** | 7.0 ✅ (humo: CP-02, 04, 05, 09, 13, 15 y 16 en el sitio), 7.1 ✅ (CP-08: circuito de Open-Meteo), 7.3 ✅ (seguridad: 116 pruebas de ataque, CSP y cabeceras). 7.2 pospuesto. Sigue 7.4; monitoreo: UptimeRobot del autor + vigilante propio (7.4) |
 
 Pruebas al cierre: 111 de base (`npm run db:test` en la raíz), 144 unitarias y 82 de interfaz en `web/`, 80 de
 la API (`.venv/Scripts/python -m pytest` en `api/`; con `GEOCLICK_PRUEBA_REAL=1` suma la de Supabase real).
@@ -39,7 +39,10 @@ pasar el SQL directo en la línea, no desde un archivo temporal).
   se crean con `email_confirm: true`, así que no les afecta.
 - **Objetivo 7** (`07-pruebas/objetivo.md`): 7.0 hecho (humo en producción con `humo_cuentas.py` + `shots/humo.cjs`
   en la carpeta temporal). Sin Docker en el equipo del autor: carga con Python y seguridad con revisiones propias.
-  Monitoreo: el autor ya tiene cuenta en UptimeRobot (crea los monitores él; pedirle la URL de su página de estado). La base real tiene ahora dos
+  Monitoreo: página de estado del autor https://stats.uptimerobot.com/WXwNhVFoFJ (sus monitores se leen sin clave en
+  `https://stats.uptimerobot.com/api/getMonitorList/WXwNhVFoFJ`); se le pidió dejar portada, `/api/health` y `/worker/health`
+  y borrar las rutas genéricas que UptimeRobot sugirió. Cabeceras y CSP en `vercel.json`: una URL externa nueva en la app
+  necesita entrar en la CSP. La base real tiene ahora dos
   perfiles del autor (su admin y una cuenta de usuario creada el 02-11): no se tocan.
 - Conservación (6.6): archivos 24 h, cifras para siempre; `pg_cron` `geoclick-limpieza-vencidos` cada 15 min →
   `/worker/limpieza`. Para probarla en el sitio: vencer a mano (`update resultado set expira_en = now() - …`) y llamar

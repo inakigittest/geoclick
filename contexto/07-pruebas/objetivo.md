@@ -43,7 +43,7 @@ Fuente: `CONTEXTO_PROTOTIPO_GEOCLICK.md` §10 (KPI, OLA-01, Tabla 53 y herramien
 | 7.0 ✅ | **Humo en producción:** un recorrido de Playwright contra el sitio publicado, con cuentas de prueba que se borran al final, para los CP que faltan comprobar en el sitio (02, 04, 05, 09, 13, 15, 16); la matriz de arriba con la evidencia de cada uno | Matriz CP-01…CP-16 completa, cada caso con su prueba o su verificación |
 | 7.1 ✅ | **CP-08, proveedor caído:** el circuito de la Tabla 33 también para Open-Meteo (hoy solo Planetary Computer); con Open-Meteo bloqueado en `proveedor` (como lo dejaría el circuito, o a mano desde la base), el clima sale de NASA POWER y la pantalla lo dice | Consulta de clima en el sitio con la fuente «NASA POWER» |
 | 7.2 | **CP-12, carga:** 20 consultas rápidas de 25 km² a la vez, en áreas distintas (sin caché), con un script (k6 o Python asíncrono); P95 de `tiempo_resp_ms`, fases del worker y errores; si no cumple, ajustar (concurrencia de Fluid compute, lecturas en paralelo) | P95 ≤ 15 s con 20 a la vez, o el ajuste y su medición |
-| 7.3 | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
+| 7.3 ✅ | **Seguridad:** prueba de RLS «de ataque» con el token de una persona contra cada tabla, vista y función expuesta; búsqueda de secretos en el repositorio y en el JavaScript publicado; asesor de Supabase; cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) en `vercel.json`; OWASP ZAP en modo pasivo contra el sitio | Sin hallazgos altos; los demás anotados con su decisión |
 | 7.4 | **Monitoreo (K2, OLA-01):** UptimeRobot cada 5 min sobre `/api/health`; un vigilante propio con `pg_cron` que, si el health check falla dos veces seguidas o la cuota de Open-Meteo pasa el 80 % (K8), abre una incidencia de origen «monitoreo» (P1/P2) que el admin ve en Incidencias | Una caída simulada abre su incidencia; K2 medido |
 | 7.5 | **Regresión y cobertura:** GitHub Actions en cada push: pruebas de base, API, procesamiento sin red y `web/` (lint, unitarias, build, Playwright con datos de ejemplo); cobertura del backend ≥ 70 % (pytest-cov) | CI en verde en `main`; cobertura medida |
 | 7.6 | **Cierre:** informe de pruebas para la tesis (matriz CP, KPI medidos, carga, seguridad, monitoreo) | Documento revisado por el autor |
@@ -88,6 +88,58 @@ resultados (ninguno compartido con cuentas reales), 48 archivos de Storage, 8 me
 | CP-16 | Tope 200 y 300 asignados en Organización: bolsa 1.100 → 800, persona 300 con «0 de 200»; Informe de 160; luego imágenes de 60: «Supera el tope mensual… te quedan 40 créditos» y Consultar deshabilitado. En la base: movimientos −300 (bolsa) y +300 (persona), consumo −160, `creditos_mes` 160 | 7,1 s |
 
 Sin errores de página. Con esto la matriz queda completa salvo CP-08 (7.1) y CP-12 (7.2, pospuesta).
+
+## Paso 7.3: seguridad (02-11-2026) ✅
+
+Sin Docker (OWASP ZAP queda opcional): auditoría de permisos, ataque con tokens reales, búsqueda de secretos, asesor
+de Supabase y cabeceras HTTP. **Sin hallazgos altos.**
+
+**1. Permisos en la base (lectura del catálogo de Postgres).** RLS activo en las 17 tablas. Supabase da a `anon` y
+`authenticated` permisos de tabla amplios por defecto: lo que protege es RLS. Escrituras: catálogo (`producto`,
+`paquete`, `servicio`, `servicio_tarea`, `tarea`, `tipo_usuario`, `parametro_precio`, `proveedor`) solo con
+`privado.es_admin()`; `perfil`: cada persona, su fila y solo la columna `nombre`; `incidencia`: crear las propias de
+origen «usuario» (columnas `perfil_id, origen, descripcion, consulta_id`) y gestionar solo el admin. Funciones: las del
+worker (`tokens_sas`, `tomar_tareas`, `completar_tarea`, `registrar_proveedor`, `configurar_worker`, `guardar_reporte`,
+`reservar_consulta`, `liquidar_consulta`, caché de clima, vencimientos) no las ejecuta `anon` ni `authenticated`; las
+públicas son cálculos (`cotizar`, `anios_periodo`, `rut_valido`, `rut_disponible`); todas fijan `search_path`.
+
+**2. Ataque con tokens reales** (`ataque.py` en la carpeta temporal; cuentas `geoclick.prueba.ataque*` borradas al
+final): **116 pruebas, todas con el resultado esperado.**
+
+| Grupo | Qué se intentó | Resultado |
+|---|---|---|
+| Lectura (35) | A lee las 17 tablas y ve solo lo suyo y el catálogo, nunca datos de B; sin sesión, solo el catálogo; GraphQL sin sesión, 0 consultas | Sin fugas |
+| Escalada (16) | A cambia su `rol`, `saldo_creditos`, `tipo_usuario_id`, `estado`, `organizacion_id`, `tope_mensual`; el nombre de B; inserta movimientos, órdenes, consultas, resultados, reportes, organizaciones; marca pagada su orden; borra movimientos o la consulta de B | 403 (42501) o 0 filas; solo su `nombre` cambia (control) |
+| Catálogo (8) | Sin rol admin, cambios sin efecto (el mismo valor) en 6 tablas del catálogo, crear un proveedor, cambiar el estado de un proveedor | 0 filas o 403 |
+| Incidencias (6) | Crear de origen «monitoreo», a nombre de B, sobre la consulta de B, con estado y respuesta; resolver o priorizar la propia | 403 o 0 filas; crear la propia sí (control) |
+| Funciones (26) | Confirmar la orden pendiente de B (su saldo no cambia); asignar créditos, fijar tope, gestionar incidencias, tipo «admin», cerrar ajena; las 10 del worker con y sin sesión | Rechazo con mensaje, o 401/403 |
+| Archivos (8) | Listar el bucket, bajar o firmar un resultado de B, URL pública, subir un archivo | Lista vacía y 400 (bucket privado) |
+| API y worker (15) | API sin sesión, token inventado con rol `service_role`, reporte ajeno; los 5 endpoints del worker sin secreto y con uno inventado | 401 / 404 |
+| Alta (1) | Crear la cuenta con `rol: admin` y saldo en los metadatos | Queda `usuario`, 0 créditos, pendiente de pago |
+
+**3. Secretos.** Repositorio y todo su historial: ningún `.env` real versionado (solo `*.env.example`); las apariciones de
+`sb_secret_`, `WORKER_SECRET=` y `SUPABASE_SECRET_KEY=` son documentación o valores falsos de prueba (`sb_secret_x`,
+`s3cret`, `del_primero`). JavaScript publicado (21 archivos, 1,3 MB): sin clave secreta, `service_role` ni secreto del
+worker; solo la clave publicable (pública por diseño) y la URL del proyecto; sin mapas de fuentes publicados.
+
+**4. Asesor de Supabase:** un aviso, ya conocido: protección contra contraseñas filtradas (HaveIBeenPwned) desactivada;
+en Supabase es del plan Pro. Mitigación vigente: 8 caracteres mínimo y verificación del correo.
+
+**5. Cabeceras HTTP** (`vercel.json`, para sitio, API y worker): `Content-Security-Policy` (scripts solo propios;
+imágenes propias, `data:`, `blob:`, Esri y Supabase; conexiones a Supabase por HTTPS y WSS; `frame-ancestors 'none'`,
+`object-src 'none'`, `base-uri` y `form-action` propios; estilos en línea permitidos porque React y Leaflet los usan),
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`Permissions-Policy` (cámara, micrófono, pago y USB apagados; ubicación solo propia, para «Mi ubicación") y
+`Cross-Origin-Opener-Policy: same-origin`; HSTS ya venía de Vercel. La CSP se publicó primero en modo informe y se recorrió
+el sitio (`shots/csp.cjs`: páginas públicas, ingreso, mapa y ubicación, consulta con imágenes y comparación, capas, CSV,
+PDF, comparar, historial, créditos y compra simulada, soporte): 0 avisos (se comprobó que el detector sí los capta);
+luego obligatoria, el mismo recorrido: 0 bloqueos y 0 errores; el sitio ya no se deja incrustar en otra página.
+
+**Hallazgos que quedan, con su decisión:**
+- *Medio, aceptado por diseño del prototipo:* una persona confirma sus propias órdenes simuladas (`confirmar_pago`); con
+  Flow o Khipu la confirmación la hace solo la API tras verificar la firma (decisión del 31-10-2026).
+- *Bajo:* `rut_disponible` dice sin sesión si un RUT ya tiene organización (lo necesita el formulario de alta).
+- *Bajo:* protección de contraseñas filtradas desactivada (plan gratuito de Supabase).
 
 ## Paso 7.1: CP-08, Open-Meteo caído (01-11-2026) ✅
 
