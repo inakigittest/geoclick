@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ':(exclude)contexto' ':(exclude)supabase' ':(exclude).github' ':(exclude)*.md' ':(exclude)LICENSE' ':(exclude)web/e2e' ':(exclude)api/tests' ':(exclude)procesamiento/tests'",
   "regions": [
     "gru1"
   ],
