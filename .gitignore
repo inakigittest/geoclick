@@ -29,3 +29,8 @@ __pycache__/
 # Cobertura
 .coverage
 htmlcov/
+
+# Documentación local del autor (fuera de git desde el 04-11-2026; la respalda él)
+/contexto/
+/CLAUDE.md
+/CONTEXTO_PROTOTIPO_GEOCLICK.md

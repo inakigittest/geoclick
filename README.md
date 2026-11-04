@@ -9,7 +9,6 @@ Proyecto de Título de Iñaki Azúa Contreras, Ingeniería en Informática, INAC
 | `supabase/` | Migraciones SQL (PostgreSQL + PostGIS, RLS, colas) |
 | `api/` | API FastAPI y workers en Vercel |
 | `procesamiento/` | Procesamiento geoespacial extraído del notebook de pruebas |
-| `contexto/` | Estado del desarrollo, decisiones y plan por objetivo |
 
 ## Frontend
 
@@ -27,12 +26,13 @@ sitio publicado). En local, Vite reenvía `/api` a la API publicada; para usar u
 
 ## API (FastAPI)
 
+Python con [uv](https://docs.astral.sh/uv/), como el procesamiento:
+
 ```bash
 cd api
-python -m venv .venv
-.venv/Scripts/python -m pip install fastapi==0.162.0 httpx==0.28.1 "pyjwt[crypto]==2.15.1" cryptography==50.0.2 pytest==9.2.0 uvicorn==0.54.0
-.venv/Scripts/python -m pytest              # pruebas (GEOCLICK_PRUEBA_REAL=1 suma la de Supabase real)
-.venv/Scripts/python -m uvicorn main:app    # http://127.0.0.1:8000/api/health
+python -m uv sync                       # crea .venv con las versiones de uv.lock
+python -m uv run pytest                 # pruebas (GEOCLICK_PRUEBA_REAL=1 suma la de Supabase real)
+python -m uv run uvicorn main:app       # http://127.0.0.1:8000/api/health
 ```
 
 La clave secreta de Supabase va en `api/.env.local` (ver `api/.env.example`, fuera de git) y en Vercel como
