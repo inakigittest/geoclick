@@ -65,3 +65,15 @@ npx supabase db push   # sube las migraciones al proyecto enlazado (requiere `su
 
 Las pruebas no necesitan Docker: `supabase/tests/supabase-stub.sql` imita lo que Supabase ya trae
 (esquema `auth`, `auth.uid()`, roles `anon`, `authenticated` y `service_role`).
+
+## Licencia
+
+Copyright (C) 2026 Iñaki Azúa Contreras.
+
+GeoClick! es software libre: puedes redistribuirlo y modificarlo bajo los términos de la
+[GNU General Public License, versión 3](LICENSE) o (a tu elección) cualquier versión posterior, publicada por la
+Free Software Foundation. Se distribuye con la esperanza de que sea útil, pero **sin ninguna garantía**; ver el
+texto de la licencia para más detalles.
+
+Las fuentes IBM Plex Sans de `procesamiento/geoclick_proc/fuentes/` conservan su propia licencia, la
+[SIL Open Font License 1.1](procesamiento/geoclick_proc/fuentes/OFL.txt).
