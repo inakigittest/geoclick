@@ -230,6 +230,94 @@ export type Database = {
           },
         ]
       }
+      lote_credito: {
+        Row: {
+          asignacion_id: string | null
+          comprado_en: string
+          creado_en: string
+          creditos: number
+          disponibles: number
+          id: string
+          lote_origen: string | null
+          orden_id: string | null
+          organizacion_id: string | null
+          paquete_id: number | null
+          perfil_id: string | null
+          precio_credito: number | null
+        }
+        Insert: {
+          asignacion_id?: string | null
+          comprado_en: string
+          creado_en?: string
+          creditos: number
+          disponibles: number
+          id?: string
+          lote_origen?: string | null
+          orden_id?: string | null
+          organizacion_id?: string | null
+          paquete_id?: number | null
+          perfil_id?: string | null
+          precio_credito?: number | null
+        }
+        Update: {
+          asignacion_id?: string | null
+          comprado_en?: string
+          creado_en?: string
+          creditos?: number
+          disponibles?: number
+          id?: string
+          lote_origen?: string | null
+          orden_id?: string | null
+          organizacion_id?: string | null
+          paquete_id?: number | null
+          perfil_id?: string | null
+          precio_credito?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_credito_asignacion_id_fkey"
+            columns: ["asignacion_id"]
+            isOneToOne: false
+            referencedRelation: "movimiento_credito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_credito_lote_origen_fkey"
+            columns: ["lote_origen"]
+            isOneToOne: false
+            referencedRelation: "lote_credito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_credito_orden_id_fkey"
+            columns: ["orden_id"]
+            isOneToOne: false
+            referencedRelation: "orden_pago"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_credito_organizacion_id_fkey"
+            columns: ["organizacion_id"]
+            isOneToOne: false
+            referencedRelation: "organizacion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_credito_paquete_id_fkey"
+            columns: ["paquete_id"]
+            isOneToOne: false
+            referencedRelation: "paquete"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_credito_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       movimiento_credito: {
         Row: {
           asignado_a: string | null
@@ -301,6 +389,42 @@ export type Database = {
             columns: ["perfil_id"]
             isOneToOne: false
             referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      movimiento_lote: {
+        Row: {
+          creditos: number
+          id: number
+          lote_id: string
+          movimiento_id: string
+        }
+        Insert: {
+          creditos: number
+          id?: never
+          lote_id: string
+          movimiento_id: string
+        }
+        Update: {
+          creditos?: number
+          id?: never
+          lote_id?: string
+          movimiento_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "movimiento_lote_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lote_credito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimiento_lote_movimiento_id_fkey"
+            columns: ["movimiento_id"]
+            isOneToOne: false
+            referencedRelation: "movimiento_credito"
             referencedColumns: ["id"]
           },
         ]

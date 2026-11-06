@@ -26,19 +26,22 @@ function withPgmq(sql: string): string {
 
 /**
  * A fresh database with Supabase's auth schema and roles (supabase-stub.sql)
- * and every migration applied, as `supabase db reset` would leave it.
+ * and every migration applied, as `supabase db reset` would leave it; with `before`, only the earlier ones.
  */
-export async function createDb(): Promise<PGlite> {
+export async function createDb(options: { before?: string } = {}): Promise<PGlite> {
   const db = await PGlite.create({ extensions: { postgis } })
   await db.exec(readFileSync(join(here, 'supabase-stub.sql'), 'utf8'))
-  for (const file of migrationFiles()) {
-    try {
-      await db.exec(withPgmq(readFileSync(join(migrationsDir, file), 'utf8')))
-    } catch (error) {
-      throw new Error(`${file}: ${(error as Error).message}`)
-    }
-  }
+  for (const file of migrationFiles().filter((name) => !options.before || name < options.before)) await applyMigration(db, file)
   return db
+}
+
+/** Applies one migration file, e.g. the one under test on a database made with `createDb({ before })`. */
+export async function applyMigration(db: PGlite, file: string): Promise<void> {
+  try {
+    await db.exec(withPgmq(readFileSync(join(migrationsDir, file), 'utf8')))
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`)
+  }
 }
 
 /** Runs `sql` as an API role, signed in as `userId` when given, and goes back to postgres. */

@@ -142,6 +142,8 @@ describe('accounts', () => {
   it('a ledger row belongs to a person or to a pool, with the sign its type demands', async () => {
     const org = await db.query<{ id: string }>(`insert into organizacion (nombre, rut) values ('Consultora Maullín SpA', '76354912-7') returning id`)
     const orgId = org.rows[0].id
+    // Only the constraints here: without the lots' trigger (lote.test.ts covers the lots).
+    await db.exec('alter table movimiento_credito disable trigger movimiento_a_lotes')
     const move = (owner: string, tipo: string, creditos: number) =>
       db.exec(`insert into movimiento_credito (${owner}, tipo, creditos) values ('${owner === 'perfil_id' ? PERSONA : orgId}', '${tipo}', ${creditos})`)
     expect(await errorOf(() => move('perfil_id', 'compra', 100))).toBeNull()
@@ -153,6 +155,7 @@ describe('accounts', () => {
         db.exec(`insert into movimiento_credito (perfil_id, organizacion_id, tipo, creditos) values ('${PERSONA}', '${orgId}', 'compra', 10)`),
       ),
     ).toMatch(/check constraint/)
+    await db.exec('alter table movimiento_credito enable trigger movimiento_a_lotes')
   })
 
   it('balances never go below zero', async () => {

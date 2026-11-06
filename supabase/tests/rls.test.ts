@@ -23,6 +23,8 @@ beforeAll(async () => {
   // Profiles by hand here; saldo.test.ts covers the sign-up trigger.
   await db.exec(`
     alter table auth.users disable trigger crear_perfil;
+    -- Movements by hand too, without their lots (lote.test.ts covers them).
+    alter table movimiento_credito disable trigger movimiento_a_lotes;
     insert into paquete (codigo, nombre, creditos, precio_clp, activo) values ('viejo', 'Paquete retirado', 50, 9000, false);
 
     insert into organizacion (id, nombre, rut, saldo_creditos) values ('${ORG}', 'Consultora Maullín SpA', '76354912-7', 550);

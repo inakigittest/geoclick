@@ -105,6 +105,8 @@ async function expectLedgersBalanced() {
     select 'organizacion', o.id, o.saldo_creditos, coalesce(sum(m.creditos), 0)::int
     from organizacion o left join movimiento_credito m on m.organizacion_id = o.id group by o.id`)
   expect(rows.filter((row) => row.saldo !== row.movimientos)).toEqual([])
+  // And every balance, lot, movement and paid order adds up in the credit lots (step 8.3).
+  expect((await db.query('select * from privado.descuadres_lotes()')).rows).toEqual([])
 }
 
 // --- the quote ----------------------------------------------------------------
