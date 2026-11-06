@@ -341,6 +341,27 @@ export interface Incident {
   closedAt: string | null
 }
 
+/** `perfil.estado`: pending until package x is paid; the admin suspends and reactivates active accounts (step 8.2). */
+export type AccountStatus = 'pendiente_pago' | 'activa' | 'suspendida'
+
+/** An account as the admin sees it in Cuentas (step 8.2). */
+export interface AccountSummary {
+  id: string
+  name: string
+  email: string
+  accountType: AccountType
+  userType: UserType
+  role: Role
+  status: AccountStatus
+  balance: number
+  organization: string | null
+  createdAt: string
+  queries: number
+  lastQueryAt: string | null
+  /** The reason and date of its last suspension or reactivation. */
+  lastChange: { reason: string; at: string } | null
+}
+
 /** An incident as support sees it: with who reported it (none for monitoring). */
 export interface TriagedIncident extends Incident {
   reporter: { name: string; email: string } | null

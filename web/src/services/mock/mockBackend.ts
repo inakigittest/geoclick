@@ -5,7 +5,7 @@ import { computeKpis } from '../../domain/kpis'
 import { CREDIT_PACKAGES, SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
 import { passwordIssue, validateSignUp } from '../../domain/signup'
-import type { CreditMovement, Incident, Member, OrganizationView, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId, TriagedIncident } from '../../domain/types'
+import type { AccountStatus, AccountSummary, CreditMovement, Incident, Member, OrganizationView, ProductResult, Profile, Query, QueryRequest, Role, ServiceCode, TaskId, TriagedIncident } from '../../domain/types'
 import { calculateAreaKm2, squareAround, toGeoJsonPolygon } from '../../utils/area'
 import {
   AuthError,
@@ -217,10 +217,13 @@ function pastQuery(past: PastQuery, products: (tasks: TaskId[]) => ProductResult
 interface Account {
   profile: StoredProfile
   password: string
-  /** Pending until the gateway confirms package x (P1). */
-  status: 'pendiente_pago' | 'activa'
+  /** Pending until the gateway confirms package x (P1); the admin suspends and reactivates (step 8.2). */
+  status: AccountStatus
   organizationId?: string
   ledger: Ledger
+  /** When it was created, and its last suspension or reactivation. */
+  createdAt?: string
+  lastChange?: { reason: string; at: string }
 }
 
 /** `organizacion`: its pool is a ledger of its own. */
@@ -363,6 +366,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       const account = accounts.get(email.trim().toLowerCase())
       // The same answer for an unknown e-mail and a wrong password (CP-02).
       if (!account || account.password !== password) throw new AuthError('credenciales_invalidas')
+      if (account.status === 'suspendida') throw new AuthError('cuenta_suspendida')
       if (account.status !== 'activa') {
         // As with Supabase, the sign-in page can take it to pay package x (continueSignUp).
         pendingSignIn = account
@@ -660,7 +664,47 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     return { ...incident, reporter: owner ? { name: owner.profile.name, email: owner.profile.email } : null }
   }
 
+  function accountSummary(account: Account): AccountSummary {
+    const movements = account.ledger.list()
+    const consumption = movements.filter((m) => m.type === 'consumo')
+    return {
+      id: account.profile.id,
+      name: account.profile.name,
+      email: account.profile.email,
+      accountType: account.profile.accountType,
+      userType: account.profile.userType,
+      role: account.profile.role,
+      status: account.status,
+      balance: account.ledger.balance(),
+      organization: account.organizationId ? (organizations.get(account.organizationId)?.name ?? null) : null,
+      createdAt: account.createdAt ?? movements[0]?.createdAt ?? new Date().toISOString(),
+      queries: consumption.length,
+      lastQueryAt: consumption.at(-1)?.createdAt ?? null,
+      lastChange: account.lastChange ?? null,
+    }
+  }
+
   const admin: AdminApi = {
+    async accounts() {
+      await wait()
+      requireRole('admin')
+      return [...accounts.values()].map(accountSummary).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    },
+    async setAccountStatus(id, status, reason) {
+      await wait()
+      const me = requireRole('admin')
+      // The same rules as cambiar_estado_cuenta (supabase/migrations/…003200_cuentas_admin.sql).
+      const account = [...accounts.values()].find((a) => a.profile.id === id)
+      if (!account) throw new RequestRejectedError('No encontramos esa cuenta.')
+      if (account.profile.id === me.profile.id) throw new RequestRejectedError('No puedes cambiar el estado de tu propia cuenta.')
+      if (account.profile.role === 'admin') throw new RequestRejectedError('Una cuenta de administrador no se suspende desde aquí.')
+      if (account.status === 'pendiente_pago') throw new RequestRejectedError('La cuenta aún no paga el paquete x: se activa al pagarlo.')
+      if (account.status === status) throw new RequestRejectedError(status === 'suspendida' ? 'La cuenta ya está suspendida.' : 'La cuenta ya está activa.')
+      if (reason.trim().length < 5) throw new RequestRejectedError('Escribe el motivo del cambio (al menos 5 caracteres).')
+      account.status = status
+      account.lastChange = { reason: reason.trim(), at: new Date().toISOString() }
+      return accountSummary(account)
+    },
     async incidents() {
       await wait()
       requireRole('admin')

@@ -1073,3 +1073,63 @@ describe('the watcher (step 7.4)', () => {
     expect(await errorOf(() => as(id, 'select * from privado.vigilancia'))).toMatch(/permission denied/)
   })
 })
+
+describe('the admin suspends and reactivates accounts (step 8.2)', () => {
+  async function admin() {
+    const id = await activePerson()
+    await db.query(`update perfil set rol = 'admin' where id = $1`, [id])
+    return id
+  }
+  const change = (who: string, account: string, estado: string, motivo: string | null = 'Uso indebido de la cuenta') =>
+    as(who, 'select estado from cambiar_estado_cuenta($1, $2, $3)', [account, estado, motivo])
+
+  it('suspends with a reason, records who and why, and reactivates as it was', async () => {
+    const support = await admin()
+    const person = await activePerson()
+    const before = (await profile(person)).saldo_creditos
+    await change(support, person, 'suspendida')
+    expect((await profile(person)).estado).toBe('suspendida')
+    await change(support, person, 'activa', 'Aclarado por correo')
+    const after = await profile(person)
+    expect([after.estado, after.saldo_creditos]).toEqual(['activa', before])
+    const { rows } = await as<{ estado_anterior: string; estado_nuevo: string; motivo: string; hecho_por: string }>(support,
+      'select estado_anterior, estado_nuevo, motivo, hecho_por from cambio_estado_cuenta where perfil_id = $1 order by creado_en', [person])
+    expect(rows).toEqual([
+      { estado_anterior: 'activa', estado_nuevo: 'suspendida', motivo: 'Uso indebido de la cuenta', hecho_por: support },
+      { estado_anterior: 'suspendida', estado_nuevo: 'activa', motivo: 'Aclarado por correo', hecho_por: support },
+    ])
+  })
+
+  it('a suspended account can neither buy nor query', async () => {
+    const support = await admin()
+    const person = await activePerson()
+    await change(support, person, 'suspendida')
+    expect(await rejection(() => order(person, 'x'))).toMatchObject({ code: 'cuenta_suspendida' })
+    expect(await rejection(() => reserve(person, ['CLIMA']))).toMatchObject({ code: 'cuenta_inactiva' })
+  })
+
+  it('refuses without the admin role, on oneself, on another admin, on a pending account and without a reason', async () => {
+    const support = await admin()
+    const person = await activePerson()
+    expect(await rejection(() => change(person, support, 'suspendida'))).toMatchObject({ code: 'sin_permiso' })
+    expect(await rejection(() => change(support, support, 'suspendida'))).toMatchObject({ code: 'propia_cuenta' })
+    const otherAdmin = await admin()
+    expect(await rejection(() => change(support, otherAdmin, 'suspendida'))).toMatchObject({ code: 'cuenta_admin' })
+    const pending = await signUp()
+    expect(await rejection(() => change(support, pending, 'activa'))).toMatchObject({ code: 'cuenta_pendiente' })
+    expect(await rejection(() => change(support, person, 'suspendida', '  '))).toMatchObject({ code: 'falta_motivo' })
+    expect(await rejection(() => change(support, person, 'activa'))).toMatchObject({ code: 'sin_cambio' })
+    expect(await rejection(() => change(support, person, 'pendiente_pago'))).toMatchObject({ code: 'estado_invalido' })
+  })
+
+  it('the list of accounts and their history are for the admin only', async () => {
+    const support = await admin()
+    const person = await activePerson()
+    const { rows } = await as<{ id: string; consultas: string; estado: string }>(support, 'select id, consultas, estado from cuentas_admin()')
+    expect(rows.find((r) => r.id === person)).toMatchObject({ estado: 'activa' })
+    expect(await rejection(() => as(person, 'select * from cuentas_admin()'))).toMatchObject({ code: 'sin_permiso' })
+    expect((await as(person, 'select * from cambio_estado_cuenta')).rows).toEqual([])
+    expect(await errorOf(() => as(support, `insert into cambio_estado_cuenta (perfil_id, estado_anterior, estado_nuevo, motivo) values ($1, 'activa', 'suspendida', 'a mano')`, [person])))
+      .toMatch(/permission denied/)
+  })
+})

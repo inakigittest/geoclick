@@ -14,6 +14,7 @@ const MESSAGES: Record<AuthFailure, string> = {
   credenciales_invalidas: 'Correo o contraseña incorrectos.',
   correo_sin_confirmar: 'Confirma tu correo con el enlace que te enviamos al crear la cuenta.',
   cuenta_pendiente: 'Tu cuenta aún no está activa: falta pagar el paquete x.',
+  cuenta_suspendida: 'Tu cuenta está suspendida y no puede ingresar. Tus créditos e historial se conservan. Si crees que es un error, escríbenos a geoclickoficial@gmail.com.',
   sin_sesion: 'No se pudo abrir la sesión. Intenta de nuevo.',
   sin_permiso: 'Tu cuenta no tiene permiso para esto.',
 }

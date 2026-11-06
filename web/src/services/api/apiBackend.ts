@@ -6,6 +6,7 @@ import { normalizeRut } from '../../domain/rut'
 import { productTableFile } from '../../domain/tables'
 import { passwordIssue, validateSignUp } from '../../domain/signup'
 import type {
+  AccountSummary,
   AccountType,
   CatalogProduct,
   CreditMovement,
@@ -336,6 +337,11 @@ export function createBackendOn(supabase: Client): Backend {
       if (error?.code === 'email_not_confirmed') throw new AuthError('correo_sin_confirmar')
       if (error || !data.user) throw new AuthError('credenciales_invalidas')
       const row = await profileRow(data.user.id)
+      if (row?.estado === 'suspendida') {
+        // Step 8.2: a suspended account does not get in; it keeps its credits and history for when it comes back.
+        await supabase.auth.signOut()
+        throw new AuthError('cuenta_suspendida')
+      }
       // The session stays open so the sign-in page can take the account to pay package x (continueSignUp).
       if (row?.estado !== 'activa') throw new AuthError('cuenta_pendiente')
       return toProfile(row)
@@ -657,7 +663,33 @@ export function createBackendOn(supabase: Client): Backend {
     reporter: row.perfil ? { name: row.perfil.nombre, email: row.perfil.correo } : null,
   })
 
+  type AccountRow = Database['public']['Functions']['cuentas_admin']['Returns'][number]
+  const toAccount = (row: AccountRow): AccountSummary => ({
+    id: row.id,
+    name: row.nombre,
+    email: row.correo,
+    accountType: row.tipo_cuenta,
+    userType: row.tipo_usuario as UserType,
+    role: row.rol,
+    status: row.estado,
+    balance: row.saldo_creditos,
+    organization: row.organizacion,
+    createdAt: row.creado_en,
+    queries: Number(row.consultas),
+    lastQueryAt: row.ultima_consulta,
+    lastChange: row.ultimo_motivo && row.ultimo_cambio_en ? { reason: row.ultimo_motivo, at: row.ultimo_cambio_en } : null,
+  })
+
   const admin: AdminApi = {
+    async accounts() {
+      return (must(await supabase.rpc('cuentas_admin')) as AccountRow[]).map(toAccount)
+    },
+    async setAccountStatus(id, status, reason) {
+      check(await supabase.rpc('cambiar_estado_cuenta', { p_perfil: id, p_estado: status, p_motivo: reason }))
+      const account = (await admin.accounts()).find((a) => a.id === id)
+      if (!account) throw new RequestRejectedError('No encontramos esa cuenta.')
+      return account
+    },
     async incidents() {
       await requireAdmin()
       // RLS shows the admin every incident and every profile.

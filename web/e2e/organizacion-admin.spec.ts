@@ -143,3 +143,33 @@ test('support classifies, answers and resolves an incident (step 6.4)', async ({
   await page.getByRole('radio', { name: /^Resueltas y cerradas/ }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'No me llegan los créditos' })).toContainText('Resuelta')
 })
+
+test('the admin suspends an account with its reason, which can no longer sign in, and reactivates it (step 8.2)', async ({ page }) => {
+  await startSignedIn(page, 'admin')
+  await page.goto('/admin/catalogo')
+  await SIDEBAR(page).getByRole('link', { name: 'Cuentas', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Cuentas', level: 1 })).toBeVisible()
+  await page.getByPlaceholder('Buscar por nombre, correo u organización').fill('usuario@example')
+  const row = page.getByRole('listitem').filter({ hasText: 'usuario@example.cl' })
+  await row.getByRole('button', { name: 'Suspender' }).click()
+  await row.getByRole('button', { name: 'Confirmar suspensión' }).click()
+  await expect(row.getByText('Escribe el motivo del cambio')).toBeVisible()
+  await row.getByLabel('Motivo de la suspensión').fill('Uso indebido de la cuenta')
+  await row.getByRole('button', { name: 'Confirmar suspensión' }).click()
+  await expect(page.getByRole('status')).toHaveText('Suspendiste la cuenta de Usuario.')
+  await expect(row).toContainText('Suspendida')
+  await expect(row).toContainText('Uso indebido de la cuenta')
+
+  // The admin's own row has no action.
+  await page.getByPlaceholder('Buscar por nombre, correo u organización').fill('admin@example')
+  await expect(page.getByRole('listitem').filter({ hasText: 'admin@example.cl' })).toContainText('Tu cuenta')
+
+  // The suspended account is turned away at sign-in, with how to ask for help.
+  await SIDEBAR(page).getByRole('button', { name: 'Cerrar sesión' }).click()
+  await page.getByRole('link', { name: 'Ingresar' }).first().click()
+  await page.getByLabel('Correo').fill('usuario@example.cl')
+  await page.getByLabel('Contraseña').fill('geoclick2026')
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Tu cuenta está suspendida y no puede ingresar.')
+  await expect(page).toHaveURL(/\/ingresar/)
+})

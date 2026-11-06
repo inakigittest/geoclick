@@ -28,6 +28,7 @@ const SupportPage = lazy(() => import('./pages/SupportPage').then((module) => ({
 const CatalogPage = lazy(() => import('./pages/CatalogPage').then((module) => ({ default: module.CatalogPage })))
 const StatsPage = lazy(() => import('./pages/StatsPage').then((module) => ({ default: module.StatsPage })))
 const IncidentsPage = lazy(() => import('./pages/IncidentsPage').then((module) => ({ default: module.IncidentsPage })))
+const AccountsPage = lazy(() => import('./pages/AccountsPage').then((module) => ({ default: module.AccountsPage })))
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage').then((module) => ({ default: module.ExplorerPage })))
 const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })))
 const ComparePage = lazy(() => import('./pages/ComparePage').then((module) => ({ default: module.ComparePage })))
@@ -110,6 +111,7 @@ function App() {
                 <Route path="admin/catalogo" element={<RequireRole roles={['admin']}><CatalogPage /></RequireRole>} />
                 <Route path="admin/estadisticas" element={<RequireRole roles={['admin']}><StatsPage /></RequireRole>} />
                 <Route path="admin/incidencias" element={<RequireRole roles={['admin']}><IncidentsPage /></RequireRole>} />
+                <Route path="admin/cuentas" element={<RequireRole roles={['admin']}><AccountsPage /></RequireRole>} />
               </Route>
             </Routes>
           </GuardedRoutes>

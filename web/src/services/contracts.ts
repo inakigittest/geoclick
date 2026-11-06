@@ -3,6 +3,7 @@ import type { AreaIssue } from '../domain/areaValidation'
 import type { BalanceCheck, RequestIssue } from '../domain/effort'
 import type { SignUpInput, SignUpIssue } from '../domain/signup'
 import type {
+  AccountSummary,
   CatalogProduct,
   CreditMovement,
   CreditPackage,
@@ -30,7 +31,7 @@ import type {
  */
 
 /** `sin_permiso`: signed in, but the role may not do this (CP-11); the real barrier is RLS. */
-export type AuthFailure = 'credenciales_invalidas' | 'correo_sin_confirmar' | 'cuenta_pendiente' | 'sin_sesion' | 'sin_permiso'
+export type AuthFailure = 'credenciales_invalidas' | 'correo_sin_confirmar' | 'cuenta_pendiente' | 'cuenta_suspendida' | 'sin_sesion' | 'sin_permiso'
 
 export class AuthError extends Error {
   readonly reason: AuthFailure
@@ -192,6 +193,10 @@ export interface AdminApi {
   incidents(): Promise<TriagedIncident[]>
   /** Classify (P1–P4), answer, and optionally mark resolved; the person then confirms the closure. */
   handleIncident(id: string, input: { priority: IncidentPriority; response: string; resolve: boolean }): Promise<TriagedIncident>
+  /** Every account, newest first, with its activity (step 8.2). */
+  accounts(): Promise<AccountSummary[]>
+  /** Suspends or reactivates an active or suspended account, with the reason; RequestRejectedError says why not. */
+  setAccountStatus(id: string, status: 'activa' | 'suspendida', reason: string): Promise<AccountSummary>
 }
 
 /** A sample account to try the app with; only while the data is mock. */

@@ -10,10 +10,55 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
+      cambio_estado_cuenta: {
+        Row: {
+          creado_en: string
+          estado_anterior: Database["public"]["Enums"]["estado_cuenta"]
+          estado_nuevo: Database["public"]["Enums"]["estado_cuenta"]
+          hecho_por: string | null
+          id: string
+          motivo: string
+          perfil_id: string
+        }
+        Insert: {
+          creado_en?: string
+          estado_anterior: Database["public"]["Enums"]["estado_cuenta"]
+          estado_nuevo: Database["public"]["Enums"]["estado_cuenta"]
+          hecho_por?: string | null
+          id?: string
+          motivo: string
+          perfil_id: string
+        }
+        Update: {
+          creado_en?: string
+          estado_anterior?: Database["public"]["Enums"]["estado_cuenta"]
+          estado_nuevo?: Database["public"]["Enums"]["estado_cuenta"]
+          hecho_por?: string | null
+          id?: string
+          motivo?: string
+          perfil_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cambio_estado_cuenta_hecho_por_fkey"
+            columns: ["hecho_por"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cambio_estado_cuenta_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfil"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consulta: {
         Row: {
           area: unknown
@@ -623,6 +668,7 @@ export type Database = {
       }
       resultado: {
         Row: {
+          archivos_borrados_en: string | null
           clave_cache: string
           creado_en: string
           expira_en: string
@@ -634,6 +680,7 @@ export type Database = {
           ruta_storage: string
         }
         Insert: {
+          archivos_borrados_en?: string | null
           clave_cache: string
           creado_en?: string
           expira_en?: string
@@ -645,6 +692,7 @@ export type Database = {
           ruta_storage: string
         }
         Update: {
+          archivos_borrados_en?: string | null
           clave_cache?: string
           creado_en?: string
           expira_en?: string
@@ -792,6 +840,34 @@ export type Database = {
         Args: { p_creditos: number; p_integrante: string }
         Returns: undefined
       }
+      cambiar_estado_cuenta: {
+        Args: {
+          p_estado: Database["public"]["Enums"]["estado_cuenta"]
+          p_motivo: string
+          p_perfil: string
+        }
+        Returns: {
+          correo: string
+          creado_en: string
+          creditos_mes: number
+          estado: Database["public"]["Enums"]["estado_cuenta"]
+          id: string
+          mes_creditos: string
+          nombre: string
+          organizacion_id: string | null
+          rol: Database["public"]["Enums"]["rol"]
+          saldo_creditos: number
+          tipo_cuenta: Database["public"]["Enums"]["tipo_cuenta"]
+          tipo_usuario_id: number
+          tope_mensual: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "perfil"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       cambiar_tipo_usuario: { Args: { p_tipo: string }; Returns: undefined }
       clima_celda: {
         Args: { p_latitud: number; p_longitud: number }
@@ -900,6 +976,25 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      cuentas_admin: {
+        Args: never
+        Returns: {
+          consultas: number
+          correo: string
+          creado_en: string
+          estado: Database["public"]["Enums"]["estado_cuenta"]
+          id: string
+          nombre: string
+          organizacion: string
+          rol: Database["public"]["Enums"]["rol"]
+          saldo_creditos: number
+          tipo_cuenta: Database["public"]["Enums"]["tipo_cuenta"]
+          tipo_usuario: string
+          ultima_consulta: string
+          ultimo_cambio_en: string
+          ultimo_motivo: string
+        }[]
       }
       fijar_tope_mensual: {
         Args: { p_integrante: string; p_tope: number }
@@ -1035,6 +1130,19 @@ export type Database = {
           expira_en: string
           token: string
           url: string
+        }[]
+      }
+      tomar_reportes_vencidos: {
+        Args: { p_cantidad?: number }
+        Returns: {
+          ruta_storage: string
+        }[]
+      }
+      tomar_resultados_vencidos: {
+        Args: { p_cantidad?: number }
+        Returns: {
+          clave_cache: string
+          id: string
         }[]
       }
       tomar_tareas: {

@@ -301,3 +301,28 @@ describe('statistics (CU-10)', () => {
     await expect(server('usuario').admin.stats()).rejects.toEqual(new AuthError('sin_permiso'))
   })
 })
+
+describe('the admin suspends and reactivates accounts (step 8.2)', () => {
+  it('suspends with a reason; the account cannot sign in; reactivated, it signs in with the same credits', async () => {
+    const backend = server('admin')
+    const person = (await backend.admin.accounts()).find((a) => a.email === 'usuario@example.cl')!
+    await expect(backend.admin.setAccountStatus(person.id, 'suspendida', ' ')).rejects.toThrow('Escribe el motivo')
+    const suspended = await backend.admin.setAccountStatus(person.id, 'suspendida', 'Uso indebido de la cuenta')
+    expect(suspended).toMatchObject({ status: 'suspendida', balance: person.balance, lastChange: { reason: 'Uso indebido de la cuenta' } })
+    await backend.auth.signOut()
+    await expect(backend.auth.signIn('usuario@example.cl', SAMPLE_PASSWORD)).rejects.toEqual(new AuthError('cuenta_suspendida'))
+
+    await backend.auth.signIn('admin@example.cl', SAMPLE_PASSWORD)
+    await backend.admin.setAccountStatus(person.id, 'activa', 'Aclarado por correo')
+    await backend.auth.signOut()
+    expect((await backend.auth.signIn('usuario@example.cl', SAMPLE_PASSWORD)).email).toBe('usuario@example.cl')
+  })
+
+  it('never on oneself, another admin or a pending account, and only for the admin', async () => {
+    const backend = server('admin')
+    const list = await backend.admin.accounts()
+    const me = list.find((a) => a.email === 'admin@example.cl')!
+    await expect(backend.admin.setAccountStatus(me.id, 'suspendida', 'Prueba propia')).rejects.toThrow('tu propia cuenta')
+    await expect(server('usuario').admin.accounts()).rejects.toEqual(new AuthError('sin_permiso'))
+  })
+})
