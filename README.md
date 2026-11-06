@@ -66,6 +66,20 @@ npx supabase db push   # sube las migraciones al proyecto enlazado (requiere `su
 Las pruebas no necesitan Docker: `supabase/tests/supabase-stub.sql` imita lo que Supabase ya trae
 (esquema `auth`, `auth.uid()`, roles `anon`, `authenticated` y `service_role`).
 
+## Desarrollo local contra la base de desarrollo
+
+Hay un segundo proyecto de Supabase, **Geoclick-dev**, con las mismas migraciones y sin datos reales, para probar
+sin tocar el sitio publicado. `npm run desarrollo` (en la raíz) arranca la API (puerto 8000), el worker (8001) y la
+web (http://localhost:5173) apuntando a ese proyecto, y despierta al worker cada pocos segundos, como lo hace pg_net
+en producción. Necesita dos archivos fuera de git:
+
+- `api/.env.desarrollo`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `WORKER_SECRET` del proyecto de desarrollo.
+- `web/.env.desarrollo.local`: `VITE_DATOS=api`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` del mismo proyecto.
+
+El lanzador se niega a arrancar si alguno apunta al proyecto de producción. Las migraciones nuevas se prueban
+primero en desarrollo (`supabase link --project-ref <desarrollo>` en una copia de `supabase/`, para no cambiar el
+enlace de esta carpeta) y después se suben a producción. Ctrl+C cierra las tres partes.
+
 ## Licencia
 
 Copyright (C) 2026 Iñaki Azúa Contreras.

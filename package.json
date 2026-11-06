@@ -5,7 +5,8 @@
   "description": "Base de datos de GeoClick! (Supabase). La interfaz está en web/.",
   "scripts": {
     "supabase": "supabase",
-    "db:test": "vitest run --root supabase/tests"
+    "db:test": "vitest run --root supabase/tests",
+    "desarrollo": "node scripts/desarrollo.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
