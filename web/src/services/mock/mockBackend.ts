@@ -2,6 +2,7 @@ import { unavailableServices } from '../../domain/catalog'
 import { spentInMonth } from '../../domain/credits'
 import { checkBalance, quoteRequest, validateRequest } from '../../domain/effort'
 import { computeKpis } from '../../domain/kpis'
+import { valueQueries } from '../../domain/lots'
 import { CREDIT_PACKAGES, SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
 import { passwordIssue, validateSignUp } from '../../domain/signup'
@@ -184,6 +185,32 @@ const ORGANIZATION_MEMBERS: SampleAccountSeed[] = [
   },
 ]
 
+/** Someone on an academic plan, so the earnings show both prices (step 8.4). Not offered on the sign-in screen. */
+const ACADEMIC_ACCOUNTS: SampleAccountSeed[] = [
+  {
+    description: 'Estudiante con el Plan Estudiante',
+    profile: {
+      id: 'perfil-estudiante',
+      name: 'Estudiante',
+      email: 'estudiante@example.cl',
+      accountType: 'persona',
+      userType: 'normal',
+      role: 'usuario',
+    },
+    credits: [{ id: 'mov-e1', type: 'compra', credits: 100, packageId: 'plan-estudiante', paymentReference: 'ord-sim-0004', createdAt: '2026-10-05T11:20:00-03:00' }],
+    history: [
+      {
+        id: 'q-0015',
+        center: { lat: -36.83, lng: -73.03 },
+        halfSideKm: 1.0,
+        services: ['TERRENO', 'CLIMA'],
+        period: { dateFrom: '2025-10-01', dateTo: '2026-09-30' },
+        createdAt: '2026-10-21T15:05:00-03:00',
+      },
+    ],
+  },
+]
+
 /** The pool: a 10x package bought for the organisation, then assigned to two people. */
 const MAULLIN_POOL: CreditMovement[] = [
   { id: 'mov-o1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0003', createdAt: '2026-09-30T16:00:00-03:00' },
@@ -289,7 +316,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
   const queryOwners = new Map<string, string>()
   const processing = createMockProcessing({ timing })
   const organizations = new Map<string, Organization>([[MAULLIN.id, { ...MAULLIN, ledger: createLedger(MAULLIN_POOL) }]])
-  for (const seed of [...Object.values(SAMPLE_ACCOUNTS), ...ORGANIZATION_MEMBERS]) {
+  for (const seed of [...Object.values(SAMPLE_ACCOUNTS), ...ORGANIZATION_MEMBERS, ...ACADEMIC_ACCOUNTS]) {
     const past = seed.history.map((item) => pastQuery(item, processing.initialProducts))
     const movements = [...seed.credits, ...past.map((item) => item.movement)].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     const ledger = createLedger(movements)
@@ -714,6 +741,32 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
       await wait()
       requireRole('admin')
       return triaged(support.handle(id, input))
+    },
+    async earnings() {
+      await wait()
+      requireRole('admin')
+      // Every purchase is a paid order at its package's price; the lots value what each query kept (step 8.3).
+      const ledgers = [
+        ...[...accounts.values()].map((account) => ({ owner: account.profile.id, movements: account.ledger.list() })),
+        ...[...organizations.values()].map((org) => ({ owner: `org:${org.id}`, movements: org.ledger.list() })),
+      ]
+      const entries = ledgers.flatMap(({ owner, movements }) => movements.map((movement) => ({ owner, movement })))
+      const values = valueQueries(entries)
+      return {
+        orders: entries
+          .filter(({ movement }) => movement.type === 'compra' && movement.packageId)
+          .map(({ movement }) => ({
+            id: movement.paymentReference ?? movement.id,
+            paidAt: movement.createdAt,
+            packageId: movement.packageId!,
+            credits: movement.credits,
+            amountClp: CREDIT_PACKAGES.find((pkg) => pkg.id === movement.packageId)?.priceClp ?? 0,
+          })),
+        queries: processing
+          .list()
+          .filter((query) => query.chargedCredits !== null)
+          .map((query) => ({ query, charges: values.get(query.id) ?? [] })),
+      }
     },
     async stats() {
       await wait()

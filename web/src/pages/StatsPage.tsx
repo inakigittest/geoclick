@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { EarningsPanel } from '../components/stats/EarningsPanel'
 import { LoadingState } from '../components/ui/LoadingState'
 import type { KpiResult, PlatformStats } from '../domain/types'
 import { useSession } from '../hooks/useSession'
@@ -14,7 +16,7 @@ function Verdict({ kpi: { met, external } }: { kpi: KpiResult }) {
 }
 
 /** CU-10, admin only: the KPIs of the ES2 report (Tablas 43–44) from the platform's own records. */
-export function StatsPage() {
+function IndicatorsPanel() {
   const { backend } = useSession()
   const [stats, setStats] = useState<PlatformStats | null>(null)
 
@@ -32,16 +34,12 @@ export function StatsPage() {
   const failing = measured.filter((k) => !k.met)
 
   return (
-    <div className="flex flex-col gap-8 p-6 lg:p-8">
-      <title>Estadísticas · GeoClick!</title>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[22px] font-semibold text-ink">Estadísticas</h1>
-        <p className="text-sm text-muted">
-          {failing.length === 0
-            ? `Los ${measured.length} indicadores que mide la plataforma cumplen su meta.`
-            : `${failing.length} de ${measured.length} indicadores no cumplen: ${failing.map((k) => k.id).join(', ')}.`}
-        </p>
-      </div>
+    <div className="flex flex-col gap-8">
+      <p className="text-sm text-muted">
+        {failing.length === 0
+          ? `Los ${measured.length} indicadores que mide la plataforma cumplen su meta.`
+          : `${failing.length} de ${measured.length} indicadores no cumplen: ${failing.map((k) => k.id).join(', ')}.`}
+      </p>
 
       <dl className="grid gap-6 rounded-lg border border-line p-5 sm:grid-cols-3">
         <div className="flex flex-col gap-1">
@@ -91,6 +89,65 @@ export function StatsPage() {
           </tbody>
         </table>
       </section>
+    </div>
+  )
+}
+
+const VIEWS = [
+  { value: 'indicadores', label: 'Indicadores' },
+  { value: 'ganancias', label: 'Ganancias' },
+] as const
+type View = (typeof VIEWS)[number]['value']
+
+/** CU-10: the KPIs and, since step 8.4, the earnings; the view is in the address (`?vista=ganancias`). */
+export function StatsPage() {
+  const [params, setParams] = useSearchParams()
+  const view: View = params.get('vista') === 'ganancias' ? 'ganancias' : 'indicadores'
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+
+  function select(next: View) {
+    setParams(next === 'indicadores' ? {} : { vista: next }, { replace: true })
+  }
+
+  function onKeyDown(event: KeyboardEvent, index: number) {
+    const next = event.key === 'ArrowRight' ? (index + 1) % VIEWS.length : event.key === 'ArrowLeft' ? (index + VIEWS.length - 1) % VIEWS.length : null
+    if (next === null) return
+    event.preventDefault()
+    select(VIEWS[next].value)
+    tabs.current[next]?.focus()
+  }
+
+  return (
+    <div className="flex flex-col gap-6 p-6 lg:p-8">
+      <title>{view === 'ganancias' ? 'Ganancias · Estadísticas · GeoClick!' : 'Estadísticas · GeoClick!'}</title>
+      <h1 className="text-[22px] font-semibold text-ink">Estadísticas</h1>
+      <div role="tablist" aria-label="Qué ver" className="flex gap-6 border-b border-line">
+        {VIEWS.map((tab, index) => {
+          const selected = tab.value === view
+          return (
+            <button
+              key={tab.value}
+              ref={(element) => {
+                tabs.current[index] = element
+              }}
+              type="button"
+              role="tab"
+              id={`pestana-${tab.value}`}
+              aria-selected={selected}
+              aria-controls={`panel-${tab.value}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => select(tab.value)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className={`-mb-px border-b-2 pb-2 text-sm ${selected ? 'border-ink font-medium text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+      <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`pestana-${view}`}>
+        {view === 'ganancias' ? <EarningsPanel /> : <IndicatorsPanel />}
+      </div>
     </div>
   )
 }

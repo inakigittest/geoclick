@@ -125,6 +125,33 @@ test('statistics show the KPIs against their targets (CU-10)', async ({ page }) 
   await expect(page.getByRole('row').filter({ hasText: 'K2' })).toContainText('Sin medir aquí')
 })
 
+test('the earnings split normal and academic income, packages and services at their exact price (step 8.4)', async ({ page }) => {
+  await startSignedIn(page, 'admin')
+  await page.goto('/admin/estadisticas')
+  // Tabs with the keyboard: right arrow goes to Ganancias, and the address keeps it.
+  await page.getByRole('tab', { name: 'Indicadores' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Ganancias' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/vista=ganancias/)
+  await expect(page.getByText('Pagos simulados')).toBeVisible()
+
+  await page.getByRole('radio', { name: 'Desde el inicio' }).click()
+  const income = page.getByRole('term').filter({ hasText: 'Ingresos' }).locator('xpath=..')
+  await expect(income).toContainText('$275.990')
+  await expect(income).toContainText('Académico $2.990')
+  await expect(page.getByRole('row').filter({ hasText: 'Plan Estudiante' })).toContainText('Académico')
+  // Every service adds up to the value of what was charged.
+  await expect(page.getByRole('term').filter({ hasText: 'Valor de lo cobrado' }).locator('xpath=..')).toContainText('$35.867')
+  await expect(page.getByRole('row').filter({ hasText: 'Terreno' })).toContainText('$598')
+
+  // The chart: one tab stop, arrows between months, each month read out in full.
+  await page.getByRole('img', { name: /^noviembre 2026/ }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('img', { name: /^octubre 2026: \$2\.990; normal \$0, académico \$2\.990/ })).toBeFocused()
+  await page.getByText('Ver los ingresos por mes en una tabla').click()
+  await expect(page.getByRole('row', { name: /septiembre 2026/ })).toContainText('$273.000')
+})
+
 test('support classifies, answers and resolves an incident (step 6.4)', async ({ page }) => {
   await startSignedIn(page, 'admin')
   await page.goto('/admin/catalogo')

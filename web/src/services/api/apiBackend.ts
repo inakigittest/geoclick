@@ -1,5 +1,6 @@
 import { createClient, type PostgrestError, type SupabaseClient } from '@supabase/supabase-js'
 import type { Polygon } from 'geojson'
+import { packageSegment } from '../../domain/earnings'
 import { computeKpis } from '../../domain/kpis'
 import { SIGNUP_PACKAGE_ID } from '../../domain/pricing'
 import { normalizeRut } from '../../domain/rut'
@@ -10,6 +11,7 @@ import type {
   AccountType,
   CatalogProduct,
   CreditMovement,
+  EarningsData,
   Incident,
   Member,
   PaymentOrder,
@@ -452,7 +454,7 @@ export function createBackendOn(supabase: Client): Backend {
   const payments: PaymentsApi = {
     async listPackages() {
       const rows = must(await supabase.from('paquete').select('codigo, nombre, creditos, mensual, precio_clp').eq('activo', true).order('id'))
-      return rows.map((row) => ({ id: row.codigo, name: row.nombre, credits: row.creditos, monthly: row.mensual, priceClp: row.precio_clp }))
+      return rows.map((row) => ({ id: row.codigo, name: row.nombre, credits: row.creditos, monthly: row.mensual, priceClp: row.precio_clp, segment: packageSegment(row.codigo) }))
     },
     createOrder: newOrder,
     getOrder: readOrder,
@@ -681,6 +683,29 @@ export function createBackendOn(supabase: Client): Backend {
   })
 
   const admin: AdminApi = {
+    async earnings(): Promise<EarningsData> {
+      await requireAdmin()
+      // Orders and queries through RLS (the admin reads them all); each query's value from the lots of step 8.3.
+      const [orders, rows, values] = await Promise.all([
+        supabase.from('orden_pago').select('id, creditos, monto_clp, pagada_en, paquete(codigo)').eq('estado', 'pagada'),
+        supabase.from('consulta').select(QUERY_COLUMNS).not('creditos_cobrados', 'is', null),
+        supabase.rpc('valor_consultas_admin'),
+      ])
+      const charges = new Map<string, EarningsData['queries'][number]['charges']>()
+      for (const row of must(values)) {
+        charges.set(row.consulta_id, [...(charges.get(row.consulta_id) ?? []), { packageId: row.paquete, credits: row.creditos, pesos: Number(row.pesos) }])
+      }
+      return {
+        orders: must(orders).map((row) => ({
+          id: row.id,
+          paidAt: row.pagada_en!,
+          packageId: row.paquete?.codigo ?? '',
+          credits: row.creditos,
+          amountClp: row.monto_clp,
+        })),
+        queries: (must(rows) as unknown as QueryRow[]).map(toQuery).map((query) => ({ query, charges: charges.get(query.id) ?? [] })),
+      }
+    },
     async accounts() {
       return (must(await supabase.rpc('cuentas_admin')) as AccountRow[]).map(toAccount)
     },

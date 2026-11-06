@@ -7,6 +7,7 @@ import type {
   CatalogProduct,
   CreditMovement,
   CreditPackage,
+  EarningsData,
   Incident,
   IncidentPriority,
   OrganizationView,
@@ -193,6 +194,8 @@ export interface AdminApi {
   incidents(): Promise<TriagedIncident[]>
   /** Classify (P1–P4), answer, and optionally mark resolved; the person then confirms the closure. */
   handleIncident(id: string, input: { priority: IncidentPriority; response: string; resolve: boolean }): Promise<TriagedIncident>
+  /** Paid orders and settled queries with what each kept from every package's lots, for the earnings (step 8.4). */
+  earnings(): Promise<EarningsData>
   /** Every account, newest first, with its activity (step 8.2). */
   accounts(): Promise<AccountSummary[]>
   /** Suspends or reactivates an active or suspended account, with the reason; RequestRejectedError says why not. */

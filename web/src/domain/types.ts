@@ -242,12 +242,16 @@ export interface CreditMovement {
   createdAt: string
 }
 
+/** Who a package is for: the general price, or the academic plans (step 8.4). */
+export type PriceSegment = 'normal' | 'academico'
+
 export interface CreditPackage {
   id: string
   name: string
   credits: number
   monthly: boolean
   priceClp: number
+  segment: PriceSegment
 }
 
 export type PaymentGateway = 'flow' | 'khipu'
@@ -382,6 +386,27 @@ export interface KpiResult {
   detail: string
   /** Measured outside the platform (UptimeRobot, the beta): K2, K5, K6. */
   external?: true
+}
+
+/** A paid order, for the earnings (step 8.4). Payments are simulated until a real gateway is connected. */
+export interface PaidOrder {
+  id: string
+  paidAt: string
+  packageId: string
+  credits: number
+  amountClp: number
+}
+
+/** A settled query and what it kept from each package's lots (step 8.3), in credits and pesos. */
+export interface ChargedQuery {
+  query: Query
+  charges: { packageId: string | null; credits: number; pesos: number }[]
+}
+
+/** CU-10, step 8.4: what the earnings are computed from. */
+export interface EarningsData {
+  orders: PaidOrder[]
+  queries: ChargedQuery[]
 }
 
 export interface PlatformStats {

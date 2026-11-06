@@ -141,12 +141,12 @@ export const BUNDLE_PRICE_DENOMINATOR = 110
 
 /** Paquetes y planes from the ES2 report. */
 export const CREDIT_PACKAGES: CreditPackage[] = [
-  { id: 'x', name: 'Paquete x', credits: 100, monthly: false, priceClp: 13_000 },
-  { id: '10x', name: 'Paquete 10x', credits: 1_000, monthly: false, priceClp: 130_000 },
-  { id: '100x', name: 'Paquete 100x', credits: 10_000, monthly: false, priceClp: 1_300_000 },
-  { id: 'plan-departamento', name: 'Plan Departamento', credits: 5_000, monthly: true, priceClp: 150_000 },
-  { id: 'plan-laboratorio', name: 'Plan Laboratorio', credits: 1_000, monthly: true, priceClp: 30_000 },
-  { id: 'plan-estudiante', name: 'Plan Estudiante', credits: 100, monthly: true, priceClp: 2_990 },
+  { id: 'x', name: 'Paquete x', credits: 100, monthly: false, priceClp: 13_000, segment: 'normal' },
+  { id: '10x', name: 'Paquete 10x', credits: 1_000, monthly: false, priceClp: 130_000, segment: 'normal' },
+  { id: '100x', name: 'Paquete 100x', credits: 10_000, monthly: false, priceClp: 1_300_000, segment: 'normal' },
+  { id: 'plan-departamento', name: 'Plan Departamento', credits: 5_000, monthly: true, priceClp: 150_000, segment: 'academico' },
+  { id: 'plan-laboratorio', name: 'Plan Laboratorio', credits: 1_000, monthly: true, priceClp: 30_000, segment: 'academico' },
+  { id: 'plan-estudiante', name: 'Plan Estudiante', credits: 100, monthly: true, priceClp: 2_990, segment: 'academico' },
 ]
 
 /** Package bought when an account is created (P1). */

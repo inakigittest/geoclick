@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { quoteRequest } from '../../web/src/domain/effort'
+import { valueQueries } from '../../web/src/domain/lots'
 import { settle } from '../../web/src/domain/settlement'
 import type { Quote, ServiceCode, TaskId } from '../../web/src/domain/types'
 import { applyMigration, asRole, createDb, errorOf } from './db'
@@ -177,6 +178,36 @@ describe('credit lots, first in first out (step 8.3)', () => {
     await db.query(`update perfil set rol = 'admin' where id = $1`, [admin])
     expect((await api.as(admin, 'select * from lote_credito')).rows.length).toBeGreaterThan(5)
     expect(await errorOf(() => api.as(admin, `delete from movimiento_lote`))).toMatch(/permission denied/)
+  })
+  it('the earnings read the value of each query by package, the same as the TypeScript lots (step 8.4)', async () => {
+    const admin = (await db.query<{ id: string }>(`select id from perfil where rol = 'admin' limit 1`)).rows[0].id
+    expect(await errorOf(() => api.as(buyer, 'select * from valor_consultas_admin()'))).toMatch(/sin_permiso/)
+    const sql = await api.as<{ consulta_id: string; paquete: string | null; creditos: number; pesos: string }>(admin, 'select * from valor_consultas_admin()')
+    expect(sql.rows.length).toBeGreaterThan(5)
+
+    const { rows } = await db.query<{ id: string; perfil_id: string | null; organizacion_id: string | null; tipo: string; creditos: number; paquete: string | null; consulta_id: string | null; asignado_a: string | null; creado_en: Date }>(
+      `select m.id, m.perfil_id, m.organizacion_id, m.tipo, m.creditos, p.codigo as paquete, m.consulta_id, m.asignado_a, m.creado_en
+       from movimiento_credito m left join paquete p on p.id = m.paquete_id order by m.creado_en, (m.organizacion_id is null), m.id`,
+    )
+    const typescript = valueQueries(
+      rows.map((row) => ({
+        owner: row.perfil_id ?? `org:${row.organizacion_id}`,
+        movement: {
+          id: row.id,
+          type: row.tipo as 'compra',
+          credits: row.creditos,
+          packageId: row.paquete ?? undefined,
+          queryId: row.consulta_id ?? undefined,
+          profileId: row.asignado_a ?? undefined,
+          createdAt: new Date(row.creado_en).toISOString(),
+        },
+      })),
+    )
+    const fromSql = sql.rows.map((row) => `${row.consulta_id} ${row.paquete} ${row.creditos} ${Number(row.pesos).toFixed(2)}`).sort()
+    const fromTypeScript = [...typescript]
+      .flatMap(([query, charges]) => charges.filter((c) => c.credits > 0).map((c) => `${query} ${c.packageId} ${c.credits} ${c.pesos.toFixed(2)}`))
+      .sort()
+    expect(fromTypeScript).toEqual(fromSql)
   })
 })
 

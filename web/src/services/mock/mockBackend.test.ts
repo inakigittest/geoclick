@@ -295,7 +295,7 @@ describe('support (CU-08)', () => {
 describe('statistics (CU-10)', () => {
   it('measures the KPIs from the queries, for admin only', async () => {
     const stats = await server('admin').admin.stats()
-    expect(stats.queries).toBe(5)
+    expect(stats.queries).toBe(6)
     expect(stats.kpis.find((k) => k.id === 'K1')).toMatchObject({ met: true })
     expect(stats.kpis.find((k) => k.id === 'K9')).toMatchObject({ value: '6 min', met: true })
     await expect(server('usuario').admin.stats()).rejects.toEqual(new AuthError('sin_permiso'))
@@ -324,5 +324,25 @@ describe('the admin suspends and reactivates accounts (step 8.2)', () => {
     const me = list.find((a) => a.email === 'admin@example.cl')!
     await expect(backend.admin.setAccountStatus(me.id, 'suspendida', 'Prueba propia')).rejects.toThrow('tu propia cuenta')
     await expect(server('usuario').admin.accounts()).rejects.toEqual(new AuthError('sin_permiso'))
+  })
+})
+
+describe('the earnings (step 8.4)', () => {
+  it('every purchase is a paid order, and each settled query is valued by the lots it took from', async () => {
+    const backend = server('admin')
+    const { orders, queries } = await backend.admin.earnings()
+    expect(orders.map((o) => [o.packageId, o.amountClp]).sort()).toEqual([
+      ['10x', 130_000],
+      ['10x', 130_000],
+      ['plan-estudiante', 2_990],
+      ['x', 13_000],
+    ])
+    // Each query kept exactly its charged credits, priced at the package they came from.
+    for (const { query, charges } of queries) {
+      expect(charges.reduce((sum, c) => sum + c.credits, 0)).toBe(query.chargedCredits)
+      for (const charge of charges) expect(charge.pesos).toBeCloseTo(charge.credits * (charge.packageId === 'plan-estudiante' ? 29.9 : 130), 6)
+    }
+    expect(queries.some(({ charges }) => charges.some((c) => c.packageId === 'plan-estudiante'))).toBe(true)
+    await expect(server('usuario').admin.earnings()).rejects.toEqual(new AuthError('sin_permiso'))
   })
 })

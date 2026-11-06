@@ -1283,6 +1283,15 @@ export type Database = {
           tarea_codigo: string
         }[]
       }
+      valor_consultas_admin: {
+        Args: never
+        Returns: {
+          consulta_id: string
+          creditos: number
+          paquete: string
+          pesos: number
+        }[]
+      }
     }
     Enums: {
       beneficiario_orden: "cuenta" | "organizacion"

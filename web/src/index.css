@@ -57,6 +57,9 @@
   --color-saffron: #e9c46a;
   --color-sandy: #f4a261;
   --color-sienna: #b5492f;
+  /* Earnings chart (step 8.4): normal and academic prices; checked with the dataviz validator (CVD ΔE 12,2, contrast ≥ 3:1). */
+  --color-series-normal: #2a9d8f;
+  --color-series-academico: #d67a2a;
 }
 
 html,
