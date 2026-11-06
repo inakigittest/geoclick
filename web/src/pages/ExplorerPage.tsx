@@ -89,7 +89,7 @@ export function ExplorerPage() {
   const balanceCheck = quote && balance !== null ? checkBalance(quote.totalCredits, balance, monthly) : null
 
   function handleLocationSelect(location: NamedLocation) {
-    mapRef.current?.flyTo(location.coordinates)
+    mapRef.current?.fitToPlace(location.bounds)
   }
 
   function handleLocate() {

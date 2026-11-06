@@ -4,7 +4,7 @@ import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import L from 'leaflet'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { MapContainer, useMap } from 'react-leaflet'
-import type { AreaGeometryType, GeographicArea, GeographicCoordinates } from '../../types/geography'
+import type { AreaGeometryType, GeographicArea, GeographicCoordinates, NamedLocation } from '../../types/geography'
 import { BaseLayers } from './BaseLayers'
 
 const DEFAULT_CENTER: [number, number] = [-33.4489, -70.6693]
@@ -141,6 +141,8 @@ function AreaLayer({ area, invalid, editable, onEdited }: AreaLayerProps) {
 export interface MapViewHandle {
   flyTo: (coordinates: GeographicCoordinates, zoom?: number) => void
   fitToArea: (area: GeographicArea) => void
+  /** A searched place: its whole extent, not just a point (step 8.1). */
+  fitToPlace: (bounds: NamedLocation['bounds']) => void
 }
 
 interface MapViewProps {
@@ -178,6 +180,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     fitToArea(area) {
       const bounds = L.latLngBounds(area.vertices.map((v) => [v.lat, v.lng]))
       mapRef.current?.fitBounds(bounds, { padding: [40, 40] })
+    },
+    fitToPlace({ south, west, north, east }) {
+      // A small commune or a lagoon would zoom in past the imagery; 15 still shows its surroundings.
+      mapRef.current?.flyToBounds([[south, west], [north, east]], { padding: [24, 24], maxZoom: 15 })
     },
   }))
 

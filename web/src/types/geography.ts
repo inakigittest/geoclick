@@ -22,8 +22,15 @@ export interface GeographicArea {
   createdAt: string
 }
 
+export type PlaceKind = 'region' | 'provincia' | 'comuna' | 'agua'
+
+/** A place the location search offers (domain/places.ts). */
 export interface NamedLocation {
   name: string
-  region: string
+  kind: PlaceKind
+  /** What it is and where: «Comuna · Provincia de Cordillera · Región Metropolitana de Santiago». */
+  context: string
+  /** Its whole extent, which the map fits. */
+  bounds: { south: number; west: number; north: number; east: number }
   coordinates: GeographicCoordinates
 }

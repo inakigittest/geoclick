@@ -76,7 +76,9 @@ const SECTIONS: PolicySection[] = [
       <p>
         Los productos se calculan con datos Copernicus Sentinel-1 y Sentinel-2 (ESA), Copernicus DEM GLO-30, ESA WorldCover, JRC Global
         Surface Water, ERA5-Land vía Open-Meteo y NASA POWER, y con los registros de incendios de CONAF y del archivo de cicatrices de
-        Datos para Resiliencia. Cada reporte cita las fuentes de lo que entrega.
+        Datos para Resiliencia. Cada reporte cita las fuentes de lo que entrega. El buscador de lugares usa la división
+        político-administrativa (regiones, provincias y comunas) y las masas lacustres de los mapas vectoriales de la Biblioteca
+        del Congreso Nacional de Chile, de carácter referencial.
       </p>
     ),
   },

@@ -32,7 +32,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: '¿De dónde vienen los datos?',
     answer:
-      'De colecciones abiertas: Sentinel-2 y Sentinel-1 del programa Copernicus, el modelo de elevación Copernicus DEM, ESA WorldCover, el agua histórica de JRC y el reanálisis ERA5-Land vía Open-Meteo, con NASA POWER como respaldo. Los incendios se contrastan con los registros de CONAF.',
+      'De colecciones abiertas: Sentinel-2 y Sentinel-1 del programa Copernicus, el modelo de elevación Copernicus DEM, ESA WorldCover, el agua histórica de JRC y el reanálisis ERA5-Land vía Open-Meteo, con NASA POWER como respaldo. Los incendios se contrastan con los registros de CONAF. El buscador de lugares usa los mapas vectoriales de regiones, provincias, comunas y masas lacustres de la Biblioteca del Congreso Nacional.',
   },
   {
     question: '¿Puede predecir una inundación o un incendio?',

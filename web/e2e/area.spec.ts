@@ -50,3 +50,27 @@ test('Escape cancels drawing', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Polígono' })).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('the search finds a commune without accents and the map fits it, by keyboard alone (step 8.1)', async ({ page }) => {
+  const search = page.getByRole('combobox', { name: 'Buscar región, comuna o lago' })
+  await search.fill('nunoa')
+  const option = page.getByRole('option', { name: /Ñuñoa/ })
+  await expect(option).toContainText('Comuna · Provincia de Santiago · Región Metropolitana de Santiago')
+  await expect(search).toHaveAttribute('aria-expanded', 'true')
+
+  await search.press('ArrowDown')
+  await search.press('ArrowUp')
+  await search.press('Enter')
+  await expect(search).toHaveValue('Ñuñoa')
+  await expect(page.getByRole('listbox', { includeHidden: true })).toBeHidden()
+  // The map flew to the commune's extent: its tiles are now at street level, not the whole country.
+  await expect
+    .poll(async () => page.locator('img.leaflet-tile').evaluateAll((tiles) => Math.max(...tiles.map((t) => Number((t as HTMLImageElement).src.match(/\/tile\/(\d+)\//)?.[1] ?? 0)))), { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(12)
+})
+
+test('a place outside what GeoClick! can query is not offered', async ({ page }) => {
+  const search = page.getByRole('combobox', { name: 'Buscar región, comuna o lago' })
+  await search.fill('isla de pascua')
+  await expect(page.getByText(/^Sin lugares para «isla de pascua»\. Prueba con/)).toBeVisible()
+})
