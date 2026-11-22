@@ -34,3 +34,5 @@ htmlcov/
 /contexto/
 /CLAUDE.md
 /CONTEXTO_PROTOTIPO_GEOCLICK.md
+# Las habilidades de Claude Code quedan solo en local (decisión del autor, 04-11-2026).
+/.claude/skills/
