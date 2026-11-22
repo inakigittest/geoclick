@@ -16,11 +16,19 @@ class Settings:
     version: str
     # Shared with the worker: the API calls it for the PDF report (step 6.2), as Supabase does for the queues.
     worker_secret: str | None = None
-    # Flow (step 10.2): the commerce's keys, sandbox or production as the account they came from. Server only.
+    # Flow (step 10.2): each environment has its own account and keys. Sandbox (FLOW_APIKEY_DEV, FLOW_SECRETKEY_DEV)
+    # for orders in mode `sandbox`, production (FLOW_APIKEY, FLOW_SECRETKEY) for `produccion`. Server only.
     flow_api_key: str | None = None
     flow_secret_key: str | None = None
+    flow_sandbox_api_key: str | None = None
+    flow_sandbox_secret_key: str | None = None
     # Where people browse the site, for Flow's return and confirmation addresses; the request's host otherwise.
     site_url: str | None = None
+
+    def flow_keys(self, mode: str) -> tuple[str, str] | None:
+        """The keys of Flow's environment for an order's mode: a sandbox order never uses the real account."""
+        pair = (self.flow_sandbox_api_key, self.flow_sandbox_secret_key) if mode == "sandbox" else (self.flow_api_key, self.flow_secret_key)
+        return (pair[0], pair[1]) if pair[0] and pair[1] and mode in ("sandbox", "produccion") else None
 
     @property
     def configured(self) -> bool:
@@ -51,6 +59,8 @@ def load_settings(env: dict[str, str] | None = None, env_file: Path = LOCAL_ENV)
         worker_secret=merged.get("WORKER_SECRET") or None,
         flow_api_key=merged.get("FLOW_APIKEY") or None,
         flow_secret_key=merged.get("FLOW_SECRETKEY") or None,
+        flow_sandbox_api_key=merged.get("FLOW_APIKEY_DEV") or None,
+        flow_sandbox_secret_key=merged.get("FLOW_SECRETKEY_DEV") or None,
         site_url=(merged.get("SITIO_URL") or "").rstrip("/") or None,
         version=(merged.get("VERCEL_GIT_COMMIT_SHA") or "local")[:7],
     )

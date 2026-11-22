@@ -21,7 +21,8 @@ from main import app
 API_KEY = "API-KEY-DE-PRUEBA"
 SECRET = "secreto-de-prueba"
 SETTINGS = Settings(supabase_url="https://x.supabase.co", supabase_secret_key="s", version="t",
-                    flow_api_key=API_KEY, flow_secret_key=SECRET, site_url="https://geoclick.example")
+                    flow_sandbox_api_key=API_KEY, flow_sandbox_secret_key=SECRET,
+                    flow_api_key="LLAVE-REAL", flow_secret_key="secreto-real", site_url="https://geoclick.example")
 ORDER = uuid4()
 PERSON = uuid4()
 
@@ -159,6 +160,17 @@ def test_what_cannot_be_paid_says_why(api, order, status, code):
     with api(database, FakeFlow()) as client:
         response = client.post(f"/api/pagos/{ORDER}/iniciar")
     assert response.status_code == status and response.json()["detail"]["codigo"] == code
+
+
+def test_a_sandbox_order_uses_the_sandbox_account_and_a_real_one_the_real_account():
+    from geoclick_api.config import load_settings
+
+    settings = load_settings(env={"FLOW_APIKEY": "real", "FLOW_SECRETKEY": "sr", "FLOW_APIKEY_DEV": "dev", "FLOW_SECRETKEY_DEV": "sd"}, env_file=__import__("pathlib").Path("no-existe"))
+    assert settings.flow_keys("sandbox") == ("dev", "sd")
+    assert settings.flow_keys("produccion") == ("real", "sr")
+    assert settings.flow_keys("simulado") is None
+    # Only the real keys: a sandbox order gets none (it would never be sent to the real account).
+    assert load_settings(env={"FLOW_APIKEY": "real", "FLOW_SECRETKEY": "sr"}, env_file=__import__("pathlib").Path("no-existe")).flow_keys("sandbox") is None
 
 
 def test_flow_down_or_not_configured(api):

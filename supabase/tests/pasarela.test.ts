@@ -81,4 +81,13 @@ describe('a real gateway (step 10.1)', () => {
     await db.query(`update orden_pago set creada_en = now() - interval '20 minutes', expira_en = now() - interval '5 minutes' where id = $1`, [late.id])
     expect(await hint(() => service(`select * from registrar_cobro($1, 'T3', 'https://x')`, [late.id]))).toBe('Esta orden ya no se puede pagar.')
   })
+
+  it('an abandoned order is cancelled every 5 minutes, without anyone reading it (step 10.4)', async () => {
+    const { rows: jobs } = await db.query<{ schedule: string; command: string }>(`select schedule, command from cron.job where jobname = 'geoclick-anular-ordenes'`)
+    expect(jobs).toEqual([{ schedule: '*/5 * * * *', command: 'select public.anular_ordenes_vencidas()' }])
+    const abandoned = await order(await signUp())
+    await db.query(`update orden_pago set creada_en = now() - interval '20 minutes', expira_en = now() - interval '5 minutes' where id = $1`, [abandoned.id])
+    await db.query(jobs[0].command)
+    expect((await db.query<Order>('select estado from orden_pago where id = $1', [abandoned.id])).rows[0].estado).toBe('anulada')
+  })
 })

@@ -55,9 +55,11 @@ def site_url(request: Request, settings: Settings) -> str:
 
 
 def flow_for(order: dict[str, Any], settings: Settings, client: httpx.AsyncClient) -> FlowClient:
-    if not (settings.flow_api_key and settings.flow_secret_key):
+    """Flow's environment and keys for the order's mode: sandbox.flow.cl with the sandbox account, or www.flow.cl."""
+    keys = settings.flow_keys(order["modo"])
+    if keys is None:
         raise ApiError(503, "sin_configuracion", "El pago con Flow no está configurado.")
-    return FlowClient(client, settings.flow_api_key, settings.flow_secret_key, BASE_URL[order["modo"]])
+    return FlowClient(client, keys[0], keys[1], BASE_URL[order["modo"]])
 
 
 @router.post("/api/pagos/{order_id}/iniciar")
