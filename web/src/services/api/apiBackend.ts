@@ -327,6 +327,11 @@ export function createBackendOn(supabase: Client): Backend {
 
   async function newOrder(packageId: string): Promise<PaymentOrder> {
     const created = must(await supabase.rpc('crear_orden', { p_paquete: packageId }))
+    // Step 10.3: a real gateway's page comes from the API, which creates the charge with the server's keys.
+    if (created.modo !== 'simulado') {
+      const response = await callApi(`/api/pagos/${created.id}/iniciar`, { method: 'POST' })
+      if (!response.ok) throw await failure(response)
+    }
     return readOrder(created.id)
   }
 

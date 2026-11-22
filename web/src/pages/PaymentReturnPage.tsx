@@ -82,9 +82,16 @@ export function PaymentReturnPage() {
     body = (
       <>
         Apenas la pasarela confirme, cargamos los créditos. Si no terminaste de pagar,{' '}
-        <Link to={order.paymentUrl} className={link}>
-          vuelve a la pasarela
-        </Link>
+        {order.paymentUrl.startsWith('/') ? (
+          <Link to={order.paymentUrl} className={link}>
+            vuelve a la pasarela
+          </Link>
+        ) : (
+          // Flow's own page (step 10.3), outside the app.
+          <a href={order.paymentUrl} className={link}>
+            vuelve a la pasarela
+          </a>
+        )}
         .
       </>
     )

@@ -41,7 +41,9 @@ function start(name, command, args, cwd, env) {
   children.push(child)
 }
 
-start('api', 'python', ['-m', 'uv', 'run', 'uvicorn', 'main:app', '--port', '8000'], 'api', dev)
+// SITIO_URL: where Flow sends the person back (step 10.4); its own call to /api/pagos/flow/confirmacion cannot reach
+// this computer, so the return settles the payment.
+start('api', 'python', ['-m', 'uv', 'run', 'uvicorn', 'main:app', '--port', '8000'], 'api', { ...dev, SITIO_URL: 'http://localhost:5173' })
 start('worker', 'python', ['-m', 'uv', 'run', '--with', 'uvicorn==0.54.0', 'uvicorn', 'main:app', '--port', '8001'], 'procesamiento', dev)
 start('web', 'npm', ['run', 'dev', '--', '--mode', 'desarrollo'], 'web', {
   GEOCLICK_API: 'http://127.0.0.1:8000',

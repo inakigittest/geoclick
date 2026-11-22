@@ -90,6 +90,14 @@ class Database(Protocol):
 
     async def insert_provider(self, row: dict[str, Any], user_token: str) -> dict[str, Any]: ...
 
+    async def get_order(self, order_id: UUID, user_token: str) -> dict[str, Any] | None: ...
+
+    async def order_by_token(self, token: str) -> dict[str, Any] | None: ...
+
+    async def register_charge(self, order_id: UUID, token: str, url: str) -> dict[str, Any]: ...
+
+    async def confirm_payment(self, order_id: UUID, approved: bool, reference: str) -> dict[str, Any]: ...
+
     async def stac_backup(self) -> dict[str, Any] | None: ...
 
 
@@ -98,7 +106,9 @@ PROFILE_COLUMNS = (
     "tipo_usuario(codigo,area_max_km2)"
 )
 
-PROVIDER_COLUMNS = "id,nombre,tipo,url_base,coleccion,bandas,estado,fallos_seguidos,bloqueado_hasta,probado_en"
+ORDER_COLUMNS = "id,estado,modo,pasarela,monto_clp,creditos,url_pago,token_pasarela,expira_en,paquete(nombre)"
+
+PROVIDER_COLUMNS ="id,nombre,tipo,url_base,coleccion,bandas,estado,fallos_seguidos,bloqueado_hasta,probado_en"
 
 QUERY_COLUMNS = (
     "id,area,area_km2,fecha_desde,fecha_hasta,comparar_desde,comparar_hasta,servicios,estado,"
@@ -238,6 +248,32 @@ class SupabaseDatabase:
         if response.status_code != 201:
             raise DatabaseError(f"proveedor: estado {response.status_code}")
         return response.json()[0]
+
+    async def _select_one(self, table: str, params: dict[str, str], user_token: str | None = None) -> dict[str, Any] | None:
+        headers = {**self._headers, "Authorization": f"Bearer {user_token}"} if user_token else self._headers
+        try:
+            response = await self._client.get(f"{self._rest}/{table}", params=params, headers=headers, timeout=TIMEOUT_S)
+        except httpx.HTTPError as error:
+            raise DatabaseError(f"{table}: sin conexión") from error
+        if response.status_code != 200:
+            raise DatabaseError(f"{table}: estado {response.status_code}")
+        rows = response.json()
+        return rows[0] if rows else None
+
+    async def get_order(self, order_id: UUID, user_token: str) -> dict[str, Any] | None:
+        """A payment order read as the person: RLS shows only their own (step 10.2)."""
+        return await self._select_one("orden_pago", {"select": ORDER_COLUMNS, "id": f"eq.{order_id}"}, user_token)
+
+    async def order_by_token(self, token: str) -> dict[str, Any] | None:
+        """The order a gateway's token belongs to, read by the server for the gateway's confirmation."""
+        return await self._select_one("orden_pago", {"select": ORDER_COLUMNS, "token_pasarela": f"eq.{token}"})
+
+    async def register_charge(self, order_id: UUID, token: str, url: str) -> dict[str, Any]:
+        return await self._rpc("registrar_cobro", {"p_orden": str(order_id), "p_token": token, "p_url": url})
+
+    async def confirm_payment(self, order_id: UUID, approved: bool, reference: str) -> dict[str, Any]:
+        """Loads the credits once (confirmar_pago, as the server: the only one allowed for a real order)."""
+        return await self._rpc("confirmar_pago", {"p_orden": str(order_id), "p_aprobado": approved, "p_referencia": reference})
 
     async def stac_backup(self) -> dict[str, Any] | None:
         """The STAC catalog chosen as the backup of the recent image (IMG, else NDVI), or None."""

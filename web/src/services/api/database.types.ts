@@ -446,6 +446,7 @@ export type Database = {
           perfil_id: string
           proposito: Database["public"]["Enums"]["proposito_orden"]
           referencia_pasarela: string | null
+          token_pasarela: string | null
           url_pago: string | null
         }
         Insert: {
@@ -464,6 +465,7 @@ export type Database = {
           perfil_id: string
           proposito: Database["public"]["Enums"]["proposito_orden"]
           referencia_pasarela?: string | null
+          token_pasarela?: string | null
           url_pago?: string | null
         }
         Update: {
@@ -482,6 +484,7 @@ export type Database = {
           perfil_id?: string
           proposito?: Database["public"]["Enums"]["proposito_orden"]
           referencia_pasarela?: string | null
+          token_pasarela?: string | null
           url_pago?: string | null
         }
         Relationships: [
@@ -577,6 +580,8 @@ export type Database = {
           informe_denominador: number
           informe_numerador: number
           minutos_orden_pago: number
+          modo_flow: Database["public"]["Enums"]["modo_pago"]
+          modo_khipu: Database["public"]["Enums"]["modo_pago"]
           paquete_alta: string
           umbral_doble_km2: number
         }
@@ -591,6 +596,8 @@ export type Database = {
           informe_denominador?: number
           informe_numerador?: number
           minutos_orden_pago?: number
+          modo_flow?: Database["public"]["Enums"]["modo_pago"]
+          modo_khipu?: Database["public"]["Enums"]["modo_pago"]
           paquete_alta?: string
           umbral_doble_km2?: number
         }
@@ -605,6 +612,8 @@ export type Database = {
           informe_denominador?: number
           informe_numerador?: number
           minutos_orden_pago?: number
+          modo_flow?: Database["public"]["Enums"]["modo_pago"]
+          modo_khipu?: Database["public"]["Enums"]["modo_pago"]
           paquete_alta?: string
           umbral_doble_km2?: number
         }
@@ -1071,6 +1080,7 @@ export type Database = {
           perfil_id: string
           proposito: Database["public"]["Enums"]["proposito_orden"]
           referencia_pasarela: string | null
+          token_pasarela: string | null
           url_pago: string | null
         }
         SetofOptions: {
@@ -1107,6 +1117,7 @@ export type Database = {
           perfil_id: string
           proposito: Database["public"]["Enums"]["proposito_orden"]
           referencia_pasarela: string | null
+          token_pasarela: string | null
           url_pago: string | null
         }
         SetofOptions: {
@@ -1192,6 +1203,34 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "consulta"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      registrar_cobro: {
+        Args: { p_orden: string; p_token: string; p_url: string }
+        Returns: {
+          beneficiario: Database["public"]["Enums"]["beneficiario_orden"]
+          creada_en: string
+          creditos: number
+          estado: Database["public"]["Enums"]["estado_orden"]
+          expira_en: string
+          id: string
+          modo: Database["public"]["Enums"]["modo_pago"]
+          monto_clp: number
+          organizacion_id: string | null
+          pagada_en: string | null
+          paquete_id: number
+          pasarela: Database["public"]["Enums"]["pasarela_pago"]
+          perfil_id: string
+          proposito: Database["public"]["Enums"]["proposito_orden"]
+          referencia_pasarela: string | null
+          token_pasarela: string | null
+          url_pago: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orden_pago"
           isOneToOne: true
           isSetofReturn: false
         }
