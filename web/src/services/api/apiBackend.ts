@@ -48,6 +48,7 @@ import {
   type StorageApi,
   type SupportApi,
 } from '../contracts'
+import { createBrowserSession, forgetStoredSession } from './browserSession'
 import type { Database } from './database.types'
 
 type Client = SupabaseClient<Database>
@@ -62,7 +63,28 @@ export function createApiServer(): Backend {
   const url = import.meta.env.VITE_SUPABASE_URL
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY
   if (!url || !key) throw new Error('Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY (ver web/.env.example).')
-  return createBackendOn(createClient<Database>(url, key))
+  return createBackendOn(createClient<Database>(url, key, { auth: { storage: sessionStore() } }))
+}
+
+/** Step 9.1: the session ends when the browser closes; shared by the open tabs. */
+function sessionStore() {
+  try {
+    forgetStoredSession(window.localStorage)
+  } catch {
+    // Storage blocked: there is nothing old to forget.
+  }
+  try {
+    const channel = 'BroadcastChannel' in window ? new BroadcastChannel('geoclick:sesion') : null
+    return createBrowserSession({ storage: window.sessionStorage, channel })
+  } catch {
+    // Without sessionStorage the session lives in memory: it lasts until the tab reloads.
+    const memory = new Map<string, string>()
+    return {
+      getItem: async (name: string) => memory.get(name) ?? null,
+      setItem: async (name: string, value: string) => void memory.set(name, value),
+      removeItem: async (name: string) => void memory.delete(name),
+    }
+  }
 }
 
 // --- errors -----------------------------------------------------------------

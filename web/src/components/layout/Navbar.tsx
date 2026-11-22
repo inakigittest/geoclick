@@ -19,7 +19,8 @@ export function Navbar() {
           <div className="hidden sm:block">
             <ExploreMenu />
           </div>
-          {status === 'con_sesion' ? (
+          {/* Step 9.1: nothing until the session is known, so the buttons do not swap in front of the person. */}
+          {status === 'cargando' ? null : status === 'con_sesion' ? (
             <LinkButton to="/consultar" className="whitespace-nowrap">
               Ir a la app
             </LinkButton>
