@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { DownloadStatsButton } from '../components/stats/DownloadStatsButton'
 import { EarningsPanel } from '../components/stats/EarningsPanel'
 import { LoadingState } from '../components/ui/LoadingState'
+import { EARNINGS_PERIODS, type EarningsPeriod } from '../domain/earnings'
 import type { KpiResult, PlatformStats } from '../domain/types'
 import { useSession } from '../hooks/useSession'
 import { formatCredits, formatInteger } from '../utils/format'
@@ -99,15 +101,25 @@ const VIEWS = [
 ] as const
 type View = (typeof VIEWS)[number]['value']
 
-/** CU-10: the KPIs and, since step 8.4, the earnings; the view is in the address (`?vista=ganancias`). */
+const DEFAULT_PERIOD: EarningsPeriod = '12m'
+
+/**
+ * CU-10: the KPIs and, since step 8.4, the earnings. The view and the earnings' period are in the address
+ * (`?vista=ganancias&periodo=todo`), so the Excel (step 9.2) takes the period chosen from either tab.
+ */
 export function StatsPage() {
   const [params, setParams] = useSearchParams()
   const view: View = params.get('vista') === 'ganancias' ? 'ganancias' : 'indicadores'
+  const period = EARNINGS_PERIODS.find((p) => p.value === params.get('periodo'))?.value ?? DEFAULT_PERIOD
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
 
-  function select(next: View) {
-    setParams(next === 'indicadores' ? {} : { vista: next }, { replace: true })
+  function show(nextView: View, nextPeriod: EarningsPeriod) {
+    setParams(
+      { ...(nextView !== 'indicadores' && { vista: nextView }), ...(nextPeriod !== DEFAULT_PERIOD && { periodo: nextPeriod }) },
+      { replace: true },
+    )
   }
+  const select = (next: View) => show(next, period)
 
   function onKeyDown(event: KeyboardEvent, index: number) {
     const next = event.key === 'ArrowRight' ? (index + 1) % VIEWS.length : event.key === 'ArrowLeft' ? (index + VIEWS.length - 1) % VIEWS.length : null
@@ -120,7 +132,10 @@ export function StatsPage() {
   return (
     <div className="flex flex-col gap-6 p-6 lg:p-8">
       <title>{view === 'ganancias' ? 'Ganancias · Estadísticas · GeoClick!' : 'Estadísticas · GeoClick!'}</title>
-      <h1 className="text-[22px] font-semibold text-ink">Estadísticas</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <h1 className="text-[22px] font-semibold text-ink">Estadísticas</h1>
+        <DownloadStatsButton period={period} />
+      </div>
       <div role="tablist" aria-label="Qué ver" className="flex gap-6 border-b border-line">
         {VIEWS.map((tab, index) => {
           const selected = tab.value === view
@@ -146,7 +161,7 @@ export function StatsPage() {
         })}
       </div>
       <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`pestana-${view}`}>
-        {view === 'ganancias' ? <EarningsPanel /> : <IndicatorsPanel />}
+        {view === 'ganancias' ? <EarningsPanel period={period} onPeriodChange={(next) => show(view, next)} /> : <IndicatorsPanel />}
       </div>
     </div>
   )

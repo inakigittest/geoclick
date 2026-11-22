@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { strFromU8, unzipSync } from 'fflate'
 import { enterBounds, PICHIQUILLAIPE_60KM2, SANTIAGO_3KM2, startSignedIn, viewAs } from './helpers'
 
 const SIDEBAR = (page: Page) => page.locator('aside').first()
@@ -150,6 +152,25 @@ test('the earnings split normal and academic income, packages and services at th
   await expect(page.getByRole('img', { name: /^octubre 2026: \$2\.990; normal \$0, académico \$2\.990/ })).toBeFocused()
   await page.getByText('Ver los ingresos por mes en una tabla').click()
   await expect(page.getByRole('row', { name: /septiembre 2026/ })).toContainText('$273.000')
+})
+
+test('the Excel holds the indicators and the earnings of the period chosen (step 9.2)', async ({ page }) => {
+  await startSignedIn(page, 'admin')
+  await page.goto('/admin/estadisticas?vista=ganancias')
+  await page.getByRole('radio', { name: 'Desde el inicio' }).click()
+  await expect(page).toHaveURL(/periodo=todo/)
+  // The period stays when going back to the indicators, and the button says what it will download.
+  await page.getByRole('tab', { name: 'Indicadores' }).click()
+  await expect(page.getByText('Indicadores y ganancias desde el inicio')).toBeVisible()
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^geoclick-estadisticas-\d{4}-\d{2}-\d{2}\.xlsx$/)
+  const files = unzipSync(new Uint8Array(await readFile(await download.path())))
+  const workbook = strFromU8(files['xl/workbook.xml'])
+  for (const name of ['Resumen', 'Indicadores', 'Ingresos por mes', 'Paquetes', 'Por servicio']) expect(workbook).toContain(`name="${name}"`)
+  // The income from the start, as a number (the screen shows $275.990).
+  expect(strFromU8(files['xl/worksheets/sheet1.xml'])).toContain('<v>275990</v>')
+  await expect(page.getByRole('button', { name: 'Descargar Excel' })).toBeEnabled()
 })
 
 test('support classifies, answers and resolves an incident (step 6.4)', async ({ page }) => {

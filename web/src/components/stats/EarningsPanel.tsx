@@ -29,11 +29,10 @@ function Split({ value, format }: { value: BySegment; format: (n: number) => str
 }
 
 /** CU-10, step 8.4, admin only: income by segment and month, packages sold and what each service charged at its exact price. */
-export function EarningsPanel() {
+export function EarningsPanel({ period, onPeriodChange }: { period: EarningsPeriod; onPeriodChange: (period: EarningsPeriod) => void }) {
   const { backend } = useSession()
   const [data, setData] = useState<EarningsData | null>(null)
   const [failed, setFailed] = useState(false)
-  const [period, setPeriod] = useState<EarningsPeriod>('12m')
 
   useEffect(() => {
     let cancelled = false
@@ -72,7 +71,7 @@ export function EarningsPanel() {
                 type="button"
                 role="radio"
                 aria-checked={checked}
-                onClick={() => setPeriod(option.value)}
+                onClick={() => onPeriodChange(option.value)}
                 className={`h-9 rounded-md border px-3 text-sm ${checked ? 'border-ink bg-ink text-surface' : 'border-control bg-surface text-ink hover:border-ink'}`}
               >
                 {option.label}
