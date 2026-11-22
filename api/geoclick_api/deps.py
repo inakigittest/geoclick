@@ -7,7 +7,7 @@ from fastapi import Request
 
 from .config import Settings, load_settings
 from .database import Database, SupabaseDatabase
-from .stac import Catalog, StacCatalog
+from .stac import BackupCatalog, Catalog, StacCatalog
 from .worker import HttpWorker, Worker
 
 
@@ -27,7 +27,13 @@ def get_database(request: Request) -> Database | None:
 
 def get_catalog(request: Request) -> Catalog:
     client: httpx.AsyncClient = request.app.state.http
-    return StacCatalog(client)
+    database = get_database(request)
+
+    async def backup() -> dict | None:
+        return await database.stac_backup() if database else None
+
+    # Planetary Computer, and the image's STAC backup when it does not answer (step 9.3).
+    return BackupCatalog(StacCatalog(client), backup, client)
 
 
 def get_worker(request: Request) -> Worker | None:

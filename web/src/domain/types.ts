@@ -314,7 +314,23 @@ export interface Provider {
   consecutiveFailures: number
   /** While set and in the future, the provider is skipped. */
   blockedUntil: string | null
+  /** `integrado`: the worker has its own adapter; `stac`: a Sentinel-2 L2A catalog added from Catálogo (step 9.3). */
+  kind: 'integrado' | 'stac'
+  url: string | null
+  /** The STAC collection the worker searches; null for an integrated provider. */
+  collection: string | null
 }
+
+/** A STAC catalog to try or add as the backup of the recent image and NDVI (step 9.3). */
+export interface StacProviderInput {
+  url: string
+  collection: string
+}
+
+/** What trying a STAC catalog found: what it has, or why it cannot be a backup. */
+export type StacProbe =
+  | { ok: true; scenes: number; lastScene: string; bands: Record<string, string>; filesHost: string; ms: number }
+  | { ok: false; problem: string }
 
 /** `producto`: who supplies it, who backs it up, and whether it is offered. */
 export interface CatalogProduct {

@@ -34,6 +34,8 @@ class FakeBackend:
         self.taken: list[tuple[str, int, str | None]] = []
         self.saved_tokens: list[tuple[str, str, str]] = []
         self.climate_cells: dict[tuple[float, float], dict] = {}
+        self.backup: dict | None = None
+        self.backup_asked: list[str] = []
 
     def take(self, cola, seconds, tarea=None):
         self.taken.append((cola, seconds, tarea))
@@ -62,6 +64,10 @@ class FakeBackend:
 
     def record_provider(self, name, ok):
         self.provider_log.append((name, ok))
+
+    def backup_source(self, tarea):
+        self.backup_asked.append(tarea)
+        return self.backup
 
     def tokens(self):
         return self.shared_tokens
@@ -167,6 +173,78 @@ def test_an_open_circuit_skips_the_provider():
     backend.blocked = {"Microsoft Planetary Computer"}
     assert run_task(backend, task(), {"terrain": terrain_result}) == "no_disponible"
     assert backend.files == {}
+
+
+EARTH_SEARCH = {
+    "nombre": "Earth Search", "tipo": "stac", "url_base": "https://earth-search.aws.element84.com/v1", "coleccion": "sentinel-2-c1-l2a",
+    "bandas": {"B02": "blue", "B03": "green", "B04": "red", "B08": "nir", "SCL": "scl"},
+}
+
+
+def optical_from_source(fail_on: set[str]):
+    """opticalRecent that reads FUENTE_S2, as optical_products does, and fails for the sources named."""
+    from geoclick_proc.optico import FUENTE_S2
+
+    seen: list[str] = []
+
+    def compute(q):
+        fuente = FUENTE_S2.get()
+        seen.append(fuente.nombre)
+        if fuente.nombre in fail_on:
+            raise RuntimeError("catálogo caído")
+        source = f"Sentinel-2 L2A ({fuente.nombre})" if fuente.respaldo else "Sentinel-2 L2A"
+        return [Producto(code, "opticalRecent", source, 10, "2026-11-13", None) for code in ("IMG", "NDVI")]
+
+    return compute, seen
+
+
+def test_planetary_computer_failing_falls_to_the_stac_backup_in_the_same_invocation():
+    backend = FakeBackend()
+    backend.backup = EARTH_SEARCH
+    compute, seen = optical_from_source({"Microsoft Planetary Computer"})
+    assert run_task(backend, task("opticalRecent"), {"opticalRecent": compute}) == "listo"
+    assert seen == ["Microsoft Planetary Computer", "Earth Search"]
+    products = backend.completed[0][2]
+    assert {p["resultado"]["proveedor"] for p in products} == {"Earth Search"}
+    manifest = json.loads(backend.files[f"{products[0]['resultado']['clave']}/producto.json"][0])
+    assert manifest["source"] == "Sentinel-2 L2A (Earth Search)"
+    assert backend.provider_log == [("Microsoft Planetary Computer", False), ("Earth Search", True)]
+
+
+def test_an_open_circuit_goes_straight_to_the_stac_backup():
+    backend = FakeBackend()
+    backend.backup = EARTH_SEARCH
+    backend.blocked = {"Microsoft Planetary Computer"}
+    compute, seen = optical_from_source(set())
+    assert run_task(backend, task("opticalRecent"), {"opticalRecent": compute}) == "listo"
+    assert seen == ["Earth Search"]
+    assert backend.provider_log == [("Earth Search", True)]
+
+
+def test_without_a_working_backup_the_task_comes_back_as_before():
+    # Both down: each failure moves its own circuit and the task is retried later.
+    backend = FakeBackend()
+    backend.backup = EARTH_SEARCH
+    compute, seen = optical_from_source({"Microsoft Planetary Computer", "Earth Search"})
+    assert run_task(backend, task("opticalRecent"), {"opticalRecent": compute}) == "reintento"
+    assert backend.provider_log == [("Microsoft Planetary Computer", False), ("Earth Search", False)]
+    # The backup's circuit open too: not delivered, not charged.
+    backend = FakeBackend()
+    backend.backup = EARTH_SEARCH
+    backend.blocked = {"Microsoft Planetary Computer", "Earth Search"}
+    assert run_task(backend, task("opticalRecent"), {"opticalRecent": compute}) == "no_disponible"
+    assert backend.completed[0][2][0]["mensaje"] == "El proveedor de datos no respondió; no se cobró."
+
+
+def test_the_backup_is_asked_only_when_planetary_computer_fails_and_only_for_the_image():
+    backend = FakeBackend()
+    backend.backup = EARTH_SEARCH
+    compute, _ = optical_from_source(set())
+    assert run_task(backend, task("opticalRecent"), {"opticalRecent": compute}) == "listo"
+    assert backend.backup_asked == []
+    backend.blocked = {"Microsoft Planetary Computer"}
+    assert run_task(backend, task("terrain", msg_id=8), {"terrain": terrain_result}) == "no_disponible"
+    assert backend.backup_asked == []
 
 
 def test_the_climate_backup_is_recorded_as_its_provider():

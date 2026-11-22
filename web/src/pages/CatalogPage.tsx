@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { StacProviderForm } from '../components/catalog/StacProviderForm'
 import { LoadingState } from '../components/ui/LoadingState'
-import { unavailableServices } from '../domain/catalog'
+import { STAC_BACKED, unavailableServices } from '../domain/catalog'
 import { PRODUCTS } from '../domain/products'
 import { SERVICES, TASKS } from '../domain/pricing'
 import type { CatalogProduct, ProductCode, Provider, ProviderStatus, ServiceCode } from '../domain/types'
 import { useSession } from '../hooks/useSession'
+import { RequestRejectedError } from '../services/contracts'
 import { formatDate } from '../utils/dates'
 
 const PROVIDER_STATUS: Record<ProviderStatus, { label: string; className: string }> = {
@@ -26,6 +28,7 @@ export function CatalogPage() {
   const [products, setProducts] = useState<CatalogProduct[] | null>(null)
   const [providers, setProviders] = useState<Provider[]>([])
   const [notice, setNotice] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -55,6 +58,39 @@ export function CatalogPage() {
     } catch {
       put(previous)
       setNotice('No se pudo guardar el cambio. Intenta de nuevo.')
+    }
+  }
+
+  /** The image and its NDVI come from the same scene: they share their backup (step 9.3). */
+  async function changeBackup(code: ProductCode, providerId: string | null) {
+    const codes = STAC_BACKED.includes(code) ? STAC_BACKED : [code]
+    const names = codes.map((c) => PRODUCTS[c].label).join(' y ')
+    for (const c of codes) {
+      await change(c, { backupProviderId: providerId }, () => backend.catalog.setBackupProvider(c, providerId), `Respaldo de ${names}: ${providerName(providerId)}.`)
+    }
+  }
+
+  async function added(provider: Provider, useAsBackup: boolean) {
+    setProviders((current) => [...current, provider])
+    if (!useAsBackup) {
+      setNotice(`${provider.name} quedó guardado. Puedes elegirlo como respaldo de Imagen satelital y NDVI en la tabla de productos.`)
+      return
+    }
+    const updated = await Promise.all(STAC_BACKED.map((code) => backend.catalog.setBackupProvider(code, provider.id)))
+    setProducts((current) => current?.map((product) => updated.find((row) => row.code === product.code) ?? product) ?? null)
+    setNotice(`${provider.name} quedó guardado y es el respaldo de Imagen satelital y NDVI.`)
+  }
+
+  async function remove(provider: Provider) {
+    try {
+      await backend.catalog.removeProvider(provider.id)
+      setProviders((current) => current.filter((p) => p.id !== provider.id))
+      setProducts((current) => current?.map((p) => (p.backupProviderId === provider.id ? { ...p, backupProviderId: null } : p)) ?? null)
+      setNotice(`Se quitó ${provider.name}. Los productos que respaldaba quedaron sin respaldo.`)
+    } catch (failure) {
+      setNotice(failure instanceof RequestRejectedError ? failure.message : 'No se pudo quitar el proveedor. Intenta de nuevo.')
+    } finally {
+      setRemoving(null)
     }
   }
 
@@ -103,19 +139,13 @@ export function CatalogPage() {
                       <select
                         aria-label={`Respaldo de ${label}`}
                         value={product.backupProviderId ?? ''}
-                        onChange={(e) =>
-                          change(
-                            product.code,
-                            { backupProviderId: e.target.value || null },
-                            () => backend.catalog.setBackupProvider(product.code, e.target.value || null),
-                            `Respaldo de ${label}: ${providerName(e.target.value || null)}.`,
-                          )
-                        }
+                        onChange={(e) => changeBackup(product.code, e.target.value || null)}
                         className="h-8 w-56 rounded-md border border-control bg-surface px-2 text-sm text-ink"
                       >
                         <option value="">Sin respaldo</option>
                         {providers
-                          .filter((p) => p.id !== product.providerId)
+                          // A STAC catalog only knows Sentinel-2: it backs up the image and the NDVI.
+                          .filter((p) => p.id !== product.providerId && (p.kind !== 'stac' || STAC_BACKED.includes(product.code)))
                           .map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name}
@@ -169,8 +199,37 @@ export function CatalogPage() {
             {providers.map((provider) => {
               const status = PROVIDER_STATUS[provider.status]
               return (
-                <tr key={provider.id} className="border-t border-rule">
-                  <td className="py-2.5 pr-4 text-ink">{provider.name}</td>
+                <tr key={provider.id} className="border-t border-rule align-top">
+                  <td className="py-2.5 pr-4">
+                    <span className="text-ink">{provider.name}</span>
+                    {provider.kind === 'stac' && (
+                      <>
+                        <span className="block break-all text-[13px] text-muted">
+                          STAC · {provider.url?.replace(/^https:\/\//, '')} · {provider.collection}
+                        </span>
+                        {removing === provider.id ? (
+                          <span className="mt-1 flex flex-wrap items-center gap-3 text-[13px]">
+                            <span className="text-muted">¿Quitarlo?</span>
+                            <button type="button" onClick={() => remove(provider)} className="text-negative underline underline-offset-4">
+                              Sí, quitar
+                            </button>
+                            <button type="button" onClick={() => setRemoving(null)} className="text-ink underline decoration-control underline-offset-4">
+                              No
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setRemoving(provider.id)}
+                            aria-label={`Quitar ${provider.name}`}
+                            className="mt-1 block text-[13px] text-ink underline decoration-control underline-offset-4 hover:decoration-ink"
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </td>
                   <td className="py-2.5 pr-4">
                     <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span>
                   </td>
@@ -181,6 +240,7 @@ export function CatalogPage() {
             })}
           </tbody>
         </table>
+        <StacProviderForm onAdded={added} />
       </section>
     </div>
   )

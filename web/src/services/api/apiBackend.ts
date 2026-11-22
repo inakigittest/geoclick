@@ -20,6 +20,7 @@ import type {
   ProductStatus,
   Profile,
   Provider,
+  StacProbe,
   Query,
   QueryRequest,
   Quote,
@@ -617,6 +618,24 @@ export function createBackendOn(supabase: Client): Backend {
     },
   }
 
+  const PROVIDER_COLUMNS = 'id, nombre, estado, fallos_seguidos, bloqueado_hasta, tipo, url_base, coleccion'
+  type ProviderRow = Pick<Row<'proveedor'>, 'id' | 'nombre' | 'estado' | 'fallos_seguidos' | 'bloqueado_hasta' | 'tipo' | 'url_base' | 'coleccion'>
+  const toProvider = (row: ProviderRow): Provider => ({
+    id: String(row.id),
+    name: row.nombre,
+    status: row.estado,
+    consecutiveFailures: row.fallos_seguidos,
+    blockedUntil: row.bloqueado_hasta,
+    kind: row.tipo === 'stac' ? 'stac' : 'integrado',
+    url: row.url_base,
+    collection: row.coleccion,
+  })
+  /** The API's trial, in the screen's names. */
+  const toProbe = (body: { ok: boolean; problema?: string; escenas?: number; ultimaEscena?: string; bandas?: Record<string, string>; archivos?: string; ms?: number }): StacProbe =>
+    body.ok
+      ? { ok: true, scenes: body.escenas!, lastScene: body.ultimaEscena!, bands: body.bandas!, filesHost: body.archivos!, ms: body.ms! }
+      : { ok: false, problem: body.problema! }
+
   const PRODUCT_COLUMNS = 'codigo, proveedor_id, respaldo_id, activo'
   const toProduct = (row: Pick<Row<'producto'>, 'codigo' | 'proveedor_id' | 'respaldo_id' | 'activo'>): CatalogProduct => ({
     code: row.codigo as ProductCode,
@@ -638,23 +657,31 @@ export function createBackendOn(supabase: Client): Backend {
       const [products, providers] = await Promise.all([
         supabase.from('producto').select(PRODUCT_COLUMNS).order('id'),
         // Only the admin reads providers (RLS); everyone else gets none.
-        supabase.from('proveedor').select('id, nombre, estado, fallos_seguidos, bloqueado_hasta').order('id'),
+        supabase.from('proveedor').select(PROVIDER_COLUMNS).order('id'),
       ])
-      return {
-        products: must(products).map(toProduct),
-        providers: must(providers).map(
-          (row): Provider => ({
-            id: String(row.id),
-            name: row.nombre,
-            status: row.estado,
-            consecutiveFailures: row.fallos_seguidos,
-            blockedUntil: row.bloqueado_hasta,
-          }),
-        ),
-      }
+      return { products: must(products).map(toProduct), providers: must(providers).map(toProvider) }
     },
     setProductActive: (code, active) => updateProduct(code, { activo: active }),
     setBackupProvider: (code, providerId) => updateProduct(code, { respaldo_id: providerId === null ? null : Number(providerId) }),
+
+    // Step 9.3: the API tries the catalog from the server (the browser cannot reach any catalog, nor should it decide).
+    async testStacProvider({ url, collection }) {
+      const response = await callApi('/api/admin/proveedores/probar', { method: 'POST', body: JSON.stringify({ url, coleccion: collection }) })
+      if (!response.ok) throw await failure(response)
+      return toProbe(await response.json())
+    },
+    async addStacProvider({ name, url, collection }) {
+      const response = await callApi('/api/admin/proveedores', { method: 'POST', body: JSON.stringify({ nombre: name, url, coleccion: collection }) })
+      if (!response.ok) throw await failure(response)
+      return toProvider(((await response.json()) as { proveedor: ProviderRow }).proveedor)
+    },
+    async removeProvider(id) {
+      const { data, error } = await supabase.from('proveedor').delete().eq('id', Number(id)).eq('tipo', 'stac').select('id')
+      // A provider that delivered results stays (resultado keeps who supplied it).
+      if (error?.code === '23503') throw new RequestRejectedError('Este proveedor ya entregó resultados: déjalo sin uso como respaldo en vez de quitarlo.')
+      if (error) fail(error)
+      if (!data || data.length === 0) throw new AuthError('sin_permiso')
+    },
   }
 
   const support: SupportApi = {

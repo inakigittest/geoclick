@@ -35,6 +35,10 @@ class DatabaseError(Exception):
     """The database did not answer as expected; the caller turns it into a 503."""
 
 
+class ProviderExists(Exception):
+    """A provider with that name is already there."""
+
+
 class Rejected(Exception):
     """A rejection raised by privado.rechazar: its code, its data and a sentence in Spanish."""
 
@@ -84,11 +88,17 @@ class Database(Protocol):
 
     async def get_report(self, query_id: UUID) -> str | None: ...
 
+    async def insert_provider(self, row: dict[str, Any], user_token: str) -> dict[str, Any]: ...
+
+    async def stac_backup(self) -> dict[str, Any] | None: ...
+
 
 PROFILE_COLUMNS = (
     "id,nombre,correo,tipo_cuenta,rol,estado,organizacion_id,saldo_creditos,"
     "tipo_usuario(codigo,area_max_km2)"
 )
+
+PROVIDER_COLUMNS = "id,nombre,tipo,url_base,coleccion,bandas,estado,fallos_seguidos,bloqueado_hasta,probado_en"
 
 QUERY_COLUMNS = (
     "id,area,area_km2,fecha_desde,fecha_hasta,comparar_desde,comparar_hasta,servicios,estado,"
@@ -210,6 +220,43 @@ class SupabaseDatabase:
             for item in response.json()
             if item.get("signedURL")
         }
+
+    async def insert_provider(self, row: dict[str, Any], user_token: str) -> dict[str, Any]:
+        """Adds a provider as the person: RLS lets only the admin (step 9.3)."""
+        try:
+            response = await self._client.post(
+                f"{self._rest}/proveedor",
+                params={"select": PROVIDER_COLUMNS},
+                json=row,
+                headers={**self._headers, "Authorization": f"Bearer {user_token}", "Prefer": "return=representation"},
+                timeout=TIMEOUT_S,
+            )
+        except httpx.HTTPError as error:
+            raise DatabaseError("proveedor: sin conexión") from error
+        if response.status_code == 409:
+            raise ProviderExists(row["nombre"])
+        if response.status_code != 201:
+            raise DatabaseError(f"proveedor: estado {response.status_code}")
+        return response.json()[0]
+
+    async def stac_backup(self) -> dict[str, Any] | None:
+        """The STAC catalog chosen as the backup of the recent image (IMG, else NDVI), or None."""
+        try:
+            response = await self._client.get(
+                f"{self._rest}/producto",
+                params={
+                    "tarea_codigo": "eq.opticalRecent",
+                    "select": "id,respaldo:proveedor!producto_respaldo_id_fkey(nombre,tipo,url_base,coleccion)",
+                    "order": "id",
+                },
+                headers=self._headers,
+                timeout=TIMEOUT_S,
+            )
+        except httpx.HTTPError as error:
+            raise DatabaseError("producto: sin conexión") from error
+        if response.status_code != 200:
+            raise DatabaseError(f"producto: estado {response.status_code}")
+        return next((row["respaldo"] for row in response.json() if row["respaldo"] and row["respaldo"]["tipo"] == "stac"), None)
 
     async def get_report(self, query_id: UUID) -> str | None:
         """The path of the query's report while it lasts (30 days), or None."""

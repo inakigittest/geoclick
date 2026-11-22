@@ -259,6 +259,33 @@ describe('catalog (CU-09)', () => {
   })
 })
 
+describe('STAC backup providers (step 9.3)', () => {
+  const EARTH = { url: 'https://earth-search.aws.element84.com/v1/', collection: 'sentinel-2-c1-l2a' }
+
+  it('only the admin tries or adds one', async () => {
+    await expect(server('admin_org').catalog.testStacProvider(EARTH)).rejects.toEqual(new AuthError('sin_permiso'))
+    await expect(server('usuario').catalog.addStacProvider({ ...EARTH, name: 'Earth Search' })).rejects.toEqual(new AuthError('sin_permiso'))
+  })
+
+  it('tries, adds and backs up only the image and NDVI', async () => {
+    const backend = server('admin')
+    expect(await backend.catalog.testStacProvider(EARTH)).toMatchObject({ ok: true, bands: { B04: 'red', SCL: 'scl' } })
+    expect(await backend.catalog.testStacProvider({ ...EARTH, url: 'http://example.org' })).toEqual({ ok: false, problem: 'La dirección tiene que empezar con https://.' })
+    const added = await backend.catalog.addStacProvider({ ...EARTH, name: 'Earth Search' })
+    expect(added).toMatchObject({ kind: 'stac', url: 'https://earth-search.aws.element84.com/v1', collection: 'sentinel-2-c1-l2a' })
+    await expect(backend.catalog.addStacProvider({ ...EARTH, name: 'earth search' })).rejects.toEqual(new RequestRejectedError('Ya hay un proveedor con ese nombre.'))
+
+    expect((await backend.catalog.setBackupProvider('IMG', added.id)).backupProviderId).toBe(added.id)
+    await expect(backend.catalog.setBackupProvider('DEM', added.id)).rejects.toBeInstanceOf(RequestRejectedError)
+
+    await backend.catalog.removeProvider(added.id)
+    const { products, providers } = await backend.catalog.list()
+    expect(products.find((p) => p.code === 'IMG')!.backupProviderId).toBeNull()
+    expect(providers.some((p) => p.id === added.id)).toBe(false)
+    await expect(backend.catalog.removeProvider('planetary-computer')).rejects.toBeInstanceOf(RequestRejectedError)
+  })
+})
+
 describe('support (CU-08)', () => {
   it('reports an incident and confirms the closure of a resolved one', async () => {
     const backend = server('usuario')

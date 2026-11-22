@@ -16,6 +16,8 @@ import type {
   ProductCode,
   Profile,
   Provider,
+  StacProbe,
+  StacProviderInput,
   Query,
   QueryRequest,
   Role,
@@ -177,6 +179,12 @@ export interface CatalogApi {
   list(): Promise<{ products: CatalogProduct[]; providers: Provider[] }>
   setProductActive(code: ProductCode, active: boolean): Promise<CatalogProduct>
   setBackupProvider(code: ProductCode, providerId: string | null): Promise<CatalogProduct>
+  /** Step 9.3: the API tries the catalog as the worker would use it. */
+  testStacProvider(input: StacProviderInput): Promise<StacProbe>
+  /** Tries it again and stores it; rejects with the reason when it does not serve or the name is taken. */
+  addStacProvider(input: StacProviderInput & { name: string }): Promise<Provider>
+  /** Only a STAC provider that never delivered a result; the products it backed up are left without backup. */
+  removeProvider(id: string): Promise<void>
 }
 
 /** CU-08 and P3, from the person's side. */

@@ -120,6 +120,28 @@ def test_santiago_gets_its_newest_clear_scene():
     assert set(image.files) == {"color_real.tif"} and set(ndvi.files) == {"ndvi.tif"}
 
 
+def test_earth_search_as_backup_gives_planetary_computers_scene():
+    """Step 9.3: the same date and the same reflectance from a backup STAC catalog with other asset names."""
+    from datetime import date
+
+    from geoclick_proc.optico import FUENTE_S2, PLANETARY, FuenteS2, clearest_recent, optical_products
+
+    area = Area(Polygon([(-70.64, -33.43), (-70.62, -33.43), (-70.62, -33.4466), (-70.64, -33.4466)]))
+    earth = FuenteS2("Earth Search", "https://earth-search.aws.element84.com/v1", "sentinel-2-c1-l2a",
+                     {"B02": "blue", "B03": "green", "B04": "red", "B08": "nir", "SCL": "scl"})
+    window = (date(2026, 10, 1), date(2026, 11, 20))
+    pc, es = clearest_recent(area, *window, fuente=PLANETARY), clearest_recent(area, *window, fuente=earth)
+    assert pc.date == es.date
+    both = pc.clear & es.clear
+    assert np.abs(pc.red[both] - es.red[both]).mean() < 0.02 and np.abs(pc.nir[both] - es.nir[both]).mean() < 0.02
+    token = FUENTE_S2.set(earth)
+    try:
+        image, _ = optical_products(area, *window)
+    finally:
+        FUENTE_S2.reset(token)
+    assert (image.source, image.data_date) == ("Sentinel-2 L2A (Earth Search)", es.date)
+
+
 def test_the_maipo_valley_compared_with_2023():
     from datetime import date
 

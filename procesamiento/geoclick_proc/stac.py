@@ -26,14 +26,15 @@ LECTURAS = 8
 BUSQUEDAS = 3
 
 
-def open_catalog() -> pystac_client.Client:
-    return pystac_client.Client.open(STAC_URL)
+def open_catalog(url: str = STAC_URL) -> pystac_client.Client:
+    return pystac_client.Client.open(url)
 
 
-@lru_cache(maxsize=1)
-def shared_catalog() -> pystac_client.Client:
-    """One client per process: a warm worker instance keeps its connection to the catalog open (K1)."""
-    return open_catalog()
+@lru_cache(maxsize=4)
+def shared_catalog(url: str = STAC_URL) -> pystac_client.Client:
+    """One client per process and catalog: a warm worker instance keeps its connection open (K1). Planetary Computer
+    by default; a backup STAC catalog (step 9.3) by its URL."""
+    return open_catalog(url)
 
 
 def search_items(catalog: pystac_client.Client, **search) -> list[pystac.Item]:

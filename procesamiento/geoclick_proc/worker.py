@@ -21,7 +21,7 @@ from .area import Area
 from . import tokens
 from .cronometro import fase, medir
 from .clima import ALMACEN, CIRCUITO, PROVEEDOR_NASA, PROVEEDOR_OPEN_METEO, SIN_CLIMA, Circuito, climate_products
-from .optico import SIN_ESCENA, optical_products
+from .optico import FUENTE_S2, SIN_ESCENA, FuenteS2, optical_products
 from .salidas import Capa, Producto
 from .terreno import load_terrain, terrain_products
 
@@ -72,6 +72,8 @@ class Backend(Protocol):
     def complete(self, consulta_id: str, tarea: str, productos: list[dict]) -> dict | None: ...
     def provider_blocked(self, name: str) -> bool: ...
     def record_provider(self, name: str, ok: bool) -> None: ...
+    # The STAC provider chosen as the backup of a task's products: nombre, url_base, coleccion, bandas (step 9.3).
+    def backup_source(self, tarea: str) -> dict | None: ...
     def tokens(self) -> list[dict]: ...
     def save_token(self, url: str, token: str, expiry: str) -> None: ...
     def climate_cell(self, lat: float, lon: float) -> dict | None: ...
@@ -193,6 +195,31 @@ def unavailable(products: tuple[str, ...], message: str) -> list[dict]:
     return [{"producto": code, "estado": "no_disponible", "mensaje": message} for code in products]
 
 
+# Tasks a STAC catalog can back up: the recent image and NDVI (step 9.3).
+RESPALDO_STAC = ("opticalRecent",)
+
+
+def stac_backup(backend: Backend, tarea: str) -> FuenteS2 | None:
+    """The STAC catalog chosen in Catálogo as the backup of this task's products, unless its own circuit is open."""
+    if tarea not in RESPALDO_STAC:
+        return None
+    config = backend.backup_source(tarea)
+    if not config or backend.provider_blocked(config["nombre"]):
+        return None
+    return FuenteS2(config["nombre"], config["url_base"], config["coleccion"], dict(config["bandas"]))
+
+
+def compute(calculos: dict[str, Compute], tarea: str, consulta: Consulta, fuente: FuenteS2 | None) -> list[Producto] | None:
+    """The task's products, read from `fuente` when it is a backup."""
+    if fuente is None:
+        return calculos[tarea](consulta)
+    token = FUENTE_S2.set(fuente)
+    try:
+        return calculos[tarea](consulta)
+    finally:
+        FUENTE_S2.reset(token)
+
+
 def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCULOS) -> str:
     """Processes one task; returns what happened, for the logs and the tests."""
     if task.tarea not in TAREAS:
@@ -216,11 +243,15 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         backend.archive(task.cola, task.msg_id)
         return "cache"
 
+    # Tabla 33: with Planetary Computer's circuit open, the image goes straight to its STAC backup (step 9.3), if
+    # Catálogo has one; otherwise it is not delivered and not charged.
+    fuente: FuenteS2 | None = None
     if provider == PLANETARY_COMPUTER and backend.provider_blocked(provider):
-        # Tabla 33: an open circuit and no backup provider yet (Copernicus Data Space comes later).
-        backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
-        backend.archive(task.cola, task.msg_id)
-        return "no_disponible"
+        fuente = stac_backup(backend, task.tarea)
+        if fuente is None:
+            backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
+            backend.archive(task.cola, task.msg_id)
+            return "no_disponible"
 
     # The climate has a backup (CP-08): with Open-Meteo's circuit open, NASA POWER answers straight away, and what
     # each provider answered moves its circuit.
@@ -229,24 +260,32 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         breaker = Circuito(frozenset(name for name in (provider, PROVEEDOR_NASA) if backend.provider_blocked(name)))
     circuit = CIRCUITO.set(breaker)
     try:
-        delivered = calculos[task.tarea](consulta)
-    except Exception:
-        traceback.print_exc()
-        if provider == PLANETARY_COMPUTER:
-            backend.record_provider(provider, False)
-        if task.intentos < MAX_INTENTOS:
-            # Not archived: it comes back after VISIBILIDAD_S with one more attempt.
-            return "reintento"
-        backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
-        backend.archive(task.cola, task.msg_id)
-        return "no_disponible"
+        while True:
+            try:
+                delivered = compute(calculos, task.tarea, consulta, fuente)
+                break
+            except Exception:
+                traceback.print_exc()
+                if fuente is not None or provider == PLANETARY_COMPUTER:
+                    backend.record_provider(fuente.nombre if fuente else provider, False)
+                # Planetary Computer failed: its backup answers in this same invocation, if there is one.
+                fuente = stac_backup(backend, task.tarea) if fuente is None and provider == PLANETARY_COMPUTER else None
+                if fuente is not None:
+                    continue
+                if task.intentos < MAX_INTENTOS:
+                    # Not archived: it comes back after VISIBILIDAD_S with one more attempt.
+                    return "reintento"
+                backend.complete(consulta.id, task.tarea, unavailable(products, SIN_PROVEEDOR))
+                backend.archive(task.cola, task.msg_id)
+                return "no_disponible"
     finally:
         CIRCUITO.reset(circuit)
         for name, ok in (breaker.respuestas if breaker else {}).items():
             backend.record_provider(name, ok)
 
-    if provider == PLANETARY_COMPUTER:
-        backend.record_provider(provider, True)
+    used = fuente.nombre if fuente else provider
+    if fuente is not None or provider == PLANETARY_COMPUTER:
+        backend.record_provider(used, True)
     if delivered is None:
         backend.complete(consulta.id, task.tarea, unavailable(products, empty_message))
         backend.archive(task.cola, task.msg_id)
@@ -261,7 +300,7 @@ def run_task(backend: Backend, task: Tarea, calculos: dict[str, Compute] = CALCU
         records.append({
             "producto": producto.product,
             "estado": "listo",
-            "resultado": {"clave": key, "ruta": stored[producto.product][0], "fecha_dato": producto.data_date, "proveedor": provider_of(producto, provider)},
+            "resultado": {"clave": key, "ruta": stored[producto.product][0], "fecha_dato": producto.data_date, "proveedor": provider_of(producto, used)},
             "mensaje": producto.message,
         })
     with fase("base"):

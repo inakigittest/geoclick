@@ -128,6 +128,15 @@ class SupabaseBackend:
     def record_provider(self, name: str, ok: bool) -> None:
         self._db.rpc("registrar_proveedor", {"p_nombre": name, "p_ok": ok})
 
+    def backup_source(self, tarea: str) -> dict | None:
+        """The first of the task's products (IMG before NDVI) whose backup is a STAC provider."""
+        rows = self._db.select("producto", {
+            "tarea_codigo": f"eq.{tarea}",
+            "select": "id,respaldo:proveedor!producto_respaldo_id_fkey(nombre,tipo,url_base,coleccion,bandas)",
+            "order": "id",
+        })
+        return next((row["respaldo"] for row in rows if row["respaldo"] and row["respaldo"]["tipo"] == "stac"), None)
+
     def tokens(self) -> list[dict]:
         return self._db.rpc("tokens_sas", {}) or []
 

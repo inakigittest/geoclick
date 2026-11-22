@@ -53,13 +53,13 @@ def fake_catalog(monkeypatch):
     """Dates with their clear share; reflectance returns a plain clear scene."""
     shares: dict[str, float] = {}
     checked: list[str] = []
-    monkeypatch.setattr(optico, "scenes_by_date", lambda catalog, area, d0, d1: [(day, [day]) for day in sorted(shares, reverse=True)])
+    monkeypatch.setattr(optico, "scenes_by_date", lambda catalog, area, d0, d1, *_: [(day, [day]) for day in sorted(shares, reverse=True)])
 
-    def clear_share(items, area, grid, mask):
+    def clear_share(items, area, grid, mask, *_):
         checked.append(items[0])
         return shares[items[0]]
 
-    def reflectance(items, grid):
+    def reflectance(items, grid, *_):
         full = np.full(grid.shape, 0.2, "float32")
         return {"B02": full, "B03": full, "B04": full, "B08": full * 2, "SCL": np.full(grid.shape, 4)}
 
@@ -99,7 +99,7 @@ def test_no_clear_scene_means_no_product(fake_catalog):
 
 def test_a_comparison_without_a_clear_scene_keeps_the_recent_one(fake_catalog, monkeypatch):
     real = optico.clearest_recent
-    monkeypatch.setattr(optico, "clearest_recent", lambda area, d0, d1, catalog: None if d0.year == 2023 else real(area, d0, d1, catalog))
+    monkeypatch.setattr(optico, "clearest_recent", lambda area, d0, d1, catalog, *rest: None if d0.year == 2023 else real(area, d0, d1, catalog, *rest))
     fake_catalog[0].update({"2026-10-14": 1.0})
     image, ndvi = optico.optical_products(SANTIAGO, date(2025, 10, 16), date(2026, 10, 15), (date(2023, 8, 17), date(2023, 10, 15)), catalog=object())
     assert image.comparison is None and ndvi.data is None
@@ -115,15 +115,15 @@ def test_older_pages_are_asked_only_until_a_clear_date(monkeypatch):
     shares[days[12]] = 0.95
     asked: list[date] = []
 
-    def page(catalog, area, d0, d1):
+    def page(catalog, area, d0, d1, *_):
         asked.append(d1)
         return [(day, [day]) for day in days if d0.isoformat() <= day <= d1.isoformat()][:5]
 
     reads: list[str] = []
     monkeypatch.setattr(optico, "scenes_by_date", page)
-    monkeypatch.setattr(optico, "clear_share", lambda items, area, grid, mask: shares[items[0]])
+    monkeypatch.setattr(optico, "clear_share", lambda items, area, grid, mask, *_: shares[items[0]])
 
-    def reflectance(items, grid):
+    def reflectance(items, grid, *_):
         reads.append(items[0])
         full = np.full(grid.shape, 0.2, "float32")
         return {"B02": full, "B03": full, "B04": full, "B08": full * 2, "SCL": np.full(grid.shape, 4)}
@@ -142,7 +142,7 @@ def test_when_the_newest_date_is_clear_its_bands_are_read_once(fake_catalog, mon
     shares.update({"2026-10-14": 0.99, "2026-10-09": 1.0})
     reads: list[str] = []
     real = optico.reflectance
-    monkeypatch.setattr(optico, "reflectance", lambda items, grid: reads.append(items[0]) or real(items, grid))
+    monkeypatch.setattr(optico, "reflectance", lambda items, grid, *rest: reads.append(items[0]) or real(items, grid, *rest))
     assert optico.clearest_recent(SANTIAGO, date(2025, 10, 16), date(2026, 10, 15), catalog=object()).date == "2026-10-14"
     assert reads == ["2026-10-14"]
 
@@ -150,10 +150,10 @@ def test_when_the_newest_date_is_clear_its_bands_are_read_once(fake_catalog, mon
 def test_a_clear_scene_with_broken_bands_gives_way_to_the_next_date(monkeypatch):
     # Seen on 29-10-2026 (S2C, tile T19HCA): a good SCL, bands of 0–255 that the offset turns into 0, a black image.
     shares = {"2026-10-31": 0.3, "2026-10-29": 1.0, "2026-10-14": 0.95}
-    monkeypatch.setattr(optico, "scenes_by_date", lambda catalog, area, d0, d1: [(d, [d]) for d in sorted(shares, reverse=True) if d <= d1.isoformat()])
-    monkeypatch.setattr(optico, "clear_share", lambda items, area, grid, mask: shares[items[0]])
+    monkeypatch.setattr(optico, "scenes_by_date", lambda catalog, area, d0, d1, *_: [(d, [d]) for d in sorted(shares, reverse=True) if d <= d1.isoformat()])
+    monkeypatch.setattr(optico, "clear_share", lambda items, area, grid, mask, *_: shares[items[0]])
 
-    def reflectance(items, grid):
+    def reflectance(items, grid, *_):
         value = 0.0 if items[0] == "2026-10-29" else 0.2
         full = np.full(grid.shape, value, "float32")
         return {"B02": full, "B03": full, "B04": full, "B08": full * 2, "SCL": np.full(grid.shape, 4)}
@@ -161,6 +161,42 @@ def test_a_clear_scene_with_broken_bands_gives_way_to_the_next_date(monkeypatch)
     monkeypatch.setattr(optico, "reflectance", reflectance)
     chosen = optico.clearest_recent(SANTIAGO, date(2026, 10, 1), date(2026, 11, 1), catalog=object())
     assert chosen.date == "2026-10-14" and chosen.red.max() == pytest.approx(0.2)
+
+
+def test_reflectance_scale_comes_from_the_catalog_or_the_baseline():
+    import pystac
+
+    def item(baseline: str, raster: list | None) -> pystac.Item:
+        extra = {"raster:bands": raster} if raster else {}
+        from datetime import datetime
+
+        found = pystac.Item("s", None, None, datetime=datetime(2026, 11, 13), properties={"s2:processing_baseline": baseline})
+        found.add_asset("red", pystac.Asset("https://example.org/red.tif", extra_fields=extra))
+        found.add_asset("B04", pystac.Asset("https://example.org/B04.tif"))
+        return found
+
+    # Earth Search gives scale and offset; Planetary Computer only the baseline. Both: (DN - 1000) / 10000.
+    assert optico.scale_offset(item("05.13", [{"scale": 0.0001, "offset": -0.1}]), "red") == (0.0001, -0.1)
+    assert optico.scale_offset(item("05.13", None), "B04") == (1e-4, -0.1)
+    assert optico.scale_offset(item("03.01", None), "B04") == (1e-4, 0.0)
+
+
+def test_a_backup_source_is_searched_and_named_on_the_layers(fake_catalog, monkeypatch):
+    shares, _ = fake_catalog
+    shares.update({"2026-11-13": 1.0})
+    used: list[str] = []
+    real = optico.clearest_recent
+    monkeypatch.setattr(optico, "clearest_recent", lambda area, d0, d1, catalog, fuente: used.append(fuente.nombre) or real(area, d0, d1, catalog, fuente))
+    backup = optico.FuenteS2("Earth Search", "https://earth-search.aws.element84.com/v1", "sentinel-2-c1-l2a",
+                             {"B02": "blue", "B03": "green", "B04": "red", "B08": "nir", "SCL": "scl"})
+    token = optico.FUENTE_S2.set(backup)
+    try:
+        image, ndvi = optico.optical_products(SANTIAGO, date(2026, 10, 16), date(2026, 11, 15), catalog=object())
+    finally:
+        optico.FUENTE_S2.reset(token)
+    assert used == ["Earth Search"]
+    assert image.source == ndvi.source == "Sentinel-2 L2A (Earth Search)"
+    assert optico.optical_products(SANTIAGO, date(2026, 10, 16), date(2026, 11, 15), catalog=object())[0].source == "Sentinel-2 L2A"
 
 
 def test_readable_bands_need_reflectance_where_the_scene_is_clear():

@@ -90,6 +90,40 @@ test.describe('catalog (CU-09)', () => {
   })
 })
 
+test('a STAC catalog is tried, added and made the backup of the image and NDVI (step 9.3)', async ({ page }) => {
+  await startSignedIn(page, 'admin')
+  await page.goto('/admin/catalogo')
+  const form = page.getByRole('form', { name: 'Agregar un catálogo STAC de respaldo' })
+  // Nothing to store until a trial passes with these values.
+  await form.getByLabel('Dirección del catálogo').fill('https://planetarycomputer.microsoft.com/api/stac/v1')
+  await form.getByLabel('Colección').fill('sentinel-2-l2a')
+  await form.getByRole('button', { name: 'Probar' }).click()
+  await expect(form.getByText('No sirve de respaldo: Los archivos de las escenas no se pueden leer sin clave (respondió 409).')).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Guardar proveedor' })).toBeDisabled()
+
+  await form.getByRole('button', { name: /Completar con Earth Search/ }).click()
+  await expect(form.getByLabel('Nombre')).toHaveValue('Earth Search')
+  await form.getByRole('button', { name: 'Probar' }).click()
+  await expect(form.getByText(/^Sirve de respaldo\. Respondió en 1,9 s con 5 escenas recientes sobre Santiago; la última, del 20-11-2026\.$/)).toBeVisible()
+  await form.getByRole('button', { name: 'Guardar proveedor' }).click()
+
+  await expect(page.getByRole('status')).toHaveText('Earth Search quedó guardado y es el respaldo de Imagen satelital y NDVI.')
+  await expect(page.getByLabel('Respaldo de Imagen satelital', { exact: true })).toHaveValue('stac-1')
+  await expect(page.getByLabel('Respaldo de NDVI', { exact: true })).toHaveValue('stac-1')
+  await expect(page.getByRole('row').filter({ hasText: 'STAC · earth-search.aws.element84.com/v1 · sentinel-2-c1-l2a' })).toBeVisible()
+  // A STAC catalog is offered only where it can serve.
+  await expect(page.getByLabel('Respaldo de Elevación y pendiente').locator('option', { hasText: 'Earth Search' })).toHaveCount(0)
+
+  // Changing the image's backup changes the NDVI's too: they come from the same scene.
+  await page.getByLabel('Respaldo de Imagen satelital', { exact: true }).selectOption({ label: 'Copernicus Data Space' })
+  await expect(page.getByLabel('Respaldo de NDVI', { exact: true })).toHaveValue('copernicus')
+
+  await page.getByRole('button', { name: 'Quitar Earth Search' }).click()
+  await page.getByRole('button', { name: 'Sí, quitar' }).click()
+  await expect(page.getByRole('status')).toHaveText('Se quitó Earth Search. Los productos que respaldaba quedaron sin respaldo.')
+  await expect(page.getByText('STAC · earth-search')).toHaveCount(0)
+})
+
 test.describe('support (CU-08)', () => {
   test.beforeEach(async ({ page }) => {
     await startSignedIn(page, 'usuario')

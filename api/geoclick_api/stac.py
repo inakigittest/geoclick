@@ -6,6 +6,7 @@ or a 429; any other 4xx is not retried.
 """
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -36,6 +37,31 @@ class CatalogUnavailable(Exception):
 
 class Catalog(Protocol):
     async def has_scenes(self, collection: Collection, bbox: list[float], date_from: date, date_to: date) -> bool: ...
+
+
+class BackupCatalog:
+    """Step 9.3: Planetary Computer first; when it does not answer, Sentinel-2 is searched in the STAC catalog
+    chosen as the image's backup in Catálogo. Sentinel-1 has no backup: its error stands."""
+
+    def __init__(self, primary: Catalog, backup: Callable[[], Awaitable[dict | None]], client: httpx.AsyncClient) -> None:
+        self._primary = primary
+        self._backup = backup
+        self._client = client
+
+    async def has_scenes(self, collection: Collection, bbox: list[float], date_from: date, date_to: date) -> bool:
+        try:
+            return await self._primary.has_scenes(collection, bbox, date_from, date_to)
+        except CatalogUnavailable:
+            if collection.id != SENTINEL_2.id:
+                raise
+            try:
+                backup = await self._backup()
+            except Exception:
+                backup = None
+            if not backup:
+                raise
+            other = Collection(backup["coleccion"], collection.source, collection.max_cloud)
+            return await StacCatalog(self._client, backup["url_base"]).has_scenes(other, bbox, date_from, date_to)
 
 
 class StacCatalog:

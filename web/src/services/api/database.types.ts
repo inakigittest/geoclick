@@ -733,27 +733,42 @@ export type Database = {
       }
       proveedor: {
         Row: {
+          bandas: Json | null
           bloqueado_hasta: string | null
+          coleccion: string | null
+          creado_en: string
           estado: Database["public"]["Enums"]["estado_proveedor"]
           fallos_seguidos: number
           id: number
           nombre: string
+          probado_en: string | null
+          tipo: string
           url_base: string | null
         }
         Insert: {
+          bandas?: Json | null
           bloqueado_hasta?: string | null
+          coleccion?: string | null
+          creado_en?: string
           estado?: Database["public"]["Enums"]["estado_proveedor"]
           fallos_seguidos?: number
           id?: never
           nombre: string
+          probado_en?: string | null
+          tipo?: string
           url_base?: string | null
         }
         Update: {
+          bandas?: Json | null
           bloqueado_hasta?: string | null
+          coleccion?: string | null
+          creado_en?: string
           estado?: Database["public"]["Enums"]["estado_proveedor"]
           fallos_seguidos?: number
           id?: never
           nombre?: string
+          probado_en?: string | null
+          tipo?: string
           url_base?: string | null
         }
         Relationships: []
@@ -1184,11 +1199,16 @@ export type Database = {
       registrar_proveedor: {
         Args: { p_nombre: string; p_ok: boolean }
         Returns: {
+          bandas: Json | null
           bloqueado_hasta: string | null
+          coleccion: string | null
+          creado_en: string
           estado: Database["public"]["Enums"]["estado_proveedor"]
           fallos_seguidos: number
           id: number
           nombre: string
+          probado_en: string | null
+          tipo: string
           url_base: string | null
         }
         SetofOptions: {
