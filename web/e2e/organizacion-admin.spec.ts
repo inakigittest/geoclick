@@ -169,7 +169,8 @@ test('the earnings split normal and academic income, packages and services at th
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('tab', { name: 'Ganancias' })).toHaveAttribute('aria-selected', 'true')
   await expect(page).toHaveURL(/vista=ganancias/)
-  await expect(page.getByText('Pagos simulados')).toBeVisible()
+  // Only real payments count; the sample history has no test payments.
+  await expect(page.getByText('Solo cuentan los pagos reales; no hubo pagos de prueba en este período.')).toBeVisible()
 
   await page.getByRole('radio', { name: 'Desde el inicio' }).click()
   const income = page.getByRole('term').filter({ hasText: 'Ingresos' }).locator('xpath=..')

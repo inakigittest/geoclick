@@ -1,6 +1,7 @@
 import type { Polygon } from 'geojson'
 import type { AreaIssue } from '../domain/areaValidation'
 import type { BalanceCheck, RequestIssue } from '../domain/effort'
+import type { PaymentModes } from '../domain/paymentModes'
 import type { SignUpInput, SignUpIssue } from '../domain/signup'
 import type {
   AccountSummary,
@@ -146,6 +147,8 @@ export interface CreditsApi {
  */
 export interface PaymentsApi {
   listPackages(): Promise<CreditPackage[]>
+  /** How each gateway charges now (`parametro_precio`), so the app can say a payment is a test before it starts. */
+  modes(): Promise<PaymentModes>
   createOrder(packageId: string): Promise<PaymentOrder>
   getOrder(orderId: string): Promise<PaymentOrder>
 }

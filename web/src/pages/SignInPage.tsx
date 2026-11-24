@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { TestPaymentNotice } from '../components/credits/TestPaymentNotice'
 import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
 import { useSession } from '../hooks/useSession'
@@ -121,6 +122,7 @@ export function SignInPage() {
             )}
           </div>
         )}
+        {failure === 'cuenta_pendiente' && <TestPaymentNotice />}
         {notice && (
           <p role="status" className="rounded-md bg-pill-positive-bg px-3 py-2 text-sm text-pill-positive-ink">
             {notice}

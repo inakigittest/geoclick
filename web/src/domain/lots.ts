@@ -10,6 +10,8 @@ export interface OwnedMovement {
 /** Credits a query kept from the lots of one package, and what they cost in pesos. */
 export interface LotCharge {
   packageId: string | null
+  /** Bought with real money (a gateway in `produccion`); test payments are kept apart in the earnings. */
+  real: boolean
   credits: number
   pesos: number
 }
@@ -18,6 +20,7 @@ interface Lot {
   packageId: string | null
   /** Pesos per credit; 0 when the package is unknown. */
   price: number
+  real: boolean
   boughtAt: number
   available: number
   sequence: number
@@ -36,7 +39,11 @@ const isPool = (owner: string) => owner.startsWith('org:')
  * first; a refund goes back to the last lot taken; an assignment hands the pool's lots to the member. Returns, for each
  * query, what it kept from each package.
  */
-export function valueQueries(entries: OwnedMovement[], packages: CreditPackage[] = CREDIT_PACKAGES): Map<string, LotCharge[]> {
+export function valueQueries(
+  entries: OwnedMovement[],
+  packages: CreditPackage[] = CREDIT_PACKAGES,
+  isReal: (purchase: CreditMovement) => boolean = () => true,
+): Map<string, LotCharge[]> {
   // In one transaction the pool's side of an assignment comes first, as in privado.reconstruir_lotes().
   const sorted = [...entries].sort(
     (a, b) => Date.parse(a.movement.createdAt) - Date.parse(b.movement.createdAt) || Number(isPool(b.owner)) - Number(isPool(a.owner)),
@@ -74,6 +81,7 @@ export function valueQueries(entries: OwnedMovement[], packages: CreditPackage[]
       lotsOf(owner).push({
         packageId: movement.packageId ?? null,
         price: pkg ? pkg.priceClp / pkg.credits : 0,
+        real: isReal(movement),
         boughtAt: Date.parse(movement.createdAt),
         available: movement.credits,
         sequence: sequence++,
@@ -106,13 +114,14 @@ export function valueQueries(entries: OwnedMovement[], packages: CreditPackage[]
 
   const result = new Map<string, LotCharge[]>()
   for (const [queryId, pieces] of taken) {
-    const byPackage = new Map<string | null, LotCharge>()
+    const byPackage = new Map<string, LotCharge>()
     for (const { lot, credits } of pieces) {
       if (credits === 0) continue
-      const charge = byPackage.get(lot.packageId) ?? { packageId: lot.packageId, credits: 0, pesos: 0 }
+      const key = `${lot.packageId}|${lot.real}`
+      const charge = byPackage.get(key) ?? { packageId: lot.packageId, real: lot.real, credits: 0, pesos: 0 }
       charge.credits += credits
       charge.pesos += credits * lot.price
-      byPackage.set(lot.packageId, charge)
+      byPackage.set(key, charge)
     }
     result.set(queryId, [...byPackage.values()])
   }

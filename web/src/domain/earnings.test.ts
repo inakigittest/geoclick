@@ -18,9 +18,9 @@ describe('valueQueries (the lots of step 8.3, in TypeScript)', () => {
       move('p', { type: 'consumo', credits: -80, queryId: 'b', createdAt: '2026-10-04T10:00:00Z' }),
       move('p', { type: 'devolucion', credits: 70, queryId: 'b', createdAt: '2026-10-04T10:05:00Z' }),
     ])
-    expect(values.get('a')).toEqual([{ packageId: 'x', credits: 80, pesos: 10_400 }])
+    expect(values.get('a')).toEqual([{ packageId: 'x', real: true, credits: 80, pesos: 10_400 }])
     // b took 20 of package x and 60 of Plan Estudiante; the 70 back go to Plan Estudiante first, then 10 to package x.
-    expect(values.get('b')).toEqual([{ packageId: 'x', credits: 10, pesos: 1_300 }])
+    expect(values.get('b')).toEqual([{ packageId: 'x', real: true, credits: 10, pesos: 1_300 }])
   })
 
   it('hands the pool lots to the member, who spends them by their purchase date', () => {
@@ -34,8 +34,24 @@ describe('valueQueries (the lots of step 8.3, in TypeScript)', () => {
       move('m', { type: 'consumo', credits: -200, queryId: 'q', createdAt: '2026-10-05T10:00:00Z' }),
     ])
     expect(values.get('q')).toEqual([
-      { packageId: 'x', credits: 150, pesos: 19_500 },
-      { packageId: 'plan-departamento', credits: 50, pesos: 1_500 },
+      { packageId: 'x', real: true, credits: 150, pesos: 19_500 },
+      { packageId: 'plan-departamento', real: true, credits: 50, pesos: 1_500 },
+    ])
+  })
+
+  it('marks the lots bought with a test payment', () => {
+    const values = valueQueries(
+      [
+        move('p', { type: 'compra', credits: 100, packageId: 'x', paymentReference: 'real', createdAt: '2026-10-01T10:00:00Z' }),
+        move('p', { type: 'compra', credits: 100, packageId: 'x', paymentReference: 'prueba', createdAt: '2026-10-02T10:00:00Z' }),
+        move('p', { type: 'consumo', credits: -150, queryId: 'a', createdAt: '2026-10-03T10:00:00Z' }),
+      ],
+      undefined,
+      (purchase) => purchase.paymentReference === 'real',
+    )
+    expect(values.get('a')).toEqual([
+      { packageId: 'x', real: true, credits: 100, pesos: 13_000 },
+      { packageId: 'x', real: false, credits: 50, pesos: 6_500 },
     ])
   })
 
@@ -64,17 +80,17 @@ describe('summarizeEarnings (step 8.4)', () => {
   const now = new Date('2026-11-06T12:00:00-03:00')
   const data = {
     orders: [
-      { id: 'o1', paidAt: '2026-09-21T15:02:00-03:00', packageId: 'x', credits: 100, amountClp: 13_000 },
-      { id: 'o2', paidAt: '2026-10-05T11:20:00-03:00', packageId: 'plan-estudiante', credits: 100, amountClp: 2_990 },
-      { id: 'o3', paidAt: '2026-11-02T09:00:00-03:00', packageId: '10x', credits: 1_000, amountClp: 130_000 },
-      { id: 'o4', paidAt: '2025-03-10T09:00:00-03:00', packageId: 'x', credits: 100, amountClp: 13_000 },
+      { id: 'o1', paidAt: '2026-09-21T15:02:00-03:00', packageId: 'x', credits: 100, amountClp: 13_000, mode: 'produccion' as const },
+      { id: 'o2', paidAt: '2026-10-05T11:20:00-03:00', packageId: 'plan-estudiante', credits: 100, amountClp: 2_990, mode: 'produccion' as const },
+      { id: 'o3', paidAt: '2026-11-02T09:00:00-03:00', packageId: '10x', credits: 1_000, amountClp: 130_000, mode: 'produccion' as const },
+      { id: 'o4', paidAt: '2025-03-10T09:00:00-03:00', packageId: 'x', credits: 100, amountClp: 13_000, mode: 'produccion' as const },
     ],
     queries: [
       // Clima histórico failed: settle() gave its 5 back and kept 25.
-      charged(['TERRENO', 'CLIMA'], [{ packageId: 'plan-estudiante', credits: 25, pesos: 747.5 }], { failed: ['climateHistory'] }),
+      charged(['TERRENO', 'CLIMA'], [{ packageId: 'plan-estudiante', real: true, credits: 25, pesos: 747.5 }], { failed: ['climateHistory'] }),
       charged(['INFORME'], [
-        { packageId: 'x', credits: 20, pesos: 2_600 },
-        { packageId: 'plan-estudiante', credits: 60, pesos: 1_794 },
+        { packageId: 'x', real: true, credits: 20, pesos: 2_600 },
+        { packageId: 'plan-estudiante', real: true, credits: 60, pesos: 1_794 },
       ]),
     ],
   }
@@ -117,8 +133,27 @@ describe('summarizeEarnings (step 8.4)', () => {
     expect(services.map((s) => s.service)).toEqual(['CLIMA', 'TERRENO', 'INFORME'])
   })
 
+  it('counts test payments apart, out of every other figure', () => {
+    const withTests = {
+      orders: [
+        ...data.orders,
+        { id: 't1', paidAt: '2026-11-03T09:00:00-03:00', packageId: 'x', credits: 100, amountClp: 13_000, mode: 'sandbox' as const },
+        { id: 't2', paidAt: '2026-11-04T09:00:00-03:00', packageId: 'plan-laboratorio', credits: 1_000, amountClp: 30_000, mode: 'simulado' as const },
+      ],
+      queries: [charged(['IMAGENES'], [{ packageId: 'x', real: false, credits: 30, pesos: 3_900 }], { createdAt: '2026-11-05T12:00:00-03:00' })],
+    }
+    const summary = summarizeEarnings(withTests, 'mes', now)
+    expect(summary.test).toEqual({ orders: 2, amountClp: 43_000 })
+    expect(summary.income).toEqual({ normal: 130_000, academico: 0 })
+    expect(summary.orders).toEqual({ normal: 1, academico: 0 })
+    expect(summary.packages.map((p) => p.packageId)).toEqual(['10x'])
+    expect(summary.charged).toEqual({ queries: 0, credits: { normal: 0, academico: 0 }, pesos: { normal: 0, academico: 0 } })
+    expect(summary.services).toEqual([])
+    expect(summarizeEarnings(data, 'mes', now).test).toEqual({ orders: 0, amountClp: 0 })
+  })
+
   it('leaves out queries not settled yet', () => {
-    const pending = charged(['IMAGENES'], [{ packageId: 'x', credits: 30, pesos: 3_900 }])
+    const pending = charged(['IMAGENES'], [{ packageId: 'x', real: true, credits: 30, pesos: 3_900 }])
     pending.query.chargedCredits = null
     expect(summarizeEarnings({ orders: [], queries: [pending] }, '12m', now).charged.queries).toBe(0)
   })

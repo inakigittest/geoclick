@@ -44,6 +44,9 @@ test.describe('credits (CU-15, CU-16)', () => {
   })
 
   test('CU-15: a top-up goes through the gateway and lands in the balance', async ({ page }) => {
+    // While the gateways are not in production, the page says no money is charged.
+    await expect(page.getByText('Pagos de prueba: no se cobra dinero.')).toBeVisible()
+    await expect(page.getByText('Flow y Khipu se simulan dentro del sitio.')).toBeVisible()
     await page.getByRole('button', { name: 'Comprar Paquete 10x por $130.000' }).click()
     await expect(page.getByRole('heading', { name: 'Pasarela de pago simulada' })).toBeVisible()
     await page.getByRole('button', { name: 'Aprobar pago' }).click()

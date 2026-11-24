@@ -38,6 +38,7 @@ describe('the Excel of Estadísticas (step 9.2)', () => {
     expect(charged).toBeCloseTo(value(rowNamed(summary, 'Valor de lo cobrado')[3]) as number, 6)
     expect(value(months[1][0])).toBeInstanceOf(Date)
     expect(packages.slice(1).map((row) => value(row[1]))).toContain('Académico')
+    expect(rowNamed(summary, 'No cuentan como ingresos').slice(1).map(value)).toEqual([earnings.test.orders, earnings.test.amountClp])
   })
 
   it('is named after the day in Chile', () => {

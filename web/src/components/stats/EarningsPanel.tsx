@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { EARNINGS_PERIODS, monthName, SEGMENTS, summarizeEarnings, type BySegment, type EarningsPeriod } from '../../domain/earnings'
+import { EARNINGS_PERIODS, monthName, SEGMENTS, summarizeEarnings, type BySegment, type EarningsPeriod, type EarningsSummary } from '../../domain/earnings'
 import type { EarningsData } from '../../domain/types'
 import { useSession } from '../../hooks/useSession'
 import { formatClp, formatCredits, formatInteger } from '../../utils/format'
@@ -8,6 +8,13 @@ import { SERIES_COLOR } from '../charts/series'
 import { LoadingState } from '../ui/LoadingState'
 
 const SEGMENT_LABEL = { normal: 'Normal', academico: 'Académico' } as const
+
+/** The test payments of the period, said apart: they are not income. */
+function testPaymentsText({ orders, amountClp }: EarningsSummary['test']): string {
+  if (!orders) return 'Solo cuentan los pagos reales; no hubo pagos de prueba en este período.'
+  const which = orders === 1 ? 'el pago de prueba del período' : `los ${formatInteger(orders)} pagos de prueba del período`
+  return `Solo cuentan los pagos reales: ${which} (simulados o del ambiente de pruebas de la pasarela), por ${formatClp(amountClp)}, ${orders === 1 ? 'queda' : 'quedan'} fuera, igual que lo cobrado con sus créditos.`
+}
 const sum = (value: BySegment) => value.normal + value.academico
 
 function Key({ segment }: { segment: keyof BySegment }) {
@@ -82,8 +89,8 @@ export function EarningsPanel({ period, onPeriodChange }: { period: EarningsPeri
         <p className="text-[13px] text-muted">{range}</p>
       </div>
 
-      <p className="rounded-md border border-pill-warning-line bg-pill-warning-bg px-3 py-2 text-[13px] text-pill-warning-ink">
-        Pagos simulados: aún no hay una pasarela real conectada, así que estas cifras son lo que se habría cobrado.
+      <p className="text-[13px] text-muted">
+        {testPaymentsText(summary.test)}
       </p>
 
       <dl className="grid gap-6 rounded-lg border border-line p-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -159,7 +166,7 @@ export function EarningsPanel({ period, onPeriodChange }: { period: EarningsPeri
             </details>
           </>
         ) : (
-          <p className="text-sm text-muted">Sin órdenes pagadas en este período.</p>
+          <p className="text-sm text-muted">Sin pagos reales en este período.</p>
         )}
       </section>
 

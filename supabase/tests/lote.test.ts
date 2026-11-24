@@ -179,16 +179,24 @@ describe('credit lots, first in first out (step 8.3)', () => {
     expect((await api.as(admin, 'select * from lote_credito')).rows.length).toBeGreaterThan(5)
     expect(await errorOf(() => api.as(admin, `delete from movimiento_lote`))).toMatch(/permission denied/)
   })
-  it('the earnings read the value of each query by package, the same as the TypeScript lots (step 8.4)', async () => {
+  it('the earnings read the value of each query by package and kind of payment, the same as the TypeScript lots (steps 8.4 and 10.5)', async () => {
     const admin = (await db.query<{ id: string }>(`select id from perfil where rol = 'admin' limit 1`)).rows[0].id
     expect(await errorOf(() => api.as(buyer, 'select * from valor_consultas_admin()'))).toMatch(/sin_permiso/)
-    const sql = await api.as<{ consulta_id: string; paquete: string | null; creditos: number; pesos: string }>(admin, 'select * from valor_consultas_admin()')
+    // One of the paid orders was real money; the rest stay test payments (simulated).
+    const real = (await db.query<{ id: string }>(`select id from orden_pago where estado = 'pagada' order by pagada_en limit 1`)).rows[0].id
+    await db.query(`update orden_pago set modo = 'produccion' where id = $1`, [real])
+    const sql = await api.as<{ consulta_id: string; paquete: string | null; pago_real: boolean; creditos: number; pesos: string }>(admin, 'select * from valor_consultas_admin()')
     expect(sql.rows.length).toBeGreaterThan(5)
+    expect(new Set(sql.rows.map((row) => row.pago_real))).toEqual(new Set([true, false]))
 
-    const { rows } = await db.query<{ id: string; perfil_id: string | null; organizacion_id: string | null; tipo: string; creditos: number; paquete: string | null; consulta_id: string | null; asignado_a: string | null; creado_en: Date }>(
-      `select m.id, m.perfil_id, m.organizacion_id, m.tipo, m.creditos, p.codigo as paquete, m.consulta_id, m.asignado_a, m.creado_en
-       from movimiento_credito m left join paquete p on p.id = m.paquete_id order by m.creado_en, (m.organizacion_id is null), m.id`,
+    const { rows } = await db.query<{ id: string; perfil_id: string | null; organizacion_id: string | null; tipo: string; creditos: number; paquete: string | null; consulta_id: string | null; asignado_a: string | null; creado_en: Date; pago_real: boolean }>(
+      `select m.id, m.perfil_id, m.organizacion_id, m.tipo, m.creditos, p.codigo as paquete, m.consulta_id, m.asignado_a, m.creado_en,
+              coalesce(o.modo = 'produccion', false) as pago_real
+       from movimiento_credito m left join paquete p on p.id = m.paquete_id
+       left join orden_pago o on o.id::text = m.referencia_pago and o.estado = 'pagada'
+       order by m.creado_en, (m.organizacion_id is null), m.id`,
     )
+    const realPurchases = new Set(rows.filter((row) => row.pago_real).map((row) => row.id))
     const typescript = valueQueries(
       rows.map((row) => ({
         owner: row.perfil_id ?? `org:${row.organizacion_id}`,
@@ -202,10 +210,13 @@ describe('credit lots, first in first out (step 8.3)', () => {
           createdAt: new Date(row.creado_en).toISOString(),
         },
       })),
+      undefined,
+      (purchase) => realPurchases.has(purchase.id),
     )
-    const fromSql = sql.rows.map((row) => `${row.consulta_id} ${row.paquete} ${row.creditos} ${Number(row.pesos).toFixed(2)}`).sort()
+    await db.query(`update orden_pago set modo = 'simulado' where id = $1`, [real])
+    const fromSql = sql.rows.map((row) => `${row.consulta_id} ${row.paquete} ${row.pago_real} ${row.creditos} ${Number(row.pesos).toFixed(2)}`).sort()
     const fromTypeScript = [...typescript]
-      .flatMap(([query, charges]) => charges.filter((c) => c.credits > 0).map((c) => `${query} ${c.packageId} ${c.credits} ${c.pesos.toFixed(2)}`))
+      .flatMap(([query, charges]) => charges.filter((c) => c.credits > 0).map((c) => `${query} ${c.packageId} ${c.real} ${c.credits} ${c.pesos.toFixed(2)}`))
       .sort()
     expect(fromTypeScript).toEqual(fromSql)
   })

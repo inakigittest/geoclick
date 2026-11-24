@@ -31,6 +31,8 @@ export interface EarningsSummary {
   charged: { queries: number; credits: BySegment; pesos: BySegment }
   /** The same, by the service the person asked for; the full report counts as one service. */
   services: { service: ServiceCode; label: string; queries: number; credits: BySegment; pesos: BySegment }[]
+  /** Test payments of the period (`simulado` or `sandbox`): no money came in, so none of the figures above counts them. */
+  test: { orders: number; amountClp: number }
 }
 
 const zero = (): BySegment => ({ normal: 0, academico: 0 })
@@ -101,7 +103,10 @@ function splitCredits(total: number, weights: Map<ServiceCode, number>): Map<Ser
   return result
 }
 
-/** Step 8.4: income by month and segment, packages sold, and what the queries charged at their exact price. */
+/**
+ * Step 8.4: income by month and segment, packages sold, and what the queries charged at their exact price. Only real
+ * payments count; test payments (simulated or a gateway's sandbox) are only counted apart, in `test`.
+ */
 export function summarizeEarnings(data: EarningsData, period: EarningsPeriod, now = new Date()): EarningsSummary {
   const to = monthOf(now)
   const earliest = [...data.orders.map((order) => order.paidAt), ...data.queries.map((item) => item.query.createdAt)]
@@ -120,7 +125,13 @@ export function summarizeEarnings(data: EarningsData, period: EarningsPeriod, no
   const orders = zero()
   const creditsSold = zero()
   const packages = new Map<string, EarningsSummary['packages'][number]>()
+  const test = { orders: 0, amountClp: 0 }
   for (const order of data.orders.filter((item) => inPeriod(item.paidAt))) {
+    if (order.mode !== 'produccion') {
+      test.orders += 1
+      test.amountClp += order.amountClp
+      continue
+    }
     const segment = packageSegment(order.packageId)
     income[segment] += order.amountClp
     orders[segment] += 1
@@ -140,7 +151,7 @@ export function summarizeEarnings(data: EarningsData, period: EarningsPeriod, no
   for (const item of data.queries.filter((entry) => entry.query.chargedCredits !== null && inPeriod(entry.query.createdAt))) {
     const credits = zero()
     const pesos = zero()
-    for (const charge of item.charges) {
+    for (const charge of item.charges.filter((entry) => entry.real)) {
       credits[packageSegment(charge.packageId)] += charge.credits
       pesos[packageSegment(charge.packageId)] += charge.pesos
     }
@@ -173,5 +184,6 @@ export function summarizeEarnings(data: EarningsData, period: EarningsPeriod, no
     packages: [...packages.values()].sort((a, b) => b.amountClp - a.amountClp),
     charged,
     services: [...services.values()].sort((a, b) => order.indexOf(a.service) - order.indexOf(b.service)),
+    test,
   }
 }

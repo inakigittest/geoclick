@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { TestPaymentNotice } from '../components/credits/TestPaymentNotice'
 import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
 import { AREA_LIMIT_KM2, CREDIT_PACKAGES, DOUBLE_PRICE_ABOVE_KM2, SIGNUP_PACKAGE_ID } from '../domain/pricing'
@@ -229,6 +230,7 @@ export function SignUpPage() {
             </div>
             <span className="num shrink-0 text-[28px] font-medium leading-none text-ink">{formatClp(signupPackage.priceClp)}</span>
           </div>
+          <TestPaymentNotice gateways={[isOrganization ? 'khipu' : 'flow']} />
           {failure && (
             <p role="alert" className="rounded-md bg-pill-negative-bg px-3 py-2 text-sm text-pill-negative-ink">
               {failure}

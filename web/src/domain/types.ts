@@ -404,19 +404,21 @@ export interface KpiResult {
   external?: true
 }
 
-/** A paid order, for the earnings (step 8.4). Payments are simulated until a real gateway is connected. */
+/** A paid order, for the earnings (step 8.4). Only `produccion` is real money; the other modes are test payments. */
 export interface PaidOrder {
   id: string
   paidAt: string
   packageId: string
   credits: number
   amountClp: number
+  mode: PaymentMode
 }
 
 /** A settled query and what it kept from each package's lots (step 8.3), in credits and pesos. */
 export interface ChargedQuery {
   query: Query
-  charges: { packageId: string | null; credits: number; pesos: number }[]
+  /** `real`: from a lot bought with real money (see `PaidOrder.mode`). */
+  charges: { packageId: string | null; real: boolean; credits: number; pesos: number }[]
 }
 
 /** CU-10, step 8.4: what the earnings are computed from. */

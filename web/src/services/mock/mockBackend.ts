@@ -70,7 +70,7 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
       userType: 'normal',
       role: 'usuario',
     },
-    credits: [{ id: 'mov-c1', type: 'compra', credits: 100, packageId: 'x', paymentReference: 'ord-sim-0001', createdAt: '2026-09-21T15:02:00-03:00' }],
+    credits: [{ id: 'mov-c1', type: 'compra', credits: 100, packageId: 'x', paymentReference: 'ord-0001', createdAt: '2026-09-21T15:02:00-03:00' }],
     history: [
       {
         id: 'q-0007',
@@ -125,7 +125,7 @@ const SAMPLE_ACCOUNTS: Record<Role, SampleAccountSeed> = {
       userType: 'avanzado',
       role: 'admin',
     },
-    credits: [{ id: 'mov-i1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0002', createdAt: '2026-09-15T12:00:00-03:00' }],
+    credits: [{ id: 'mov-i1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-0002', createdAt: '2026-09-15T12:00:00-03:00' }],
     history: [
       {
         id: 'q-0003',
@@ -197,7 +197,7 @@ const ACADEMIC_ACCOUNTS: SampleAccountSeed[] = [
       userType: 'normal',
       role: 'usuario',
     },
-    credits: [{ id: 'mov-e1', type: 'compra', credits: 100, packageId: 'plan-estudiante', paymentReference: 'ord-sim-0004', createdAt: '2026-10-05T11:20:00-03:00' }],
+    credits: [{ id: 'mov-e1', type: 'compra', credits: 100, packageId: 'plan-estudiante', paymentReference: 'ord-0004', createdAt: '2026-10-05T11:20:00-03:00' }],
     history: [
       {
         id: 'q-0015',
@@ -213,7 +213,7 @@ const ACADEMIC_ACCOUNTS: SampleAccountSeed[] = [
 
 /** The pool: a 10x package bought for the organisation, then assigned to two people. */
 const MAULLIN_POOL: CreditMovement[] = [
-  { id: 'mov-o1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-sim-0003', createdAt: '2026-09-30T16:00:00-03:00' },
+  { id: 'mov-o1', type: 'compra', credits: 1_000, packageId: '10x', paymentReference: 'ord-0003', createdAt: '2026-09-30T16:00:00-03:00' },
   { id: 'mov-o2', type: 'asignacion', credits: -300, profileId: 'perfil-admin-org', createdAt: '2026-10-01T09:00:00-03:00' },
   { id: 'mov-o3', type: 'asignacion', credits: -150, profileId: 'perfil-integrante-1', createdAt: '2026-10-01T09:05:00-03:00' },
 ]
@@ -359,9 +359,13 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     return { ...account.profile, creditsThisMonth: spentInMonth(account.ledger.list(), new Date()) }
   }
 
+  // Orders paid in this session go through the simulated gateway: test payments, apart in the earnings. The sample
+  // purchases stand for a history of real payments.
+  const testPayments = new Set<string>()
   const gateway = createMockGateway({
     // The gateway's confirmation (webhook): credits and the `compra` movement together.
     onPaid(order, ownerId) {
+      testPayments.add(order.id)
       const purchase = { type: 'compra' as const, credits: order.credits, packageId: order.packageId, paymentReference: order.id }
       let account: Account | undefined
       if (ownerId.startsWith('org:')) {
@@ -516,6 +520,10 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
     async listPackages() {
       await wait()
       return CREDIT_PACKAGES
+    },
+    async modes() {
+      await wait()
+      return { flow: 'simulado', khipu: 'simulado' }
     },
     async createOrder(packageId) {
       await wait()
@@ -751,7 +759,8 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
         ...[...organizations.values()].map((org) => ({ owner: `org:${org.id}`, movements: org.ledger.list() })),
       ]
       const entries = ledgers.flatMap(({ owner, movements }) => movements.map((movement) => ({ owner, movement })))
-      const values = valueQueries(entries)
+      const isTest = (reference?: string) => reference !== undefined && testPayments.has(reference)
+      const values = valueQueries(entries, undefined, (purchase) => !isTest(purchase.paymentReference))
       return {
         orders: entries
           .filter(({ movement }) => movement.type === 'compra' && movement.packageId)
@@ -761,6 +770,7 @@ export function createMockServer({ latencyMs = 300, timing, signedInAs }: MockSe
             packageId: movement.packageId!,
             credits: movement.credits,
             amountClp: CREDIT_PACKAGES.find((pkg) => pkg.id === movement.packageId)?.priceClp ?? 0,
+            mode: isTest(movement.paymentReference) ? ('simulado' as const) : ('produccion' as const),
           })),
         queries: processing
           .list()

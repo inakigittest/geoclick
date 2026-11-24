@@ -41,7 +41,7 @@ export function statsWorkbook({ stats, earnings, period, generatedAt }: StatsWor
     [{ value: 'Estadísticas de GeoClick!', fontWeight: 'bold', fontSize: 14 }],
     ['Generado el', `${stamp(generatedAt)} (hora de Chile)`],
     ['Período de las ganancias', `${periodLabel}: ${range}`],
-    ['Pagos simulados: aún no hay una pasarela real conectada, así que las ganancias son lo que se habría cobrado.'],
+    ['Las ganancias cuentan solo pagos reales; los pagos de prueba (simulados o del ambiente de pruebas de la pasarela) van aparte.'],
     [],
     head('Plataforma', 'Valor'),
     ['Consultas', whole(stats.queries)],
@@ -54,6 +54,9 @@ export function statsWorkbook({ stats, earnings, period, generatedAt }: StatsWor
     ['Créditos vendidos', whole(earnings.creditsSold.normal), whole(earnings.creditsSold.academico), whole(total(earnings.creditsSold))],
     ['Créditos cobrados', whole(earnings.charged.credits.normal), whole(earnings.charged.credits.academico), whole(total(earnings.charged.credits))],
     ['Valor de lo cobrado', pesos(earnings.charged.pesos.normal), pesos(earnings.charged.pesos.academico), pesos(total(earnings.charged.pesos))],
+    [],
+    head('Pagos de prueba del período', 'Órdenes', 'Monto'),
+    ['No cuentan como ingresos', whole(earnings.test.orders), pesos(earnings.test.amountClp)],
   ]
 
   const kpis: Row[] = [

@@ -4,6 +4,7 @@ import { CREDIT_PACKAGES } from '../../domain/pricing'
 import type { CreditPackage, PaymentOrder } from '../../domain/types'
 import { formatClp, formatCredits } from '../../utils/format'
 import { Button } from '../ui/Button'
+import { TestPaymentNotice } from './TestPaymentNotice'
 
 function PackageRow({ pkg, busy, onBuy }: { pkg: CreditPackage; busy: boolean; onBuy: () => void }) {
   return (
@@ -61,6 +62,7 @@ export function PackagePicker({ title, note, createOrder }: PackagePickerProps) 
         {title}
       </h2>
       <p className="text-[13px] text-muted">{note}</p>
+      <TestPaymentNotice className="mt-2" />
       <ul className="divide-y divide-rule">
         {packages.map((pkg) => (
           <PackageRow key={pkg.id} pkg={pkg} busy={buying !== null} onBuy={() => buy(pkg)} />

@@ -1347,6 +1347,7 @@ export type Database = {
         Returns: {
           consulta_id: string
           creditos: number
+          pago_real: boolean
           paquete: string
           pesos: number
         }[]
